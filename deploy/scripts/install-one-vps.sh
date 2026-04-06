@@ -408,7 +408,10 @@ EXECUTOR_CONTROL_PLANE_URL=https://${DOMAIN}
 EOF
 else
   # Ensure terminal credential exchange works in production (nginx/php-fpm install, no artisan serve).
-  if ! grep -qE '^EXECUTOR_CONTROL_PLANE_URL=' "$EXECUTOR_ENV_FILE"; then
+  # Always keep it aligned with the current DOMAIN to avoid 401s on /ws/terminal.
+  if grep -qE '^EXECUTOR_CONTROL_PLANE_URL=' "$EXECUTOR_ENV_FILE"; then
+    sed -i "s#^EXECUTOR_CONTROL_PLANE_URL=.*#EXECUTOR_CONTROL_PLANE_URL=https://${DOMAIN}#" "$EXECUTOR_ENV_FILE"
+  else
     echo "EXECUTOR_CONTROL_PLANE_URL=https://${DOMAIN}" >> "$EXECUTOR_ENV_FILE"
   fi
 fi

@@ -123,14 +123,16 @@
             </svg>
             Executor settings
         </a>
-        <a href="{{ route('admin.logs') }}"
-           class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
-                  {{ request()->routeIs('admin.logs') ? 'bg-amber-500/10 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-amber-300' }}">
-            <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17h6m-6-4h6m-7.5 8h9A2.25 2.25 0 0019.5 18.75V7.5L14.25 2.25H7.5A2.25 2.25 0 005.25 4.5v14.25A2.25 2.25 0 007.5 21z" />
-            </svg>
-            Logs
-        </a>
+        @if(\Illuminate\Support\Facades\Route::has('admin.logs'))
+            <a href="{{ route('admin.logs') }}"
+               class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+                      {{ request()->routeIs('admin.logs') ? 'bg-amber-500/10 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-amber-300' }}">
+                <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17h6m-6-4h6m-7.5 8h9A2.25 2.25 0 0019.5 18.75V7.5L14.25 2.25H7.5A2.25 2.25 0 005.25 4.5v14.25A2.25 2.25 0 007.5 21z" />
+                </svg>
+                Logs
+            </a>
+        @endif
         @endif
 
         <form method="POST" action="{{ route('logout') }}">

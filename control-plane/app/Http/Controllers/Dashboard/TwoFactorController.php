@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FA\Google2FA;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -71,11 +72,13 @@ class TwoFactorController extends Controller
 
         $recoveryCodes = Collection::times(8, fn () => strtoupper(Str::random(4)).'-'.strtoupper(Str::random(4)));
 
-        $request->user()->update([
+        // Don't rely on mass assignment for security-sensitive fields.
+        $user = $request->user();
+        $user->forceFill([
             'two_factor_secret'         => encrypt($secret),
             'two_factor_recovery_codes' => encrypt($recoveryCodes->toJson()),
             'two_factor_confirmed_at'   => now(),
-        ]);
+        ])->save();
 
         $request->session()->forget('2fa_setup_secret');
         $request->session()->put('show_recovery_codes', true);
@@ -89,11 +92,11 @@ class TwoFactorController extends Controller
     {
         $request->validate(['password' => ['required', 'current_password']]);
 
-        $request->user()->update([
+        $request->user()->forceFill([
             'two_factor_secret'         => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at'   => null,
-        ]);
+        ])->save();
 
         AuditLog::record('auth.two_factor_disabled', $request->user(), [], $request->user());
 
@@ -127,7 +130,7 @@ class TwoFactorController extends Controller
         // Check TOTP code
         if ($this->g2fa->verifyKey($secret, $code)) {
             session()->forget('2fa.user_id');
-            auth()->login($user, session('2fa.remember', false));
+            Auth::login($user, session('2fa.remember', false));
             AuditLog::record('auth.login', $user, ['via' => 'totp'], $user);
 
             return redirect()->intended('/dashboard');
@@ -141,7 +144,7 @@ class TwoFactorController extends Controller
             $user->update(['two_factor_recovery_codes' => encrypt(json_encode($remaining))]);
 
             session()->forget('2fa.user_id');
-            auth()->login($user, session('2fa.remember', false));
+            Auth::login($user, session('2fa.remember', false));
             AuditLog::record('auth.login', $user, ['via' => 'recovery_code'], $user);
 
             return redirect()->intended('/dashboard');
