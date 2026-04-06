@@ -198,8 +198,6 @@ if [[ ! -f .env ]]; then
   cp .env.example .env
 fi
 
-php artisan key:generate --force
-
 php -r '
 $p=getcwd()."/.env";
 $env=file($p, FILE_IGNORE_NEW_LINES);
@@ -230,6 +228,9 @@ composer install --no-dev -o
 command -v npm >/dev/null 2>&1 || { echo "npm not found after installing nodejs" >&2; exit 1; }
 npm ci
 npm run build
+
+echo "==> Generating APP_KEY"
+php artisan key:generate --force
 
 echo "==> Running migrations"
 php artisan migrate --force
