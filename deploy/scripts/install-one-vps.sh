@@ -410,41 +410,117 @@ systemctl enable --now "$PHP_FPM_SERVICE" nginx
 systemctl enable --now sshship-executor sshship-queue sshship-scheduler
 
 echo "==> Ensuring nginx site is configured"
-NGINX_SITE_SRC="$APP_DIR/deploy/nginx/sshship.conf"
 NGINX_SITE_DST="/etc/nginx/sites-available/sshship.conf"
 NGINX_SITE_TMP="/tmp/sshship.nginx.conf"
+SSL_CERT="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
+SSL_KEY="/etc/letsencrypt/live/${DOMAIN}/privkey.pem"
 
-SSL_ALREADY_PRESENT="false"
-if [[ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" && -f "/etc/letsencrypt/live/${DOMAIN}/privkey.pem" ]]; then
-  SSL_ALREADY_PRESENT="true"
-elif [[ -f "$NGINX_SITE_DST" ]] && grep -qE 'ssl_certificate|managed by Certbot' "$NGINX_SITE_DST"; then
-  SSL_ALREADY_PRESENT="true"
+HAS_SSL="false"
+if [[ -f "$SSL_CERT" && -f "$SSL_KEY" ]]; then
+  HAS_SSL="true"
+fi
+
+cat >"$NGINX_SITE_TMP" <<EOF
+server {
+  listen 80;
+  server_name ${DOMAIN};
+
+  root ${APP_DIR}/control-plane/public;
+  index index.php;
+
+  client_max_body_size 64m;
+  server_tokens off;
+
+  location ^~ /.well-known/acme-challenge/ {
+    root ${APP_DIR}/control-plane/public;
+    allow all;
+  }
+
+  location ^~ /ws/ {
+    proxy_pass http://127.0.0.1:9090;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade \$http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host \$host;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+  }
+
+  location / {
+    try_files \$uri \$uri/ /index.php?\$query_string;
+  }
+
+  location ~ \.php$ {
+    include snippets/fastcgi-php.conf;
+    fastcgi_pass unix:${PHP_FPM_SOCK};
+  }
+
+  location ~* \.(?:css|js|map|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+    expires 30d;
+    access_log off;
+    add_header Cache-Control "public, max-age=2592000";
+  }
+}
+EOF
+
+if [[ "$HAS_SSL" == "true" ]]; then
+  cat >>"$NGINX_SITE_TMP" <<EOF
+
+server {
+  listen 443 ssl http2;
+  server_name ${DOMAIN};
+
+  ssl_certificate ${SSL_CERT};
+  ssl_certificate_key ${SSL_KEY};
+  include /etc/letsencrypt/options-ssl-nginx.conf;
+  ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+  root ${APP_DIR}/control-plane/public;
+  index index.php;
+
+  client_max_body_size 64m;
+  server_tokens off;
+
+  location ^~ /ws/ {
+    proxy_pass http://127.0.0.1:9090;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade \$http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host \$host;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+  }
+
+  location / {
+    try_files \$uri \$uri/ /index.php?\$query_string;
+  }
+
+  location ~ \.php$ {
+    include snippets/fastcgi-php.conf;
+    fastcgi_pass unix:${PHP_FPM_SOCK};
+  }
+
+  location ~* \.(?:css|js|map|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+    expires 30d;
+    access_log off;
+    add_header Cache-Control "public, max-age=2592000";
+  }
+}
+EOF
 fi
 
 NEED_NGINX_RELOAD="false"
-if [[ "$SSL_ALREADY_PRESENT" == "true" ]]; then
-  # certbot mutates the site file; do not overwrite it on redeploys.
-  ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
+if [[ ! -f "$NGINX_SITE_DST" ]]; then
   NEED_NGINX_RELOAD="true"
-else
-  cp "$NGINX_SITE_SRC" "$NGINX_SITE_TMP"
-  sed -i "s#sshship.cloud#${DOMAIN}#g" "$NGINX_SITE_TMP"
-  sed -i "s#/var/www/sshship#${APP_DIR}#g" "$NGINX_SITE_TMP"
-  sed -i "s#__PHP_FPM_SOCK__#${PHP_FPM_SOCK}#g" "$NGINX_SITE_TMP"
-
-  if [[ ! -f "$NGINX_SITE_DST" ]]; then
-    NEED_NGINX_RELOAD="true"
-  elif ! cmp -s "$NGINX_SITE_TMP" "$NGINX_SITE_DST"; then
-    NEED_NGINX_RELOAD="true"
-  fi
-
-  if [[ "$NEED_NGINX_RELOAD" == "true" ]]; then
-    install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
-    ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
-  fi
+elif ! cmp -s "$NGINX_SITE_TMP" "$NGINX_SITE_DST"; then
+  NEED_NGINX_RELOAD="true"
 fi
 
 if [[ "$NEED_NGINX_RELOAD" == "true" ]]; then
+  install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
+  ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
   nginx -t
   systemctl reload nginx
 else
@@ -458,8 +534,74 @@ if [[ -n "$LETSENCRYPT_EMAIL" ]]; then
   else
     echo "==> Issuing SSL certificate (Let's Encrypt)"
     install_certbot
-    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect
+    certbot certonly --webroot -w "${APP_DIR}/control-plane/public" -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL"
     systemctl enable --now certbot.timer >/dev/null 2>&1 || true
+    # Re-render nginx config to include 443 once cert exists.
+    HAS_SSL="true"
+    # Re-run this script section by simply reloading nginx with updated rendered config.
+    SSL_CERT="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
+    SSL_KEY="/etc/letsencrypt/live/${DOMAIN}/privkey.pem"
+    if [[ -f "$SSL_CERT" && -f "$SSL_KEY" ]]; then
+      echo "==> Enabling HTTPS in nginx"
+      # Re-run the nginx render by calling this script again is overkill; just force re-render once.
+      # (The next redeploy will see config unchanged and skip reload.)
+      # Shellcheck note: we intentionally reuse the logic above by regenerating the file quickly.
+      cat >"$NGINX_SITE_TMP" <<EOF
+server {
+  listen 80;
+  server_name ${DOMAIN};
+
+  return 301 https://\$host\$request_uri;
+}
+
+server {
+  listen 443 ssl http2;
+  server_name ${DOMAIN};
+
+  ssl_certificate ${SSL_CERT};
+  ssl_certificate_key ${SSL_KEY};
+  include /etc/letsencrypt/options-ssl-nginx.conf;
+  ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+  root ${APP_DIR}/control-plane/public;
+  index index.php;
+
+  client_max_body_size 64m;
+  server_tokens off;
+
+  location ^~ /ws/ {
+    proxy_pass http://127.0.0.1:9090;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade \$http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host \$host;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+  }
+
+  location / {
+    try_files \$uri \$uri/ /index.php?\$query_string;
+  }
+
+  location ~ \.php$ {
+    include snippets/fastcgi-php.conf;
+    fastcgi_pass unix:${PHP_FPM_SOCK};
+  }
+
+  location ~* \.(?:css|js|map|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+    expires 30d;
+    access_log off;
+    add_header Cache-Control "public, max-age=2592000";
+  }
+}
+EOF
+      install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
+      ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
+      nginx -t
+      systemctl reload nginx
+      rm -f "$NGINX_SITE_TMP"
+    fi
   fi
 else
   echo "==> Skipping SSL (no --letsencrypt-email provided)"
