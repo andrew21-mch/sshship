@@ -58,6 +58,10 @@ class LogsController extends Controller
 
         $selected = $sources[$source];
         $content  = '';
+        /** @var array<int, array{ts?:string, level?:string, label?:string, message?:string, raw:string}> $entries */
+        $entries  = [];
+        /** @var array<string,int> $counts */
+        $counts   = ['error' => 0, 'warn' => 0, 'info' => 0, 'debug' => 0, 'other' => 0];
         $error    = null;
 
         try {
@@ -77,6 +81,19 @@ class LogsController extends Controller
             } else {
                 throw new \RuntimeException('Unknown log source kind.');
             }
+
+            $entries = $this->parseEntries($content, $source);
+            foreach ($entries as $e) {
+                $level = strtolower((string) ($e['level'] ?? ''));
+                $bucket = match (true) {
+                    in_array($level, ['error', 'critical', 'alert', 'emergency'], true) => 'error',
+                    in_array($level, ['warning', 'warn'], true) => 'warn',
+                    in_array($level, ['info', 'notice'], true) => 'info',
+                    in_array($level, ['debug'], true) => 'debug',
+                    default => 'other',
+                };
+                $counts[$bucket] = ($counts[$bucket] ?? 0) + 1;
+            }
         } catch (\Throwable $e) {
             $error = $e->getMessage();
         }
@@ -87,6 +104,8 @@ class LogsController extends Controller
             'source'  => $source,
             'lines'   => $lines,
             'content' => $content,
+            'entries' => $entries,
+            'counts'  => $counts,
             'error'   => $error,
         ]);
     }
@@ -137,6 +156,65 @@ class LogsController extends Controller
         }
 
         return $p->getOutput();
+    }
+
+    /**
+     * @return array<int, array{ts?:string, level?:string, label?:string, message?:string, raw:string}>
+     */
+    private function parseEntries(string $content, string $source): array
+    {
+        $lines = preg_split("/\r\n|\n|\r/", $content) ?: [];
+        $out = [];
+
+        foreach ($lines as $line) {
+            $raw = (string) $line;
+            if (trim($raw) === '') {
+                continue;
+            }
+
+            $e = ['raw' => $raw];
+
+            if ($source === 'laravel') {
+                // Example:
+                // [2026-04-06 16:00:00] production.ERROR: Message {"ctx":1}
+                if (preg_match('/^\[(?<ts>[^\]]+)\]\s+(?<env>[A-Za-z0-9_-]+)\.(?<level>[A-Z]+):\s+(?<msg>.*)$/', $raw, $m)) {
+                    $e['ts'] = $m['ts'] ?? null;
+                    $e['level'] = strtolower((string) ($m['level'] ?? ''));
+                    $e['label'] = (string) ($m['env'] ?? '');
+                    $e['message'] = (string) ($m['msg'] ?? '');
+                }
+            } elseif ($source === 'nginx_access') {
+                // Very rough parser; keep raw as truth.
+                // ip - - [ts] "METHOD path HTTP/x" status bytes "ref" "ua"
+                if (preg_match('/^(?<ip>\S+)\s+\S+\s+\S+\s+\[(?<ts>[^\]]+)\]\s+"(?<method>[A-Z]+)\s+(?<path>\S+)/', $raw, $m)) {
+                    $e['ts'] = (string) ($m['ts'] ?? '');
+                    $e['level'] = 'info';
+                    $e['label'] = (string) ($m['ip'] ?? '');
+                    $e['message'] = (string) (($m['method'] ?? '').' '.($m['path'] ?? ''));
+                }
+            } elseif ($source === 'nginx_error') {
+                // Example:
+                // 2026/04/06 15:31:01 [error] ... message ...
+                if (preg_match('/^(?<ts>\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}:\d{2})\s+\[(?<level>[a-z]+)\]\s+(?<msg>.*)$/', $raw, $m)) {
+                    $e['ts'] = (string) ($m['ts'] ?? '');
+                    $e['level'] = strtolower((string) ($m['level'] ?? ''));
+                    $e['message'] = (string) ($m['msg'] ?? '');
+                }
+            } elseif (str_starts_with($source, 'systemd_')) {
+                // journalctl --output=short-iso:
+                // 2026-04-06T16:00:00+0200 host unit[pid]: msg
+                if (preg_match('/^(?<ts>\d{4}-\d{2}-\d{2}T[0-9:\+\-]+)\s+(?<rest>.*)$/', $raw, $m)) {
+                    $e['ts'] = (string) ($m['ts'] ?? '');
+                    $e['level'] = 'info';
+                    $e['message'] = (string) ($m['rest'] ?? '');
+                }
+            }
+
+            $out[] = $e;
+        }
+
+        // Keep newest last in file tails; UI can reverse if desired.
+        return $out;
     }
 }
 

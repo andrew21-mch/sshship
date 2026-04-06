@@ -390,7 +390,11 @@ fi
 
 echo "==> Running migrations"
 php artisan config:clear
+php artisan route:clear || true
 php artisan migrate --force
+
+echo "==> Clearing application caches"
+php artisan optimize:clear || true
 
 echo "==> Building Go executor"
 cd "$APP_DIR/executor"
