@@ -338,6 +338,8 @@ $quote = function (string $raw): string {
 
 $settings = [
     'APP_URL' => getenv('SSHSHIP_APP_URL') ?: '',
+    'EXECUTOR_URL' => getenv('SSHSHIP_EXECUTOR_URL') ?: '',
+    'EXECUTOR_WS_URL' => getenv('SSHSHIP_EXECUTOR_WS_URL') ?: '',
     'DB_CONNECTION' => 'pgsql',
     'DB_HOST' => '127.0.0.1',
     'DB_PORT' => getenv('SSHSHIP_DB_PORT') ?: '5432',
@@ -360,6 +362,8 @@ file_put_contents($path, implode("\n", $env) . "\n");
 PHP
 
 SSHSHIP_APP_URL="http://${DOMAIN}" \
+SSHSHIP_EXECUTOR_URL="http://127.0.0.1:9090" \
+SSHSHIP_EXECUTOR_WS_URL="wss://${DOMAIN}" \
 SSHSHIP_DB_PASSWORD="${POSTGRES_PASSWORD_EFFECTIVE}" \
 SSHSHIP_DB_PORT="${POSTGRES_PORT_EFFECTIVE}" \
 SSHSHIP_REDIS_PORT="${REDIS_PORT_EFFECTIVE}" \

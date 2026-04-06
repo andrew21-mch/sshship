@@ -2,6 +2,9 @@
 
 return [
     'url' => rtrim(env('EXECUTOR_URL', 'http://127.0.0.1:9090'), '/'),
+    // Used by the browser-based terminal. In production we typically proxy /ws/* through nginx,
+    // so this should be the public origin: wss://your-domain.com
+    'ws_url' => rtrim(env('EXECUTOR_WS_URL', 'ws://127.0.0.1:9090'), '/'),
     'shared_secret' => env('EXECUTOR_SHARED_SECRET'),
     /*
     | When false, Laravel never calls POST /exec (metrics, file browser, ad-hoc scripts).
