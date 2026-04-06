@@ -322,7 +322,7 @@ php artisan migrate --force
 
 echo "==> Building Go executor"
 cd "$APP_DIR/executor"
-/usr/local/go/bin/go build -o "$APP_DIR/executor/sshship-executor" ./cmd/executor
+/usr/local/go/bin/go build -buildvcs=false -o "$APP_DIR/executor/sshship-executor" ./cmd/executor
 chown www-data:www-data "$APP_DIR/executor/sshship-executor"
 
 echo "==> Installing systemd services"
