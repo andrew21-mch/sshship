@@ -230,7 +230,10 @@ if [[ "$FORCE_DB_PASSWORD" == "true" ]]; then
   echo "==> Forcing DB password in Postgres"
   # If the DB volume already existed, the POSTGRES_PASSWORD env won't retroactively change it.
   # Ensure the app user password matches what we're writing into Laravel .env.
-  docker exec sshship-postgres psql -U postgres -d postgres -c "ALTER USER sshship WITH PASSWORD '${DB_PASSWORD}';" >/dev/null
+  # This cluster is initialized with POSTGRES_USER=sshship (see compose file),
+  # so the default "postgres" role may not exist.
+  ESCAPED_DB_PASSWORD="${DB_PASSWORD//\'/\'\'}"
+  docker exec sshship-postgres psql -U sshship -d postgres -c "ALTER USER sshship WITH PASSWORD '${ESCAPED_DB_PASSWORD}';" >/dev/null
 fi
 
 echo "==> Setting up Laravel .env"
