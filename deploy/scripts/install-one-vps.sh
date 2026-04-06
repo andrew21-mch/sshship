@@ -251,36 +251,61 @@ if [[ -z "$POSTGRES_PASSWORD_EFFECTIVE" ]]; then POSTGRES_PASSWORD_EFFECTIVE="$D
 if [[ -z "$POSTGRES_PORT_EFFECTIVE" ]]; then POSTGRES_PORT_EFFECTIVE="$DB_PORT"; fi
 if [[ -z "$REDIS_PORT_EFFECTIVE" ]]; then REDIS_PORT_EFFECTIVE="$REDIS_PORT"; fi
 
-php -r '
-$p=getcwd()."/.env";
-$env=file($p, FILE_IGNORE_NEW_LINES);
-$set=function($k,$v) use (&$env){
-  $found=false;
-  for($i=0;$i<count($env);$i++){
-    if(str_starts_with($env[$i], $k."=")){ $env[$i]=$k."=".$v; $found=true; }
-  }
-  if(!$found){ $env[]=$k."=".$v; }
+cat >/tmp/sshship-write-env.php <<'PHP'
+<?php
+declare(strict_types=1);
+
+$path = getcwd() . '/.env';
+$env = file_exists($path) ? file($path, FILE_IGNORE_NEW_LINES) : [];
+
+$set = function (string $k, string $v) use (&$env): void {
+    $found = false;
+    for ($i = 0; $i < count($env); $i++) {
+        if (str_starts_with($env[$i], $k . '=')) {
+            $env[$i] = $k . '=' . $v;
+            $found = true;
+        }
+    }
+    if (!$found) {
+        $env[] = $k . '=' . $v;
+    }
 };
-$q=function($raw){
-  // Quote env values so special chars (#,!,spaces) don't get mis-parsed.
-  $raw=str_replace("\\\\","\\\\\\\\",$raw);
-  $raw=str_replace("\"","\\\\\"",$raw);
-  return "\"".$raw."\"";
+
+$quote = function (string $raw): string {
+    $raw = str_replace("\\", "\\\\", $raw);
+    $raw = str_replace('"', '\\"', $raw);
+    return '"' . $raw . '"';
 };
-$set("APP_URL","http://'${DOMAIN}'");
-$set("DB_CONNECTION","pgsql");
-$set("DB_HOST","127.0.0.1");
-$set("DB_PORT","'${POSTGRES_PORT_EFFECTIVE}'");
-$set("DB_DATABASE","sshship");
-$set("DB_USERNAME","sshship");
-$set("DB_PASSWORD",$q("'${POSTGRES_PASSWORD_EFFECTIVE}'"));
-$set("QUEUE_CONNECTION","redis");
-$set("CACHE_STORE","redis");
-$set("SESSION_DRIVER","redis");
-$set("REDIS_HOST","127.0.0.1");
-$set("REDIS_PORT","'${REDIS_PORT_EFFECTIVE}'");
-file_put_contents($p, implode("\n",$env)."\n");
-'
+
+$settings = [
+    'APP_URL' => getenv('SSHSHIP_APP_URL') ?: '',
+    'DB_CONNECTION' => 'pgsql',
+    'DB_HOST' => '127.0.0.1',
+    'DB_PORT' => getenv('SSHSHIP_DB_PORT') ?: '5432',
+    'DB_DATABASE' => 'sshship',
+    'DB_USERNAME' => 'sshship',
+    'DB_PASSWORD' => $quote(getenv('SSHSHIP_DB_PASSWORD') ?: ''),
+    'QUEUE_CONNECTION' => 'redis',
+    'CACHE_STORE' => 'redis',
+    'SESSION_DRIVER' => 'redis',
+    'REDIS_HOST' => '127.0.0.1',
+    'REDIS_PORT' => getenv('SSHSHIP_REDIS_PORT') ?: '6379',
+];
+
+foreach ($settings as $k => $v) {
+    if ($v === '') continue;
+    $set($k, $v);
+}
+
+file_put_contents($path, implode("\n", $env) . "\n");
+PHP
+
+SSHSHIP_APP_URL="http://${DOMAIN}" \
+SSHSHIP_DB_PASSWORD="${POSTGRES_PASSWORD_EFFECTIVE}" \
+SSHSHIP_DB_PORT="${POSTGRES_PORT_EFFECTIVE}" \
+SSHSHIP_REDIS_PORT="${REDIS_PORT_EFFECTIVE}" \
+php /tmp/sshship-write-env.php
+rm -f /tmp/sshship-write-env.php
 
 echo "==> Installing PHP dependencies + building assets"
 composer install --no-dev -o
