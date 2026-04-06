@@ -6,7 +6,7 @@
     <title>Two-Factor Challenge – {{ config('app.name', 'StackPilot') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/js/app.js'])
 </head>
 <body class="h-full bg-slate-950 text-slate-50 antialiased flex items-center justify-center px-6">
 
