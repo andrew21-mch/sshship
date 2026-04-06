@@ -169,6 +169,17 @@ mkdir -p "$APP_DIR"
 rsync -a --delete "$REPO_DIR/" "$APP_DIR/"
 chown -R www-data:www-data "$APP_DIR"
 
+echo "==> Preparing Laravel writable directories"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/bootstrap/cache"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/storage"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/storage/app"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/storage/framework"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/storage/framework/cache"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/storage/framework/sessions"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/storage/framework/views"
+install -d -o www-data -g www-data "$APP_DIR/control-plane/storage/logs"
+chmod -R ug+rwX "$APP_DIR/control-plane/bootstrap/cache" "$APP_DIR/control-plane/storage"
+
 echo "==> Starting Postgres + Redis (Docker)"
 install -d /etc/sshship/docker
 cat > /etc/sshship/docker/.env <<EOF
