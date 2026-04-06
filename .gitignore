@@ -57,3 +57,6 @@ deploy/.env
 deploy/*.env
 deploy/tmp/
 
+# Docker env files
+deploy/docker/.env
+

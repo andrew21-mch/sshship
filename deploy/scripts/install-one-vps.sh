@@ -3,7 +3,7 @@ set -euo pipefail
 
 # sshship.cloud one-VPS installer (Ubuntu/Debian)
 # - nginx + php-fpm
-# - postgres + redis
+# - postgres + redis (Docker)
 # - control-plane (Laravel) + queue worker + scheduler
 # - executor (Go) as systemd service
 #
@@ -109,13 +109,35 @@ EOF
   source /etc/profile.d/sshship-go.sh
 }
 
+install_docker() {
+  if command -v docker >/dev/null 2>&1; then
+    return 0
+  fi
+
+  apt-get update -y
+  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl gnupg
+
+  install -m 0755 -d /etc/apt/keyrings
+  rm -f /etc/apt/keyrings/docker.gpg
+  curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+  chmod a+r /etc/apt/keyrings/docker.gpg
+
+  local arch
+  arch="$(dpkg --print-architecture)"
+  echo \
+    "deb [arch=${arch} signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu ${UBUNTU_CODENAME} stable" \
+    > /etc/apt/sources.list.d/docker.list
+
+  apt-get update -y
+  DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  systemctl enable --now docker
+}
+
 echo "==> Installing OS packages"
 apt-get update -y
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
   nginx \
-  postgresql postgresql-contrib \
-  redis-server \
-  git unzip curl ca-certificates \
+  git unzip curl ca-certificates rsync \
   software-properties-common \
   nodejs npm \
   supervisor
@@ -133,15 +155,33 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
 echo "==> Installing Composer + Go toolchain"
 install_composer
 install_go
+install_docker
 
 echo "==> Creating directories"
 mkdir -p "$APP_DIR"
 rsync -a --delete "$REPO_DIR/" "$APP_DIR/"
 chown -R www-data:www-data "$APP_DIR"
 
-echo "==> Configuring Postgres"
-sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='sshship'" | grep -q 1 || sudo -u postgres psql -c "CREATE USER sshship WITH PASSWORD '${DB_PASSWORD}';"
-sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='sshship'" | grep -q 1 || sudo -u postgres psql -c "CREATE DATABASE sshship OWNER sshship;"
+echo "==> Starting Postgres + Redis (Docker)"
+install -d /etc/sshship/docker
+cat > /etc/sshship/docker/.env <<EOF
+POSTGRES_PASSWORD=${DB_PASSWORD}
+EOF
+
+docker compose -f "$APP_DIR/deploy/docker/compose.db-redis.yml" --env-file /etc/sshship/docker/.env up -d
+
+echo "==> Waiting for Postgres to become ready"
+for i in {1..60}; do
+  if docker exec sshship-postgres pg_isready -U sshship -d sshship >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+docker exec sshship-postgres pg_isready -U sshship -d sshship >/dev/null 2>&1 || {
+  echo "Postgres did not become ready in time" >&2
+  docker logs --tail=200 sshship-postgres || true
+  exit 1
+}
 
 echo "==> Setting up Laravel .env"
 cd "$APP_DIR/control-plane"
@@ -206,7 +246,7 @@ install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-executor.service" /etc/syste
 sed -i "s#/var/www/sshship#$APP_DIR#g" /etc/systemd/system/sshship-queue.service /etc/systemd/system/sshship-scheduler.service /etc/systemd/system/sshship-executor.service
 
 systemctl daemon-reload
-systemctl enable --now "$PHP_FPM_SERVICE" redis-server postgresql nginx
+systemctl enable --now "$PHP_FPM_SERVICE" nginx
 systemctl enable --now sshship-executor sshship-queue sshship-scheduler
 
 echo "==> Installing nginx site"
