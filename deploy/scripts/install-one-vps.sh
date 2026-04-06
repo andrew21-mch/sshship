@@ -21,6 +21,9 @@ DB_PASSWORD=""
 GO_VERSION=""
 DB_PORT=""
 REDIS_PORT=""
+PERSIST_ENV_DIR="/etc/sshship"
+DOCKER_ENV_FILE="/etc/sshship/docker/.env"
+EXECUTOR_ENV_FILE="/etc/sshship/executor.env"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -166,7 +169,12 @@ install_docker
 
 echo "==> Creating directories"
 mkdir -p "$APP_DIR"
-rsync -a --delete "$REPO_DIR/" "$APP_DIR/"
+# Do not delete runtime state on deploy (especially storage/ and .env)
+rsync -a --delete \
+  --exclude 'control-plane/.env' \
+  --exclude 'control-plane/storage/***' \
+  --exclude 'control-plane/bootstrap/cache/***' \
+  "$REPO_DIR/" "$APP_DIR/"
 chown -R www-data:www-data "$APP_DIR"
 
 echo "==> Preparing Laravel writable directories"
@@ -181,14 +189,19 @@ install -d -o www-data -g www-data "$APP_DIR/control-plane/storage/logs"
 chmod -R ug+rwX "$APP_DIR/control-plane/bootstrap/cache" "$APP_DIR/control-plane/storage"
 
 echo "==> Starting Postgres + Redis (Docker)"
-install -d /etc/sshship/docker
-cat > /etc/sshship/docker/.env <<EOF
+install -d "${PERSIST_ENV_DIR}/docker"
+
+# If this file already exists, keep it so we don't accidentally rotate DB creds
+# and lose access to an existing database volume.
+if [[ ! -f "$DOCKER_ENV_FILE" ]]; then
+  cat > "$DOCKER_ENV_FILE" <<EOF
 POSTGRES_PASSWORD=${DB_PASSWORD}
 POSTGRES_PORT=${DB_PORT}
 REDIS_PORT=${REDIS_PORT}
 EOF
+fi
 
-docker compose -f "$APP_DIR/deploy/docker/compose.db-redis.yml" --env-file /etc/sshship/docker/.env up -d
+docker compose -f "$APP_DIR/deploy/docker/compose.db-redis.yml" --env-file "$DOCKER_ENV_FILE" up -d
 
 echo "==> Waiting for Postgres to become ready"
 for i in {1..60}; do
@@ -209,6 +222,13 @@ if [[ ! -f .env ]]; then
   cp .env.example .env
 fi
 
+# Read persisted docker env values (authoritative for DB/Redis connectivity)
+POSTGRES_PASSWORD_EFFECTIVE="$(grep -E '^POSTGRES_PASSWORD=' "$DOCKER_ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
+POSTGRES_PORT_EFFECTIVE="$(grep -E '^POSTGRES_PORT=' "$DOCKER_ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
+REDIS_PORT_EFFECTIVE="$(grep -E '^REDIS_PORT=' "$DOCKER_ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
+if [[ -z "$POSTGRES_PORT_EFFECTIVE" ]]; then POSTGRES_PORT_EFFECTIVE="$DB_PORT"; fi
+if [[ -z "$REDIS_PORT_EFFECTIVE" ]]; then REDIS_PORT_EFFECTIVE="$REDIS_PORT"; fi
+
 php -r '
 $p=getcwd()."/.env";
 $env=file($p, FILE_IGNORE_NEW_LINES);
@@ -222,15 +242,15 @@ $set=function($k,$v) use (&$env){
 $set("APP_URL","http://'${DOMAIN}'");
 $set("DB_CONNECTION","pgsql");
 $set("DB_HOST","127.0.0.1");
-$set("DB_PORT","'${DB_PORT}'");
+$set("DB_PORT","'${POSTGRES_PORT_EFFECTIVE}'");
 $set("DB_DATABASE","sshship");
 $set("DB_USERNAME","sshship");
-$set("DB_PASSWORD","'${DB_PASSWORD}'");
+$set("DB_PASSWORD","'${POSTGRES_PASSWORD_EFFECTIVE}'");
 $set("QUEUE_CONNECTION","redis");
 $set("CACHE_STORE","redis");
 $set("SESSION_DRIVER","redis");
 $set("REDIS_HOST","127.0.0.1");
-$set("REDIS_PORT","'${REDIS_PORT}'");
+$set("REDIS_PORT","'${REDIS_PORT_EFFECTIVE}'");
 file_put_contents($p, implode("\n",$env)."\n");
 '
 
@@ -252,9 +272,9 @@ cd "$APP_DIR/executor"
 chown www-data:www-data "$APP_DIR/executor/sshship-executor"
 
 echo "==> Installing systemd services"
-install -d /etc/sshship
-if [[ ! -f /etc/sshship/executor.env ]]; then
-  cat > /etc/sshship/executor.env <<EOF
+install -d "$PERSIST_ENV_DIR"
+if [[ ! -f "$EXECUTOR_ENV_FILE" ]]; then
+  cat > "$EXECUTOR_ENV_FILE" <<EOF
 EXECUTOR_ADDR=127.0.0.1:9090
 EXECUTOR_SHARED_SECRET=change-me
 EXECUTOR_EXEC_ENABLED=true
