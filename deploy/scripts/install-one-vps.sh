@@ -70,6 +70,16 @@ if [[ -z "$REDIS_PORT" && -n "${SSHSHIP_REDIS_PORT:-}" ]]; then
   REDIS_PORT="$SSHSHIP_REDIS_PORT"
 fi
 
+# Fallback for older installs: infer domain from existing app/nginx config.
+if [[ -z "$DOMAIN" && -f "${APP_DIR}/control-plane/.env" ]]; then
+  # Prefer APP_URL's host, e.g. APP_URL=https://example.com
+  DOMAIN="$(grep -E '^APP_URL=' "${APP_DIR}/control-plane/.env" | head -n 1 | cut -d= -f2- | sed -E 's#^https?://##; s#/.*$##' | tr -d '\"' || true)"
+fi
+if [[ -z "$DOMAIN" && -f /etc/nginx/sites-available/sshship.conf ]]; then
+  # server_name example.com;
+  DOMAIN="$(grep -E '^\s*server_name\s+' /etc/nginx/sites-available/sshship.conf | head -n 1 | awk '{print $2}' | tr -d ';' || true)"
+fi
+
 if [[ -z "$DOMAIN" ]]; then echo "--domain required (or set SSHSHIP_DOMAIN in $DEPLOY_CONF_FILE)" >&2; exit 2; fi
 if [[ -z "$REPO_DIR" ]]; then echo "--repo-dir required (path to this repo on server)" >&2; exit 2; fi
 
