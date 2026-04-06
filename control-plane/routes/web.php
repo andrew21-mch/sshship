@@ -24,10 +24,12 @@ use App\Http\Controllers\Dashboard\TerminalController;
 use App\Http\Controllers\Dashboard\TwoFactorController;
 use App\Http\Controllers\Dashboard\BillingController;
 use App\Http\Controllers\Dashboard\ServerFilesController;
+use App\Http\Controllers\Dashboard\VpsOrdersController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\ExecutorSettingsController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\SystemStatusController;
+use App\Http\Controllers\Admin\VpsResellerController;
 use App\Http\Controllers\InternalArtifactController;
 use App\Http\Controllers\MarketingVpsController;
 use Illuminate\Support\Facades\Route;
@@ -236,6 +238,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/success',                                       [BillingController::class, 'success'])->name('success');
         Route::get('/portal/{team}',                                 [BillingController::class, 'portal'])->name('portal');
     });
+
+    // VPS reseller orders (optional feature)
+    Route::prefix('vps-orders')->name('vps-orders.')->group(function () {
+        Route::get('/', [VpsOrdersController::class, 'index'])->name('index');
+        Route::get('/buy', [VpsOrdersController::class, 'create'])->name('create');
+        Route::post('/buy', [VpsOrdersController::class, 'store'])->name('store');
+        Route::get('/success', [VpsOrdersController::class, 'success'])->name('success');
+    });
 });
 
 // ── Stripe webhook (no auth — verified by signature) ─────────────────────────
@@ -248,6 +258,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/logs',                         [LogsController::class, 'index'])->name('logs');
     Route::get('/executor-settings',            [ExecutorSettingsController::class, 'edit'])->name('executor-settings.edit');
     Route::post('/executor-settings',           [ExecutorSettingsController::class, 'update'])->name('executor-settings.update');
+    Route::get('/vps-reseller',                 [VpsResellerController::class, 'edit'])->name('vps-reseller.edit');
+    Route::post('/vps-reseller',                [VpsResellerController::class, 'update'])->name('vps-reseller.update');
     Route::get('/users',                        [AdminController::class, 'users'])->name('users');
     Route::get('/users/{user}',                 [AdminController::class, 'userShow'])->name('users.show');
     Route::post('/users/{user}/plan',           [AdminController::class, 'updatePlan'])->name('users.plan');

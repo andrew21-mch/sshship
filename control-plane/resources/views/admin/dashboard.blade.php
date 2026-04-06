@@ -14,6 +14,10 @@
                class="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
                 Platform health
             </a>
+            <a href="{{ route('admin.vps-reseller.edit') }}"
+               class="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+                VPS reseller
+            </a>
             <a href="{{ route('admin.users') }}"
                class="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
                 All users →

@@ -19,6 +19,26 @@
         <p class="mt-4 text-sm text-slate-500 max-w-2xl">
             Figures here are for comparison only. We are not affiliated with these providers unless stated elsewhere; pricing and specs change — always confirm on the provider’s site before you order.
         </p>
+
+        @if(\App\Support\VpsReseller::enabled())
+            <div class="mt-8 flex flex-wrap items-center gap-3">
+                @auth
+                    <a href="{{ route('vps-orders.create') }}"
+                       class="inline-flex items-center rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        Buy a Contabo VPS via sshship →
+                    </a>
+                    <a href="{{ route('vps-orders.index') }}"
+                       class="inline-flex items-center rounded-xl border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors">
+                        View VPS orders →
+                    </a>
+                @else
+                    <a href="{{ route('login') }}"
+                       class="inline-flex items-center rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        Sign in to buy a VPS →
+                    </a>
+                @endauth
+            </div>
+        @endif
     </div>
 </section>
 
