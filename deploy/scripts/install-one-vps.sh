@@ -173,6 +173,7 @@ echo "==> Creating directories"
 mkdir -p "$APP_DIR"
 # Do not delete runtime state on deploy (especially storage/ and .env)
 rsync -a --delete \
+  --exclude '.git/***' \
   --exclude 'control-plane/.env' \
   --exclude 'control-plane/storage/***' \
   --exclude 'control-plane/bootstrap/cache/***' \
@@ -260,13 +261,19 @@ $set=function($k,$v) use (&$env){
   }
   if(!$found){ $env[]=$k."=".$v; }
 };
+$q=function($raw){
+  // Quote env values so special chars (#,!,spaces) don't get mis-parsed.
+  $raw=str_replace("\\\\","\\\\\\\\",$raw);
+  $raw=str_replace("\"","\\\\\"",$raw);
+  return "\"".$raw."\"";
+};
 $set("APP_URL","http://'${DOMAIN}'");
 $set("DB_CONNECTION","pgsql");
 $set("DB_HOST","127.0.0.1");
 $set("DB_PORT","'${POSTGRES_PORT_EFFECTIVE}'");
 $set("DB_DATABASE","sshship");
 $set("DB_USERNAME","sshship");
-$set("DB_PASSWORD","'${POSTGRES_PASSWORD_EFFECTIVE}'");
+$set("DB_PASSWORD",$q("'${POSTGRES_PASSWORD_EFFECTIVE}'"));
 $set("QUEUE_CONNECTION","redis");
 $set("CACHE_STORE","redis");
 $set("SESSION_DRIVER","redis");
@@ -285,6 +292,7 @@ echo "==> Generating APP_KEY"
 php artisan key:generate --force
 
 echo "==> Running migrations"
+php artisan config:clear
 php artisan migrate --force
 
 echo "==> Building Go executor"
