@@ -8,6 +8,7 @@ use App\Jobs\ProvisionContaboVpsJob;
 use App\Services\StripePlanMapper;
 use Illuminate\Support\Facades\Log;
 use Laravel\Cashier\Http\Controllers\WebhookController as CashierWebhookController;
+use Symfony\Component\HttpFoundation\Response;
 
 class StripeWebhookController extends CashierWebhookController
 {
@@ -48,7 +49,8 @@ class StripeWebhookController extends CashierWebhookController
             }
         }
 
-        return parent::handleCheckoutSessionCompleted($payload);
+        // Cashier doesn't implement a default handler for this event.
+        return new Response('OK', 200);
     }
 
     public function handleCustomerSubscriptionCreated(array $payload): \Symfony\Component\HttpFoundation\Response
