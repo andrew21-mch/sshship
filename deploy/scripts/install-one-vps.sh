@@ -409,21 +409,37 @@ NGINX_SITE_SRC="$APP_DIR/deploy/nginx/sshship.conf"
 NGINX_SITE_DST="/etc/nginx/sites-available/sshship.conf"
 NGINX_SITE_TMP="/tmp/sshship.nginx.conf"
 
-cp "$NGINX_SITE_SRC" "$NGINX_SITE_TMP"
-sed -i "s#sshship.cloud#${DOMAIN}#g" "$NGINX_SITE_TMP"
-sed -i "s#/var/www/sshship#${APP_DIR}#g" "$NGINX_SITE_TMP"
-sed -i "s#__PHP_FPM_SOCK__#${PHP_FPM_SOCK}#g" "$NGINX_SITE_TMP"
+SSL_ALREADY_PRESENT="false"
+if [[ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" && -f "/etc/letsencrypt/live/${DOMAIN}/privkey.pem" ]]; then
+  SSL_ALREADY_PRESENT="true"
+elif [[ -f "$NGINX_SITE_DST" ]] && grep -qE 'ssl_certificate|managed by Certbot' "$NGINX_SITE_DST"; then
+  SSL_ALREADY_PRESENT="true"
+fi
 
 NEED_NGINX_RELOAD="false"
-if [[ ! -f "$NGINX_SITE_DST" ]]; then
+if [[ "$SSL_ALREADY_PRESENT" == "true" ]]; then
+  # certbot mutates the site file; do not overwrite it on redeploys.
+  ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
   NEED_NGINX_RELOAD="true"
-elif ! cmp -s "$NGINX_SITE_TMP" "$NGINX_SITE_DST"; then
-  NEED_NGINX_RELOAD="true"
+else
+  cp "$NGINX_SITE_SRC" "$NGINX_SITE_TMP"
+  sed -i "s#sshship.cloud#${DOMAIN}#g" "$NGINX_SITE_TMP"
+  sed -i "s#/var/www/sshship#${APP_DIR}#g" "$NGINX_SITE_TMP"
+  sed -i "s#__PHP_FPM_SOCK__#${PHP_FPM_SOCK}#g" "$NGINX_SITE_TMP"
+
+  if [[ ! -f "$NGINX_SITE_DST" ]]; then
+    NEED_NGINX_RELOAD="true"
+  elif ! cmp -s "$NGINX_SITE_TMP" "$NGINX_SITE_DST"; then
+    NEED_NGINX_RELOAD="true"
+  fi
+
+  if [[ "$NEED_NGINX_RELOAD" == "true" ]]; then
+    install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
+    ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
+  fi
 fi
 
 if [[ "$NEED_NGINX_RELOAD" == "true" ]]; then
-  install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
-  ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
   nginx -t
   systemctl reload nginx
 else
