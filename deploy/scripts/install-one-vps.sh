@@ -404,20 +404,42 @@ systemctl daemon-reload
 systemctl enable --now "$PHP_FPM_SERVICE" nginx
 systemctl enable --now sshship-executor sshship-queue sshship-scheduler
 
-echo "==> Installing nginx site"
-install -m 0644 "$APP_DIR/deploy/nginx/sshship.conf" /etc/nginx/sites-available/sshship.conf
-sed -i "s#sshship.cloud#${DOMAIN}#g" /etc/nginx/sites-available/sshship.conf
-sed -i "s#/var/www/sshship#${APP_DIR}#g" /etc/nginx/sites-available/sshship.conf
-sed -i "s#__PHP_FPM_SOCK__#${PHP_FPM_SOCK}#g" /etc/nginx/sites-available/sshship.conf
-ln -sf /etc/nginx/sites-available/sshship.conf /etc/nginx/sites-enabled/sshship.conf
-nginx -t
-systemctl reload nginx
+echo "==> Ensuring nginx site is configured"
+NGINX_SITE_SRC="$APP_DIR/deploy/nginx/sshship.conf"
+NGINX_SITE_DST="/etc/nginx/sites-available/sshship.conf"
+NGINX_SITE_TMP="/tmp/sshship.nginx.conf"
+
+cp "$NGINX_SITE_SRC" "$NGINX_SITE_TMP"
+sed -i "s#sshship.cloud#${DOMAIN}#g" "$NGINX_SITE_TMP"
+sed -i "s#/var/www/sshship#${APP_DIR}#g" "$NGINX_SITE_TMP"
+sed -i "s#__PHP_FPM_SOCK__#${PHP_FPM_SOCK}#g" "$NGINX_SITE_TMP"
+
+NEED_NGINX_RELOAD="false"
+if [[ ! -f "$NGINX_SITE_DST" ]]; then
+  NEED_NGINX_RELOAD="true"
+elif ! cmp -s "$NGINX_SITE_TMP" "$NGINX_SITE_DST"; then
+  NEED_NGINX_RELOAD="true"
+fi
+
+if [[ "$NEED_NGINX_RELOAD" == "true" ]]; then
+  install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
+  ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
+  nginx -t
+  systemctl reload nginx
+else
+  echo "    nginx config unchanged; skipping reload"
+fi
+rm -f "$NGINX_SITE_TMP"
 
 if [[ -n "$LETSENCRYPT_EMAIL" ]]; then
-  echo "==> Issuing SSL certificate (Let's Encrypt)"
-  install_certbot
-  certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect
-  systemctl enable --now certbot.timer >/dev/null 2>&1 || true
+  if [[ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" && -f "/etc/letsencrypt/live/${DOMAIN}/privkey.pem" ]]; then
+    echo "==> SSL already configured; skipping certbot"
+  else
+    echo "==> Issuing SSL certificate (Let's Encrypt)"
+    install_certbot
+    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect
+    systemctl enable --now certbot.timer >/dev/null 2>&1 || true
+  fi
 else
   echo "==> Skipping SSL (no --letsencrypt-email provided)"
   echo "    To enable HTTPS later: apt-get install certbot python3-certbot-nginx && certbot --nginx -d $DOMAIN"

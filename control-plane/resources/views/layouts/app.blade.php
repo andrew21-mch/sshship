@@ -41,6 +41,7 @@
 </head>
 <body class="h-full bg-slate-950 text-slate-50 antialiased">
 @include('partials.stackpilot-toast')
+@include('partials.env-banner')
 
 <div class="flex h-full">
     {{-- Sidebar --}}
