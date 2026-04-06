@@ -26,6 +26,7 @@ use App\Http\Controllers\Dashboard\BillingController;
 use App\Http\Controllers\Dashboard\ServerFilesController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\ExecutorSettingsController;
+use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\SystemStatusController;
 use App\Http\Controllers\InternalArtifactController;
 use App\Http\Controllers\MarketingVpsController;
@@ -244,6 +245,7 @@ Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::c
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/',                             [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/system',                       [SystemStatusController::class, 'index'])->name('system');
+    Route::get('/logs',                         [LogsController::class, 'index'])->name('logs');
     Route::get('/executor-settings',            [ExecutorSettingsController::class, 'edit'])->name('executor-settings.edit');
     Route::post('/executor-settings',           [ExecutorSettingsController::class, 'update'])->name('executor-settings.update');
     Route::get('/users',                        [AdminController::class, 'users'])->name('users');

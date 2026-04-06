@@ -340,6 +340,7 @@ $settings = [
     'APP_URL' => getenv('SSHSHIP_APP_URL') ?: '',
     'EXECUTOR_URL' => getenv('SSHSHIP_EXECUTOR_URL') ?: '',
     'EXECUTOR_WS_URL' => getenv('SSHSHIP_EXECUTOR_WS_URL') ?: '',
+    'EXECUTOR_SHARED_SECRET' => getenv('SSHSHIP_EXECUTOR_SHARED_SECRET') ?: '',
     'DB_CONNECTION' => 'pgsql',
     'DB_HOST' => '127.0.0.1',
     'DB_PORT' => getenv('SSHSHIP_DB_PORT') ?: '5432',
@@ -364,6 +365,7 @@ PHP
 SSHSHIP_APP_URL="http://${DOMAIN}" \
 SSHSHIP_EXECUTOR_URL="http://127.0.0.1:9090" \
 SSHSHIP_EXECUTOR_WS_URL="wss://${DOMAIN}" \
+SSHSHIP_EXECUTOR_SHARED_SECRET="$(grep -E '^EXECUTOR_SHARED_SECRET=' "$EXECUTOR_ENV_FILE" | head -n 1 | cut -d= -f2- || true)" \
 SSHSHIP_DB_PASSWORD="${POSTGRES_PASSWORD_EFFECTIVE}" \
 SSHSHIP_DB_PORT="${POSTGRES_PORT_EFFECTIVE}" \
 SSHSHIP_REDIS_PORT="${REDIS_PORT_EFFECTIVE}" \
@@ -400,7 +402,13 @@ if [[ ! -f "$EXECUTOR_ENV_FILE" ]]; then
 EXECUTOR_ADDR=127.0.0.1:9090
 EXECUTOR_SHARED_SECRET=change-me
 EXECUTOR_EXEC_ENABLED=true
+EXECUTOR_CONTROL_PLANE_URL=http://127.0.0.1
 EOF
+else
+  # Ensure terminal credential exchange works in production (nginx/php-fpm install, no artisan serve).
+  if ! grep -qE '^EXECUTOR_CONTROL_PLANE_URL=' "$EXECUTOR_ENV_FILE"; then
+    echo "EXECUTOR_CONTROL_PLANE_URL=http://127.0.0.1" >> "$EXECUTOR_ENV_FILE"
+  fi
 fi
 
 install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-queue.service" /etc/systemd/system/sshship-queue.service
