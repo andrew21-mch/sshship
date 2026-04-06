@@ -222,6 +222,7 @@ mkdir -p "$APP_DIR"
 rsync -a --delete \
   --exclude '.git/***' \
   --exclude 'control-plane/.env' \
+  --exclude 'control-plane/vendor/***' \
   --exclude 'control-plane/storage/***' \
   --exclude 'control-plane/bootstrap/cache/***' \
   "$REPO_DIR/" "$APP_DIR/"
@@ -374,6 +375,7 @@ rm -f /tmp/sshship-write-env.php
 
 echo "==> Installing PHP dependencies + building assets"
 composer install --no-dev -o
+chown -R www-data:www-data "$APP_DIR/control-plane/vendor" || true
 command -v npm >/dev/null 2>&1 || { echo "npm not found after installing nodejs" >&2; exit 1; }
 npm ci
 npm run build
@@ -420,6 +422,7 @@ sed -i "s#/var/www/sshship#$APP_DIR#g" /etc/systemd/system/sshship-queue.service
 systemctl daemon-reload
 systemctl enable --now "$PHP_FPM_SERVICE" nginx
 systemctl enable --now sshship-executor sshship-queue sshship-scheduler
+systemctl restart "$PHP_FPM_SERVICE"
 
 echo "==> Ensuring nginx site is configured"
 NGINX_SITE_DST="/etc/nginx/sites-available/sshship.conf"
