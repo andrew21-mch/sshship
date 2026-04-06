@@ -19,6 +19,8 @@ APP_DIR="/var/www/sshship"
 REPO_DIR=""
 DB_PASSWORD=""
 GO_VERSION=""
+DB_PORT=""
+REDIS_PORT=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -26,6 +28,8 @@ while [[ $# -gt 0 ]]; do
     --app-dir) APP_DIR="$2"; shift 2;;
     --repo-dir) REPO_DIR="$2"; shift 2;;
     --db-password) DB_PASSWORD="$2"; shift 2;;
+    --db-port) DB_PORT="$2"; shift 2;;
+    --redis-port) REDIS_PORT="$2"; shift 2;;
     --go-version) GO_VERSION="$2"; shift 2;;
     *) echo "Unknown arg: $1" >&2; exit 2;;
   esac
@@ -34,6 +38,9 @@ done
 if [[ -z "$DOMAIN" ]]; then echo "--domain required" >&2; exit 2; fi
 if [[ -z "$REPO_DIR" ]]; then echo "--repo-dir required (path to this repo on server)" >&2; exit 2; fi
 if [[ -z "$DB_PASSWORD" ]]; then echo "--db-password required" >&2; exit 2; fi
+
+if [[ -z "$DB_PORT" ]]; then DB_PORT="5432"; fi
+if [[ -z "$REDIS_PORT" ]]; then REDIS_PORT="6379"; fi
 
 UBUNTU_CODENAME=""
 PHP_SERIES=""
@@ -166,6 +173,8 @@ echo "==> Starting Postgres + Redis (Docker)"
 install -d /etc/sshship/docker
 cat > /etc/sshship/docker/.env <<EOF
 POSTGRES_PASSWORD=${DB_PASSWORD}
+POSTGRES_PORT=${DB_PORT}
+REDIS_PORT=${REDIS_PORT}
 EOF
 
 docker compose -f "$APP_DIR/deploy/docker/compose.db-redis.yml" --env-file /etc/sshship/docker/.env up -d
@@ -204,7 +213,7 @@ $set=function($k,$v) use (&$env){
 $set("APP_URL","http://'${DOMAIN}'");
 $set("DB_CONNECTION","pgsql");
 $set("DB_HOST","127.0.0.1");
-$set("DB_PORT","5432");
+$set("DB_PORT","'${DB_PORT}'");
 $set("DB_DATABASE","sshship");
 $set("DB_USERNAME","sshship");
 $set("DB_PASSWORD","'${DB_PASSWORD}'");
@@ -212,7 +221,7 @@ $set("QUEUE_CONNECTION","redis");
 $set("CACHE_STORE","redis");
 $set("SESSION_DRIVER","redis");
 $set("REDIS_HOST","127.0.0.1");
-$set("REDIS_PORT","6379");
+$set("REDIS_PORT","'${REDIS_PORT}'");
 file_put_contents($p, implode("\n",$env)."\n");
 '
 

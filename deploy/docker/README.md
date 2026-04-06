@@ -20,13 +20,13 @@ Set these in `control-plane/.env` on the server:
 ```env
 DB_CONNECTION=pgsql
 DB_HOST=127.0.0.1
-DB_PORT=5432
+DB_PORT=5432   # if you changed POSTGRES_PORT, match it here
 DB_DATABASE=sshship
 DB_USERNAME=sshship
 DB_PASSWORD=THE_SAME_AS_POSTGRES_PASSWORD
 
 REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
+REDIS_PORT=6379   # if you changed REDIS_PORT, match it here
 QUEUE_CONNECTION=redis
 CACHE_STORE=redis
 SESSION_DRIVER=redis
