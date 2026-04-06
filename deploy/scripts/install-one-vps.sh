@@ -25,6 +25,7 @@ PERSIST_ENV_DIR="/etc/sshship"
 DOCKER_ENV_FILE="/etc/sshship/docker/.env"
 EXECUTOR_ENV_FILE="/etc/sshship/executor.env"
 FORCE_DB_PASSWORD="false"
+LETSENCRYPT_EMAIL=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -33,6 +34,7 @@ while [[ $# -gt 0 ]]; do
     --repo-dir) REPO_DIR="$2"; shift 2;;
     --db-password) DB_PASSWORD="$2"; shift 2;;
     --force-db-password) FORCE_DB_PASSWORD="true"; shift 1;;
+    --letsencrypt-email) LETSENCRYPT_EMAIL="$2"; shift 2;;
     --db-port) DB_PORT="$2"; shift 2;;
     --redis-port) REDIS_PORT="$2"; shift 2;;
     --go-version) GO_VERSION="$2"; shift 2;;
@@ -145,6 +147,14 @@ install_docker() {
   systemctl enable --now docker
 }
 
+install_certbot() {
+  if command -v certbot >/dev/null 2>&1; then
+    return 0
+  fi
+  apt-get update -y
+  DEBIAN_FRONTEND=noninteractive apt-get install -y certbot python3-certbot-nginx
+}
+
 echo "==> Installing OS packages"
 apt-get update -y
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
@@ -162,7 +172,7 @@ fi
 
 echo "==> Installing PHP ${PHP_SERIES} packages"
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
-  "php${PHP_SERIES}-fpm" "php${PHP_SERIES}-cli" "php${PHP_SERIES}-mbstring" "php${PHP_SERIES}-xml" "php${PHP_SERIES}-curl" "php${PHP_SERIES}-zip" "php${PHP_SERIES}-pgsql" "php${PHP_SERIES}-bcmath" "php${PHP_SERIES}-intl"
+  "php${PHP_SERIES}-fpm" "php${PHP_SERIES}-cli" "php${PHP_SERIES}-mbstring" "php${PHP_SERIES}-xml" "php${PHP_SERIES}-curl" "php${PHP_SERIES}-zip" "php${PHP_SERIES}-pgsql" "php${PHP_SERIES}-bcmath" "php${PHP_SERIES}-intl" "php${PHP_SERIES}-redis"
 
 echo "==> Installing Composer + Go toolchain"
 install_composer
@@ -354,9 +364,19 @@ ln -sf /etc/nginx/sites-available/sshship.conf /etc/nginx/sites-enabled/sshship.
 nginx -t
 systemctl reload nginx
 
+if [[ -n "$LETSENCRYPT_EMAIL" ]]; then
+  echo "==> Issuing SSL certificate (Let's Encrypt)"
+  install_certbot
+  certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect
+  systemctl enable --now certbot.timer >/dev/null 2>&1 || true
+else
+  echo "==> Skipping SSL (no --letsencrypt-email provided)"
+  echo "    To enable HTTPS later: apt-get install certbot python3-certbot-nginx && certbot --nginx -d $DOMAIN"
+fi
+
 echo
 echo "Done."
-echo "- Web: http://${DOMAIN}"
+echo "- Web: https://${DOMAIN} (if SSL enabled) / http://${DOMAIN}"
 echo "- Executor health (local): curl http://127.0.0.1:9090/health"
 echo "- Services: systemctl status sshship-queue sshship-scheduler sshship-executor"
 
