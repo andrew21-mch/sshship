@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\Route;
 // Internal: called by Go executor to exchange a one-time terminal token for SSH credentials.
 // Authenticated via shared secret (Bearer token or X-Executor-Secret header).
 Route::post('/internal/terminal/credentials', function (Request $request) {
-    $secret = env('EXECUTOR_SHARED_SECRET', '');
+    // Use config() (not env()) so this keeps working
+    // even if config is cached in production.
+    $secret = (string) config('executor.shared_secret', '');
     $auth   = $request->bearerToken()
            ?? $request->header('X-Executor-Secret', '');
 

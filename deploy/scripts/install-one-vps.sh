@@ -404,12 +404,12 @@ if [[ ! -f "$EXECUTOR_ENV_FILE" ]]; then
 EXECUTOR_ADDR=127.0.0.1:9090
 EXECUTOR_SHARED_SECRET=change-me
 EXECUTOR_EXEC_ENABLED=true
-EXECUTOR_CONTROL_PLANE_URL=http://127.0.0.1
+EXECUTOR_CONTROL_PLANE_URL=https://${DOMAIN}
 EOF
 else
   # Ensure terminal credential exchange works in production (nginx/php-fpm install, no artisan serve).
   if ! grep -qE '^EXECUTOR_CONTROL_PLANE_URL=' "$EXECUTOR_ENV_FILE"; then
-    echo "EXECUTOR_CONTROL_PLANE_URL=http://127.0.0.1" >> "$EXECUTOR_ENV_FILE"
+    echo "EXECUTOR_CONTROL_PLANE_URL=https://${DOMAIN}" >> "$EXECUTOR_ENV_FILE"
   fi
 fi
 
@@ -423,6 +423,7 @@ systemctl daemon-reload
 systemctl enable --now "$PHP_FPM_SERVICE" nginx
 systemctl enable --now sshship-executor sshship-queue sshship-scheduler
 systemctl restart "$PHP_FPM_SERVICE"
+systemctl restart sshship-executor
 
 echo "==> Ensuring nginx site is configured"
 NGINX_SITE_DST="/etc/nginx/sites-available/sshship.conf"
