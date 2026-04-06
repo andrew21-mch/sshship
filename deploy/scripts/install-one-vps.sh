@@ -372,8 +372,13 @@ command -v npm >/dev/null 2>&1 || { echo "npm not found after installing nodejs"
 npm ci
 npm run build
 
-echo "==> Generating APP_KEY"
-php artisan key:generate --force
+echo "==> Ensuring APP_KEY is set"
+if grep -qE '^APP_KEY=$' .env || ! grep -qE '^APP_KEY=base64:' .env; then
+  # Only generate if missing/empty. Never rotate keys on redeploy: it breaks encrypted secrets.
+  php artisan key:generate --force
+else
+  echo "    APP_KEY already set; skipping"
+fi
 
 echo "==> Running migrations"
 php artisan config:clear
