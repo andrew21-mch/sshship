@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\AuditLog;
+use App\Models\Deployment;
+use App\Models\InAppNotification;
+use App\Models\Project;
+use App\Services\DeploymentService;
+use App\Services\Executor\ExecutorClient;
+use App\Services\LogSanitizer;
+use App\Services\NotificationService;
+use App\Services\PlanLimits;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+class ExecuteDeploymentJob implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries   = 1;
+    public int $timeout = 3660;
+
+    public function __construct(
+        public int $deploymentId,
+        public bool $createDeployPathIfMissing = true,
+    ) {}
+
+    public function handle(
+        DeploymentService $deployments,
+        ExecutorClient $executor,
+        NotificationService $notifications,
+    ): void {
+        $deployment = Deployment::query()->with('project')->find($this->deploymentId);
+        if (! $deployment) {
+            return;
+        }
+
+        // Check deployment quota (Free plan: 50/month)
+        $project = $deployment->project;
+        if ($project && $project->user) {
+            $limits = PlanLimits::forProject($project);
+            if (! $limits->canDeploy()) {
+                $deployment->update([
+                    'status'        => Deployment::STATUS_FAILED,
+                    'started_at'    => now(),
+                    'completed_at'  => now(),
+                    'error_message' => "Monthly deployment limit reached on the {$limits->planLabel()} plan. Upgrade to deploy more.",
+                ]);
+                $deployment->refresh();
+                AuditLog::record('deploy.blocked_quota', $deployment, [
+                    'plan' => $limits->planLabel(),
+                ]);
+
+                return;
+            }
+            $limits->incrementDeployCount();
+        }
+
+        $deployment->update([
+            'status'        => Deployment::STATUS_RUNNING,
+            'started_at'    => now(),
+            'log'           => null,
+            'error_message' => null,
+        ]);
+
+        AuditLog::record('deploy.started', $deployment, [
+            'project' => $deployment->project?->name,
+        ]);
+
+        try {
+            $payload = $deployments->buildPayload($deployment, $this->createDeployPathIfMissing);
+            $result  = $executor->deploy($payload);
+
+            $status = $result['status'] ?? 'failed';
+            $rawLog = is_string($result['logs'] ?? '') ? ($result['logs'] ?? '') : json_encode($result, JSON_THROW_ON_ERROR);
+            $jobId  = $result['job_id'] ?? null;
+            $sha    = $result['sha'] ?? null;
+
+            // Scrub env var values and common secret patterns from stored logs
+            $envValues = LogSanitizer::envVarValues($deployment->project?->envVars ?? []);
+            $logs = LogSanitizer::sanitize($rawLog, $envValues);
+
+            $deployment->update([
+                'executor_job_id' => is_string($jobId) ? $jobId : null,
+                'log'             => $logs,
+                'status'          => $status === 'success' ? Deployment::STATUS_SUCCESS : Deployment::STATUS_FAILED,
+                'error_message'   => $status === 'success' ? null : ($result['error'] ?? 'Deployment failed.'),
+                'completed_at'    => now(),
+                'deployed_sha'    => is_string($sha) && $sha !== '' ? $sha : null,
+            ]);
+
+            $deployment->refresh();
+
+            AuditLog::record(
+                $status === 'success' ? 'deploy.success' : 'deploy.failed',
+                $deployment,
+                ['sha' => $sha, 'duration' => $deployment->duration()],
+            );
+
+            if ($status === 'success') {
+                $this->runHealthCheck($deployment->project);
+            }
+
+            $notifications->notifyDeployment($deployment);
+
+            // In-app notification
+            $projectName = $deployment->project?->name ?? 'Unknown project';
+            $userId      = $deployment->project?->user_id;
+            if ($userId) {
+                if ($status === 'success') {
+                    InAppNotification::notify($userId, 'deploy.success',
+                        "Deploy succeeded: {$projectName}",
+                        "Deployment completed successfully.",
+                        "/deployments/{$deployment->id}"
+                    );
+                } else {
+                    InAppNotification::notify($userId, 'deploy.failed',
+                        "Deploy failed: {$projectName}",
+                        $result['error'] ?? 'See deployment logs for details.',
+                        "/deployments/{$deployment->id}"
+                    );
+                }
+            }
+
+        } catch (Throwable $e) {
+            Log::error('Deployment failed', [
+                'deployment_id' => $this->deploymentId,
+                'exception'     => $e->getMessage(),
+            ]);
+
+            $deployment->update([
+                'status'        => Deployment::STATUS_FAILED,
+                'error_message' => $e->getMessage(),
+                'log'           => $deployment->log,
+                'completed_at'  => now(),
+            ]);
+
+            $deployment->refresh();
+            AuditLog::record('deploy.failed', $deployment, ['error' => $e->getMessage()]);
+            $notifications->notifyDeployment($deployment);
+
+            throw $e;
+        }
+    }
+
+    private function runHealthCheck(Project $project): void
+    {
+        if (empty($project->health_check_url)) {
+            return;
+        }
+        sleep(3);
+        try {
+            $response = Http::timeout(15)->withoutVerifying()->get($project->health_check_url);
+            $status   = $response->successful() ? Project::HEALTH_UP : Project::HEALTH_DOWN;
+        } catch (Throwable $e) {
+            $status = Project::HEALTH_DOWN;
+        }
+        $project->update([
+            'health_check_status'     => $status,
+            'health_check_checked_at' => now(),
+        ]);
+    }
+}

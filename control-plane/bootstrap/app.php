@@ -1,0 +1,54 @@
+<?php
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(\App\Http\Middleware\SuspiciousIpShield::class);
+        $middleware->statefulApi();
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->validateCsrfTokens(except: ['stripe/*']);
+        $middleware->alias([
+            'plan'  => \App\Http\Middleware\RequirePlanFeature::class,
+            'admin' => \App\Http\Middleware\RequireAdmin::class,
+        ]);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        //
+    })
+    ->booted(function (): void {
+        // 5 login attempts per minute per IP
+        RateLimiter::for('login', fn (Request $r) =>
+            Limit::perMinute(5)->by($r->ip())->response(fn () => redirect()->back()
+                ->withErrors(['email' => 'Too many login attempts. Please wait a minute.']))
+        );
+
+        // 10 registration attempts per minute per IP (anti-spam)
+        RateLimiter::for('register', fn (Request $r) =>
+            Limit::perMinute(10)->by($r->ip())
+        );
+
+        // 60 API requests per minute per user (or IP for unauthenticated)
+        RateLimiter::for('api', fn (Request $r) =>
+            $r->user()
+                ? Limit::perMinute(60)->by($r->user()->id)
+                : Limit::perMinute(20)->by($r->ip())
+        );
+
+        // GitHub webhooks: 30 per minute per project (prevent flooding)
+        RateLimiter::for('webhooks', fn (Request $r) =>
+            Limit::perMinute(30)->by($r->route('project')?->id ?? $r->ip())
+        );
+    })
+    ->create();

@@ -1,0 +1,254 @@
+<?php
+
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Dashboard\ApiTokenWebController;
+use App\Http\Controllers\Dashboard\AuditLogWebController;
+use App\Http\Controllers\Dashboard\DashboardController;
+use App\Http\Controllers\Dashboard\DeploymentWebController;
+use App\Http\Controllers\Dashboard\EnvVarWebController;
+use App\Http\Controllers\Dashboard\ProfileWebController;
+use App\Http\Controllers\Dashboard\ProjectWebController;
+use App\Http\Controllers\Dashboard\ServerWebController;
+use App\Http\Controllers\Dashboard\TeamWebController;
+use App\Http\Controllers\Dashboard\CronJobController;
+use App\Http\Controllers\Dashboard\DatabaseBackupController;
+use App\Http\Controllers\Dashboard\LogViewerController;
+use App\Http\Controllers\Dashboard\ProjectEnvironmentController;
+use App\Http\Controllers\Dashboard\ServerAlertRuleController;
+use App\Http\Controllers\Dashboard\NotificationController;
+use App\Http\Controllers\Dashboard\TerminalController;
+use App\Http\Controllers\Dashboard\TwoFactorController;
+use App\Http\Controllers\Dashboard\BillingController;
+use App\Http\Controllers\Dashboard\ServerFilesController;
+use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\ExecutorSettingsController;
+use App\Http\Controllers\Admin\SystemStatusController;
+use App\Http\Controllers\InternalArtifactController;
+use App\Http\Controllers\MarketingVpsController;
+use Illuminate\Support\Facades\Route;
+
+// ── Marketing ────────────────────────────────────────────────────────────────
+Route::view('/', 'marketing.home')->name('home');
+Route::view('/features', 'marketing.features')->name('features');
+Route::view('/docs', 'marketing.docs')->name('docs');
+Route::view('/pricing', 'marketing.pricing')->name('pricing');
+Route::get('/vps', [MarketingVpsController::class, 'show'])->name('vps');
+Route::view('/terms', 'marketing.terms')->name('terms');
+Route::view('/privacy', 'marketing.privacy')->name('privacy');
+
+// ── Auth ─────────────────────────────────────────────────────────────────────
+Route::middleware('guest')->group(function () {
+    Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
+    Route::post('/register', [RegisteredUserController::class, 'store'])->middleware('throttle:register');
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login');
+
+    Route::get('/auth/{provider}/redirect', [\App\Http\Controllers\Auth\OAuthController::class, 'redirect'])
+        ->whereIn('provider', ['google', 'github'])
+        ->name('oauth.redirect');
+    Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\OAuthController::class, 'callback'])
+        ->whereIn('provider', ['google', 'github'])
+        ->name('oauth.callback');
+
+    // Password reset
+    Route::get('/forgot-password',        [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password',       [PasswordResetLinkController::class, 'store'])->name('password.email')->middleware('throttle:6,1');
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('/reset-password',        [NewPasswordController::class, 'store'])->name('password.update');
+});
+
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth')->name('logout');
+
+// ── Email verification ────────────────────────────────────────────────────────
+Route::middleware('auth')->group(function () {
+    Route::get('/email/verify',               [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}',   [EmailVerificationController::class, 'verify'])->middleware('signed')->name('verification.verify');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])->middleware('throttle:6,1')->name('verification.send');
+});
+
+// ── 2FA challenge (no full auth required — user is mid-login) ─────────────────
+Route::get('/two-factor/challenge', [TwoFactorController::class, 'challenge'])->name('two-factor.challenge');
+Route::post('/two-factor/challenge', [TwoFactorController::class, 'verify'])->name('two-factor.verify')->middleware('throttle:login');
+
+// ── 2FA management (requires auth) ───────────────────────────────────────────
+Route::middleware('auth')->prefix('two-factor')->name('two-factor.')->group(function () {
+    Route::get('/',        [TwoFactorController::class, 'show'])->name('show');
+    Route::post('/enable', [TwoFactorController::class, 'enable'])->name('enable');
+    Route::post('/disable',[TwoFactorController::class, 'disable'])->name('disable');
+});
+
+// ── Internal (signed) ────────────────────────────────────────────────────────
+Route::get('/internal/artifacts/{project}', [InternalArtifactController::class, 'show'])
+    ->middleware('signed')->name('executor.artifact');
+
+// ── Team invite accept (public, but requires auth) ───────────────────────────
+Route::get('/teams/invite/{token}', [TeamWebController::class, 'acceptInvite'])
+    ->middleware('auth')->name('teams.invite');
+
+// ── Dashboard (authenticated + verified) ─────────────────────────────────────
+Route::middleware(['auth', 'verified'])->group(function () {
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Notifications
+    Route::get('/notifications/feed',           [NotificationController::class, 'feed'])->name('notifications.feed');
+    Route::post('/notifications/{id}/read',     [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('/notifications/read-all',      [NotificationController::class, 'markAllRead'])->name('notifications.readAll');
+
+    // Profile
+    Route::get('/profile',          [ProfileWebController::class, 'show'])->name('profile.show');
+    Route::put('/profile',          [ProfileWebController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileWebController::class, 'updatePassword'])->name('profile.password');
+
+    // Servers
+    Route::post('servers/{server}/test-ssh',        [ServerWebController::class, 'testSsh'])->name('servers.test-ssh');
+    Route::post('servers/{server}/collect-metrics', [ServerWebController::class, 'collectMetrics'])->name('servers.collect-metrics')->middleware('plan:metrics');
+    Route::get('servers/{server}/metrics.json',     [ServerWebController::class, 'metricsJson'])->name('servers.metrics-json')->middleware('plan:metrics');
+    Route::resource('servers', ServerWebController::class);
+
+    // Projects
+    Route::get('projects',              [ProjectWebController::class, 'index'])->name('projects.index');
+    Route::get('projects/create',       [ProjectWebController::class, 'create'])->name('projects.create');
+    Route::post('projects',             [ProjectWebController::class, 'store'])->name('projects.store');
+    Route::get('projects/{project}',    [ProjectWebController::class, 'show'])->name('projects.show');
+    Route::get('projects/{project}/edit', [ProjectWebController::class, 'edit'])->name('projects.edit');
+    Route::put('projects/{project}',    [ProjectWebController::class, 'update'])->name('projects.update');
+    Route::delete('projects/{project}', [ProjectWebController::class, 'destroy'])->name('projects.destroy');
+
+    // Deploy + health check AJAX
+    Route::get('projects/{project}/deploy-path-check', [ProjectWebController::class, 'deployPathCheck'])->name('projects.deploy-path-check');
+    Route::post('projects/{project}/deploy',        [ProjectWebController::class, 'deploy'])->name('projects.deploy');
+    Route::post('projects/{project}/health-check',  [ProjectWebController::class, 'healthCheck'])->name('projects.health-check');
+
+    // Deployments
+    Route::get('deployments', [DeploymentWebController::class, 'index'])->name('deployments.index');
+    Route::get('projects/{project}/deployments/{deployment}',        [DeploymentWebController::class, 'show'])->name('deployments.show');
+    Route::get('projects/{project}/deployments/{deployment}/status', [DeploymentWebController::class, 'status'])->name('deployments.status');
+    Route::get('projects/{project}/deployments/{deployment}/stream', [DeploymentWebController::class, 'stream'])->name('deployments.stream');
+    Route::post('projects/{project}/deployments/{deployment}/rollback', [DeploymentWebController::class, 'rollback'])->name('deployments.rollback')->middleware('plan:rollback');
+
+    // Cron jobs (starter+)
+    Route::middleware('plan:cron_jobs')->group(function () {
+        Route::get( 'projects/{project}/cron-jobs',                          [CronJobController::class, 'index'])->name('cron-jobs.index');
+        Route::post('projects/{project}/cron-jobs',                          [CronJobController::class, 'store'])->name('cron-jobs.store');
+        Route::put( 'projects/{project}/cron-jobs/{cronJob}',               [CronJobController::class, 'update'])->name('cron-jobs.update');
+        Route::delete('projects/{project}/cron-jobs/{cronJob}',             [CronJobController::class, 'destroy'])->name('cron-jobs.destroy');
+        Route::post('projects/{project}/cron-jobs/{cronJob}/run-now',       [CronJobController::class, 'runNow'])->name('cron-jobs.run-now');
+    });
+
+    // Environments (pro+)
+    Route::middleware('plan:environments')->group(function () {
+        Route::get(   'projects/{project}/environments',                      [ProjectEnvironmentController::class, 'index'])->name('environments.index');
+        Route::post(  'projects/{project}/environments',                      [ProjectEnvironmentController::class, 'store'])->name('environments.store');
+        Route::put(   'projects/{project}/environments/{environment}',        [ProjectEnvironmentController::class, 'update'])->name('environments.update');
+        Route::delete('projects/{project}/environments/{environment}',        [ProjectEnvironmentController::class, 'destroy'])->name('environments.destroy');
+        Route::post(  'projects/{project}/environments/{environment}/deploy', [ProjectEnvironmentController::class, 'deploy'])->name('environments.deploy');
+    });
+
+    // Database backups (pro+)
+    Route::middleware('plan:db_backups')->group(function () {
+        Route::get(   'projects/{project}/backups',                           [DatabaseBackupController::class, 'index'])->name('backups.index');
+        Route::post(  'projects/{project}/backups',                           [DatabaseBackupController::class, 'store'])->name('backups.store');
+        Route::put(   'projects/{project}/backups/{backup}',                  [DatabaseBackupController::class, 'update'])->name('backups.update');
+        Route::delete('projects/{project}/backups/{backup}',                  [DatabaseBackupController::class, 'destroy'])->name('backups.destroy');
+        Route::post(  'projects/{project}/backups/{backup}/run-now',          [DatabaseBackupController::class, 'runNow'])->name('backups.run-now');
+    });
+
+    // SSL check / renew
+    Route::post(  'projects/{project}/ssl/check',                             [\App\Http\Controllers\Dashboard\SslController::class, 'check'])->name('ssl.check');
+    Route::post(  'projects/{project}/ssl/renew',                             [\App\Http\Controllers\Dashboard\SslController::class, 'renew'])->name('ssl.renew');
+
+    // Project clone
+    Route::post(  'projects/{project}/clone',                                 [\App\Http\Controllers\Dashboard\ProjectWebController::class, 'clone'])->name('projects.clone');
+
+    // Server alert rules (starter+)
+    Route::middleware('plan:alerts')->group(function () {
+        Route::post(  'servers/{server}/alerts',                              [ServerAlertRuleController::class, 'store'])->name('alerts.store');
+        Route::put(   'servers/{server}/alerts/{rule}/toggle',                [ServerAlertRuleController::class, 'update'])->name('alerts.toggle');
+        Route::delete('servers/{server}/alerts/{rule}',                       [ServerAlertRuleController::class, 'destroy'])->name('alerts.destroy');
+    });
+
+    // SSH Terminal (starter+)
+    Route::middleware('plan:ssh_terminal')->group(function () {
+        Route::get(   'servers/{server}/terminal',                            [TerminalController::class, 'show'])->name('servers.terminal');
+        Route::post(  'servers/{server}/terminal/token',                      [TerminalController::class, 'token'])->name('servers.terminal.token');
+        Route::post(  'servers/{server}/quick-command',                      [ServerWebController::class, 'quickCommand'])->name('servers.quick-command');
+        Route::get(   'servers/{server}/reset',                            [ServerWebController::class, 'reset'])->name('servers.reset');
+        Route::post(  'servers/{server}/reset',                            [ServerWebController::class, 'resetRun'])->name('servers.reset.run');
+        Route::post(  'projects/{project}/clear-deploy',                  [ProjectWebController::class, 'clearDeployDirectory'])->name('projects.clear-deploy');
+    });
+
+    // Remote file browser (pro+)
+    Route::middleware('plan:server_files')->group(function () {
+        Route::get(   'servers/{server}/files',                              [ServerFilesController::class, 'index'])->name('servers.files');
+        Route::get(   'servers/{server}/files/list',                         [ServerFilesController::class, 'list'])->name('servers.files.list');
+        Route::get(   'servers/{server}/files/read',                         [ServerFilesController::class, 'read'])->name('servers.files.read');
+        Route::get(   'servers/{server}/files/download',                     [ServerFilesController::class, 'download'])->name('servers.files.download');
+        Route::post(  'servers/{server}/files/write',                        [ServerFilesController::class, 'write'])->name('servers.files.write');
+        Route::post(  'servers/{server}/files/upload',                       [ServerFilesController::class, 'upload'])->name('servers.files.upload');
+        Route::post(  'servers/{server}/files/mkdir',                       [ServerFilesController::class, 'mkdir'])->name('servers.files.mkdir');
+        Route::post(  'servers/{server}/files/delete',                      [ServerFilesController::class, 'destroy'])->name('servers.files.delete');
+        Route::post(  'servers/{server}/files/rename',                      [ServerFilesController::class, 'rename'])->name('servers.files.rename');
+    });
+
+    // Log viewer (starter+)
+    Route::middleware('plan:log_viewer')->group(function () {
+        Route::get(   'servers/{server}/logs',                                [LogViewerController::class, 'show'])->name('servers.logs');
+        Route::get(   'servers/{server}/logs/stream',                         [LogViewerController::class, 'stream'])->name('servers.logs.stream');
+    });
+
+    // Env vars AJAX
+    Route::post('projects/{project}/env-vars',               [EnvVarWebController::class, 'store'])->name('env-vars.store');
+    Route::put('projects/{project}/env-vars/{envVar}',       [EnvVarWebController::class, 'update'])->name('env-vars.update');
+    Route::delete('projects/{project}/env-vars/{envVar}',    [EnvVarWebController::class, 'destroy'])->name('env-vars.destroy');
+
+    // Teams (pro+)
+    Route::middleware('plan:teams')->group(function () {
+        Route::resource('teams', TeamWebController::class)->only(['index', 'create', 'store', 'show']);
+        Route::post('teams/{team}/invite',             [TeamWebController::class, 'invite'])->name('teams.invite-member');
+        Route::delete('teams/{team}/members/{member}', [TeamWebController::class, 'removeMember'])->name('teams.remove-member');
+        Route::post('teams/{team}/switch',             [TeamWebController::class, 'switchTeam'])->name('teams.switch');
+    });
+
+    // API tokens (starter+)
+    Route::middleware('plan:api_tokens')->group(function () {
+        Route::get('settings/tokens',            [ApiTokenWebController::class, 'index'])->name('tokens.index');
+        Route::post('settings/tokens',           [ApiTokenWebController::class, 'store'])->name('tokens.store');
+        Route::delete('settings/tokens/{id}',    [ApiTokenWebController::class, 'destroy'])->name('tokens.destroy');
+    });
+
+    // Audit log (pro+); CSV export (business+)
+    Route::get('audit', [AuditLogWebController::class, 'index'])->name('audit.index')->middleware('plan:audit_log');
+    Route::get('audit/export', [AuditLogWebController::class, 'export'])
+        ->name('audit.export')
+        ->middleware(['plan:audit_log', 'plan:audit_export']);
+
+    // Billing
+    Route::prefix('billing')->name('billing.')->group(function () {
+        Route::get('/',                                              [BillingController::class, 'index'])->name('index');
+        Route::get('/checkout/{team}/{plan}/{interval}',             [BillingController::class, 'checkout'])->name('checkout');
+        Route::get('/success',                                       [BillingController::class, 'success'])->name('success');
+        Route::get('/portal/{team}',                                 [BillingController::class, 'portal'])->name('portal');
+    });
+});
+
+// ── Stripe webhook (no auth — verified by signature) ─────────────────────────
+Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handleWebhook']);
+
+// ── Admin panel ───────────────────────────────────────────────────────────────
+Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/',                             [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/system',                       [SystemStatusController::class, 'index'])->name('system');
+    Route::get('/executor-settings',            [ExecutorSettingsController::class, 'edit'])->name('executor-settings.edit');
+    Route::post('/executor-settings',           [ExecutorSettingsController::class, 'update'])->name('executor-settings.update');
+    Route::get('/users',                        [AdminController::class, 'users'])->name('users');
+    Route::get('/users/{user}',                 [AdminController::class, 'userShow'])->name('users.show');
+    Route::post('/users/{user}/plan',           [AdminController::class, 'updatePlan'])->name('users.plan');
+    Route::post('/users/{user}/admin-toggle',   [AdminController::class, 'toggleAdmin'])->name('users.admin-toggle');
+    Route::delete('/users/{user}',              [AdminController::class, 'destroyUser'])->name('users.destroy');
+});

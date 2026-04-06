@@ -1,0 +1,82 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Dedicated secrets encryption key (production strongly recommended)
+    |--------------------------------------------------------------------------
+    |
+    | Base64-encoded 32-byte key for libsodium secretbox on SSH keys, deploy keys,
+    | webhook secrets, env var values, and backup credentials. Stored separately
+    | from APP_KEY (e.g. only in your secret manager / env on app workers).
+    |
+    | Generate: php artisan stackpilot:generate-secrets-key
+    | After setting: php artisan stackpilot:reencrypt-secrets
+    |
+    */
+    'secrets' => [
+        'key' => env('STACKPILOT_SECRETS_KEY'),
+        /*
+        | AWS KMS CMK id or ARN for envelope encryption (recommended in production).
+        | When set, new secret writes use KMS-wrapped data keys (sp3:). IAM must allow
+        | kms:GenerateDataKey, kms:Decrypt, kms:DescribeKey on this key.
+        | Uses default AWS credential chain (env, instance role, etc.).
+        */
+        'kms_key_id' => env('STACKPILOT_SECRETS_KMS_KEY_ID'),
+        'kms_region' => env('STACKPILOT_SECRETS_KMS_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
+        'kms_grant_tokens' => env('STACKPILOT_SECRETS_KMS_GRANT_TOKENS'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Suspicious request shield (IP temporary ban)
+    |--------------------------------------------------------------------------
+    |
+    | After repeated 401/403/429 or a burst of 404s, the IP is blocked for a cooldown.
+    | Uses the default cache store (Redis recommended in production).
+    |
+    */
+    'security' => [
+        'ip_shield_enabled' => filter_var(env('STACKPILOT_IP_SHIELD', true), FILTER_VALIDATE_BOOL),
+        /** Strikes within strike_window_seconds before a ban */
+        'strike_max' => (int) env('STACKPILOT_IP_STRIKE_MAX', 25),
+        'strike_window_seconds' => (int) env('STACKPILOT_IP_STRIKE_WINDOW', 300),
+        'ban_minutes' => (int) env('STACKPILOT_IP_BAN_MINUTES', 30),
+        /** Many 404s in one minute ⇒ longer ban (path scanning) */
+        'not_found_per_minute_max' => (int) env('STACKPILOT_IP_404_PER_MINUTE', 80),
+        'not_found_ban_minutes' => (int) env('STACKPILOT_IP_404_BAN_MINUTES', 60),
+        /** Skip recording strikes (health, webhooks, executor → control-plane internal API) */
+        'excluded_patterns' => ['up', 'stripe/*', 'api/internal/*'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Load balancer (NGINX on entry VPS)
+    |--------------------------------------------------------------------------
+    |
+    | acme_webroot is only for Let's Encrypt HTTP-01 files on the balancer.
+    | It is not your application deploy path — backends still serve from deploy_path.
+    |
+    */
+    'load_balancer' => [
+        'acme_webroot' => env('STACKPILOT_LB_ACME_WEBROOT', '/var/www/stackpilot-acme'),
+    ],
+
+    'billing' => [
+        /*
+        | Optional paid-plan trial in days (Stripe subscription trial).
+        | Default 0 — the product already has a free tier for trying the app.
+        | Set STRIPE_SUBSCRIPTION_TRIAL_DAYS=14 in .env if you want card-up-front trials.
+        */
+        'trial_days' => (int) env('STRIPE_SUBSCRIPTION_TRIAL_DAYS', 0),
+
+        'stripe_price_starter_monthly'  => env('STRIPE_PRICE_STARTER_MONTHLY', ''),
+        'stripe_price_starter_yearly'   => env('STRIPE_PRICE_STARTER_YEARLY', ''),
+        'stripe_price_pro_monthly'       => env('STRIPE_PRICE_PRO_MONTHLY', ''),
+        'stripe_price_pro_yearly'        => env('STRIPE_PRICE_PRO_YEARLY', ''),
+        'stripe_price_business_monthly'  => env('STRIPE_PRICE_BUSINESS_MONTHLY', ''),
+        'stripe_price_business_yearly'   => env('STRIPE_PRICE_BUSINESS_YEARLY', ''),
+    ],
+
+];

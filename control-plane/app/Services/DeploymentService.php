@@ -1,0 +1,203 @@
+<?php
+
+namespace App\Services;
+
+use App\DataTransferObjects\DeployPayload;
+use App\Jobs\ExecuteDeploymentJob;
+use App\Models\AuditLog;
+use App\Models\Deployment;
+use App\Models\Project;
+use App\Models\Server;
+use App\Models\User;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+class DeploymentService
+{
+    public function queueDeploy(User $user, Project $project, string $trigger = 'dashboard', bool $createDeployPathIfMissing = true): Deployment
+    {
+        if ($project->user_id !== $user->id) {
+            throw new RuntimeException('Forbidden.');
+        }
+
+        return $this->queueDeployInternal($project, null, $trigger, $user, $createDeployPathIfMissing);
+    }
+
+    public function queueRollback(User $user, Project $project, Deployment $target): Deployment
+    {
+        if ($project->user_id !== $user->id) {
+            throw new RuntimeException('Forbidden.');
+        }
+        if ($target->project_id !== $project->id) {
+            throw new RuntimeException('Deployment does not belong to this project.');
+        }
+        if (! $target->deployed_sha) {
+            throw new RuntimeException('This deployment has no recorded SHA. Cannot roll back.');
+        }
+
+        return $this->queueDeployInternal($project, $target, 'rollback', $user, true);
+    }
+
+    public function queueDeployFromWebhook(Project $project, string $trigger = 'webhook'): Deployment
+    {
+        return $this->queueDeployInternal($project, null, $trigger);
+    }
+
+    private function queueDeployInternal(
+        Project $project,
+        ?Deployment $rollbackTarget = null,
+        string $trigger = 'unknown',
+        ?User $actor = null,
+        bool $createDeployPathIfMissing = true,
+    ): Deployment {
+        if ($project->deployment_type === Project::TYPE_GIT
+            || $project->deployment_type === Project::TYPE_DOCKER) {
+            if (empty($project->repo_url) || empty($project->branch)) {
+                throw new RuntimeException('Git and Docker projects require repo_url and branch.');
+            }
+        }
+
+        if ($project->deployment_type === Project::TYPE_UPLOAD) {
+            if (empty($project->upload_path)) {
+                throw new RuntimeException('Upload projects require an artifact. Upload a .zip first.');
+            }
+        }
+
+        $servers = $project->deployServers();
+        if ($servers->isEmpty()) {
+            throw new RuntimeException('No server is attached to this project.');
+        }
+
+        if ($project->load_balance_enabled) {
+            $limits = PlanLimits::forProject($project);
+            if ($limits->cannot('multi_server')) {
+                throw new RuntimeException($limits->upgradeMessage('multi_server').' Turn off load balancing in project settings or upgrade to deploy.');
+            }
+            if ($servers->count() < 2) {
+                throw new RuntimeException('Load balancing requires at least two servers attached to this project.');
+            }
+            $entryId = (int) ($project->load_balance_entry_server_id ?: $project->server_id);
+            $backends = $servers->filter(fn (Server $s) => $s->id !== $entryId);
+            if ($backends->isEmpty()) {
+                throw new RuntimeException('Load balancing needs at least one backend server besides the load balancer. Pick a different load balancer or add more servers.');
+            }
+            if (! $project->nginx_enabled) {
+                throw new RuntimeException('Turn on NGINX for this project when load balancing is enabled.');
+            }
+        }
+
+        // Group ID links all per-server deployments from one trigger
+        $groupId = (string) Str::uuid();
+
+        // Primary deployment = first server (returned to caller for redirect)
+        $primary = null;
+        foreach ($servers as $server) {
+            $deployment = Deployment::query()->create([
+                'project_id'         => $project->id,
+                'server_id'          => $server->id,
+                'deployment_group_id'=> $groupId,
+                'status'             => Deployment::STATUS_QUEUED,
+                'is_rollback'        => $rollbackTarget !== null,
+                'rolled_back_to_id'  => $rollbackTarget?->id,
+            ]);
+
+            ExecuteDeploymentJob::dispatch($deployment->id, $createDeployPathIfMissing);
+
+            AuditLog::record('deploy.queued', $deployment, [
+                'project'     => $project->name,
+                'server_id'   => $server->id,
+                'trigger'     => $trigger,
+                'is_rollback' => $rollbackTarget !== null,
+            ], $actor);
+
+            $primary ??= $deployment;
+        }
+
+        return $primary;
+    }
+
+    public function buildPayload(Deployment $deployment, bool $createDeployPathIfMissing = true): DeployPayload
+    {
+        $deployment->loadMissing('project.server');
+        $project = $deployment->project;
+        // Use per-deployment server if set (multi-server), else fall back to project server
+        $server  = $deployment->server_id
+            ? Server::find($deployment->server_id)
+            : $project->server;
+
+        $fileUrl = null;
+        if ($project->deployment_type === Project::TYPE_UPLOAD) {
+            $fileUrl = URL::temporarySignedRoute(
+                'executor.artifact',
+                now()->addMinutes(30),
+                ['project' => $project->id]
+            );
+        }
+
+        $envVars = $project->envVars()->pluck('value', 'key')->toArray();
+
+        // Rollback SHA comes from the deployment this one rolls back to
+        $rollbackSha = null;
+        if ($deployment->is_rollback && $deployment->rolled_back_to_id) {
+            $rollbackSha = Deployment::find($deployment->rolled_back_to_id)?->deployed_sha;
+        }
+
+        $sshKnownHosts = null;
+        $kh = $server->ssh_known_hosts;
+        if (is_string($kh) && trim($kh) !== '') {
+            $sshKnownHosts = trim($kh);
+        }
+
+        $nginxEnabled = (bool) $project->nginx_enabled;
+        $nginxConfig = $project->nginx_config;
+        $nginxDomain = $project->nginx_domain;
+        $nginxAcmeWebroot = null;
+
+        if ($nginxEnabled && $project->load_balance_enabled && $project->deployServers()->count() >= 2) {
+            $entryId = (int) ($project->load_balance_entry_server_id ?: $project->server_id);
+            $builder = app(LoadBalancerNginxBuilder::class);
+            if ($server->id === $entryId) {
+                if ($builder->backendServers($project, $server)->isEmpty()) {
+                    $nginxEnabled = false;
+                } else {
+                    $nginxConfig = $builder->buildForEntryServer($project, $server);
+                    if ($project->ssl_enabled) {
+                        $nginxAcmeWebroot = LoadBalancerNginxBuilder::acmeWebroot();
+                    }
+                }
+            } else {
+                $nginxEnabled = false;
+            }
+        }
+
+        return new DeployPayload(
+            deploymentId:   (string) $deployment->id,
+            host:           $server->host,
+            port:           $server->port,
+            sshUser:        $server->ssh_user,
+            sshPrivateKey:  $server->ssh_private_key,
+            type:           $project->deployment_type,
+            deployPath:     $project->deploy_path,
+            commands:       $project->build_commands ?? [],
+            projectName:    $project->name,
+            envVars:        $envVars,
+            repo:           $project->repo_url,
+            branch:         $project->branch,
+            gitDeployKey:   $project->git_deploy_key,
+            fileUrl:        $fileUrl,
+            nginxEnabled:   $nginxEnabled,
+            nginxDomain:    $nginxDomain,
+            nginxConfig:    $nginxConfig,
+            sslEnabled:     (bool) $project->ssl_enabled,
+            sslEmail:       $project->ssl_email,
+            rollbackSha:    $rollbackSha,
+            restartCommand: $project->restart_command,
+            zeroDowntime:   (bool) $project->zero_downtime,
+            keepReleases:   (int) ($project->keep_releases ?? 5),
+            sshKnownHosts:  $sshKnownHosts,
+            createDeployPathIfMissing: $createDeployPathIfMissing,
+            nginxAcmeWebroot: $nginxAcmeWebroot,
+        );
+    }
+}

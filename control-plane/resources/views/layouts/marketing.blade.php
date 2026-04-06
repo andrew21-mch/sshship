@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full min-w-0 overflow-x-hidden">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    @php
+        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'StackPilot'), ' –');
+        $pageDescription = $description
+            ?? 'StackPilot is your deployment platform: sign in, connect your VPS, and ship from Git, Docker Compose, or uploads — we run the app; your workloads stay on your servers.';
+        $canonical = $canonical ?? url()->current();
+    @endphp
+
+    <title>{{ $pageTitle }}</title>
+    <meta name="description" content="{{ $pageDescription }}">
+    <link rel="canonical" href="{{ $canonical }}">
+    <meta property="og:title" content="{{ $pageTitle }}">
+    <meta property="og:description" content="{{ $pageDescription }}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ $canonical }}">
+
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
+
+    <style>html{opacity:0}</style>
+    <script>
+        (function(){
+            var show=function(){document.documentElement.style.cssText='opacity:1;transition:opacity .15s ease'};
+            document.addEventListener('DOMContentLoaded',show,{once:true});
+            setTimeout(show,2000);
+        })();
+    </script>
+
+    @vite('resources/js/app.js')
+</head>
+<body class="h-full min-w-0 overflow-x-hidden bg-slate-950 text-slate-50 antialiased">
+@include('partials.stackpilot-toast')
+
+    {{-- Marketing navbar --}}
+    <header class="fixed inset-x-0 top-0 z-50 border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-md">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="flex h-14 items-center justify-between">
+                <a href="{{ route('home') }}" class="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-50">
+                    <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-7 w-7">
+                    <span>sshship<span class="text-slate-400">.cloud</span></span>
+                </a>
+
+                <nav class="hidden md:flex items-center gap-6 text-sm text-slate-300">
+                    <a href="{{ route('features') }}" class="hover:text-slate-50 transition-colors">Features</a>
+                    <a href="{{ route('docs') }}" class="hover:text-slate-50 transition-colors">Docs</a>
+                    <a href="{{ route('pricing') }}" class="hover:text-slate-50 transition-colors">Pricing</a>
+                    <a href="{{ route('vps') }}" class="hover:text-slate-50 transition-colors">Get a VPS</a>
+                </nav>
+
+                <div class="flex items-center gap-3 text-sm">
+                    @auth
+                        <a href="{{ route('dashboard') }}"
+                           class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-medium text-xs hover:bg-emerald-400 transition-colors">
+                            Dashboard
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}"
+                           class="text-slate-300 hover:text-slate-50 transition-colors">
+                            Sign in
+                        </a>
+                        <a href="{{ route('register') }}"
+                           class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-medium text-xs hover:bg-emerald-400 transition-colors">
+                            Get started
+                        </a>
+                    @endauth
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="pt-14">
+        @yield('content')
+    </main>
+
+    <footer class="border-t border-slate-800 mt-24">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+                <div class="flex items-center gap-2">
+                    <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-5 w-5">
+                    <span>sshship<span class="text-slate-400">.cloud</span> — ship via SSH</span>
+                </div>
+                <nav class="flex gap-4">
+                    <a href="{{ route('features') }}" class="hover:text-slate-300 transition-colors">Features</a>
+                    <a href="{{ route('docs') }}" class="hover:text-slate-300 transition-colors">Docs</a>
+                    <a href="{{ route('pricing') }}" class="hover:text-slate-300 transition-colors">Pricing</a>
+                    <a href="{{ route('vps') }}" class="hover:text-slate-300 transition-colors">Get a VPS</a>
+                    <a href="{{ route('terms') }}" class="hover:text-slate-300 transition-colors">Terms</a>
+                    <a href="{{ route('privacy') }}" class="hover:text-slate-300 transition-colors">Privacy</a>
+                </nav>
+            </div>
+        </div>
+    </footer>
+
+</body>
+</html>

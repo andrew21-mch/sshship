@@ -1,0 +1,63 @@
+<?php
+
+use App\Http\Controllers\Api\InternalTerminalController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DeploymentController;
+use App\Http\Controllers\Api\V1\GitHubWebhookController;
+use App\Http\Controllers\Api\V1\GitLabWebhookController;
+use App\Http\Controllers\Api\V1\ProjectArtifactController;
+use App\Http\Controllers\Api\V1\ProjectController;
+use App\Http\Controllers\Api\V1\ServerController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+// Internal: called by Go executor to exchange a one-time terminal token for SSH credentials.
+// Authenticated via shared secret (Bearer token or X-Executor-Secret header).
+Route::post('/internal/terminal/credentials', function (Request $request) {
+    $secret = env('EXECUTOR_SHARED_SECRET', '');
+    $auth   = $request->bearerToken()
+           ?? $request->header('X-Executor-Secret', '');
+
+    if ($secret === '' || ! hash_equals($secret, (string) $auth)) {
+        return response()->json(['error' => 'unauthorized'], 401);
+    }
+
+    return app(InternalTerminalController::class)->credentials($request);
+});
+
+Route::prefix('v1')->name('api.v1.')->group(function (): void {
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+    Route::post('/webhooks/github/{project}', [GitHubWebhookController::class, 'handle'])
+        ->middleware('throttle:webhooks');
+    Route::post('/webhooks/gitlab/{project}', [GitLabWebhookController::class, 'handle'])
+        ->middleware('throttle:webhooks');
+
+    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
+        Route::post('/logout', [AuthController::class, 'logout']);
+
+        // ── Read-only endpoints (require 'read', 'deploy', or 'admin' / wildcard) ──
+        Route::middleware('ability:read,deploy,admin')->group(function (): void {
+            Route::get('servers',                                      [ServerController::class, 'index']);
+            Route::get('servers/{server}',                             [ServerController::class, 'show']);
+            Route::get('projects',                                     [ProjectController::class, 'index']);
+            Route::get('projects/{project}',                           [ProjectController::class, 'show']);
+            Route::get('projects/{project}/deployments',               [DeploymentController::class, 'index']);
+            Route::get('projects/{project}/deployments/{deployment}',  [DeploymentController::class, 'show']);
+        });
+
+        // ── Deploy endpoints (require 'deploy' or 'admin' / wildcard) ──
+        Route::middleware('ability:deploy,admin')->group(function (): void {
+            Route::post('projects/{project}/artifact',    [ProjectArtifactController::class, 'store']);
+            Route::post('projects/{project}/deployments', [DeploymentController::class, 'store']);
+        });
+
+        // ── Admin endpoints (require 'admin' / wildcard) ──
+        Route::middleware('ability:admin')->group(function (): void {
+            Route::post('servers/{server}/test-ssh', [ServerController::class, 'testSsh']);
+            Route::apiResource('servers',  ServerController::class)->except(['index', 'show']);
+            Route::apiResource('projects', ProjectController::class)->except(['index', 'show']);
+        });
+    });
+});

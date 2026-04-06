@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard;
+
+use App\Http\Controllers\Controller;
+use App\Services\PlanLimits;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+
+class ProfileWebController extends Controller
+{
+    public function show(Request $request)
+    {
+        $user = $request->user();
+        return view('profile.show', [
+            'title'  => 'My profile',
+            'user'   => $user,
+            'usage'  => PlanLimits::for($user)->usageSummary(),
+        ]);
+    }
+
+    public function update(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'name'  => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
+        ]);
+
+        $user->fill($data)->save();
+
+        return back()->with('status', 'Profile updated.');
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password'         => ['required', 'confirmed', Password::defaults()],
+        ]);
+
+        $request->user()->update(['password' => Hash::make($data['password'])]);
+
+        return back()->with('status', 'Password updated.');
+    }
+}

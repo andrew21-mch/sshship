@@ -1,0 +1,18 @@
+[Unit]
+Description=sshship.cloud Queue Worker
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/sshship/control-plane
+ExecStart=/usr/bin/php artisan queue:work redis --sleep=3 --tries=3 --max-time=3600
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sshship-queue
+
+[Install]
+WantedBy=multi-user.target
+

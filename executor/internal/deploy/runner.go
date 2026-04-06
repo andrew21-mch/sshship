@@ -1,0 +1,641 @@
+package deploy
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/stackpilot/executor/internal/joblog"
+	"github.com/stackpilot/executor/internal/sshclient"
+	"golang.org/x/crypto/ssh"
+)
+
+func timeNow() int64 { return time.Now().Unix() }
+
+type Result struct {
+	Status string
+	Logs   string
+	Error  string
+	JobID  string
+	SHA    string
+}
+
+func bashSingleQuoted(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
+}
+
+func allowCreateDeployPath(p *Payload) bool {
+	if p.CreateDeployPathIfMissing == nil {
+		return true
+	}
+	return *p.CreateDeployPathIfMissing
+}
+
+func ensureDeployPath(client *ssh.Client, workDir string, allowCreate bool, log *joblog.Buffer) error {
+	wd := bashSingleQuoted(workDir)
+	cf := "0"
+	if allowCreate {
+		cf = "1"
+	}
+	script := fmt.Sprintf(`set -euo pipefail
+CREATE=%s
+TARGET=%s
+if [ -d "$TARGET" ]; then
+  echo "==> deploy directory exists: $TARGET"
+  exit 0
+fi
+if [ -e "$TARGET" ]; then
+  echo "ERROR: deploy path exists but is not a directory: $TARGET"
+  exit 1
+fi
+if [ "$CREATE" = "1" ]; then
+  mkdir -p "$TARGET"
+  echo "==> created deploy directory: $TARGET"
+  exit 0
+fi
+echo "ERROR: deploy path does not exist (create it on the server or confirm create in StackPilot)"
+exit 1
+`, cf, wd)
+
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("deploy path: %w", err)
+	}
+	return nil
+}
+
+func Run(ctx context.Context, p *Payload, sshRetries int) Result {
+	log := &joblog.Buffer{}
+	jobID := p.DeploymentID
+	if jobID == "" {
+		jobID = "unknown"
+	}
+
+	client, err := sshclient.Dial(ctx, p.Host, p.Port, p.SSHUser, p.SSHPrivateKey, p.SSHKnownHosts, sshRetries)
+	if err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: fmt.Sprintf("ssh: %v", err), JobID: jobID}
+	}
+	defer client.Close()
+
+	if p.ZeroDowntime {
+		return runZeroDowntime(ctx, client, p, jobID, log)
+	}
+	return runStandard(ctx, client, p, jobID, log)
+}
+
+// runStandard is the classic mutable-directory deploy.
+func runStandard(ctx context.Context, client *ssh.Client, p *Payload, jobID string, log *joblog.Buffer) Result {
+	workDir := p.WorkDir()
+	log.WriteString(fmt.Sprintf("==> deploy path: %s\n", workDir))
+
+	if err := ensureDeployPath(client, workDir, allowCreateDeployPath(p), log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
+
+	var err error
+
+	// 1. Clone / pull source
+	switch p.Type {
+	case "git":
+		err = runGit(ctx, client, p, workDir, log)
+	case "upload":
+		err = runUpload(ctx, client, p, workDir, log)
+	case "docker":
+		// Docker deploy: git clone/pull then docker compose up
+		err = runGit(ctx, client, p, workDir, log)
+	default:
+		err = fmt.Errorf("unknown type")
+	}
+	if err != nil {
+		log.WriteString(err.Error() + "\n")
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
+
+	// 2. Write .env file
+	if len(p.EnvVars) > 0 {
+		if err = runWriteEnv(ctx, client, workDir, p.EnvVars, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+	}
+
+	// 3. Capture SHA
+	var deployedSHA string
+	if p.Type == "git" || p.Type == "docker" {
+		deployedSHA, _ = captureGitSHA(client, workDir)
+		if deployedSHA != "" {
+			log.WriteString(fmt.Sprintf("==> SHA: %s\n", deployedSHA))
+		}
+	}
+
+	// 4. Build commands (and docker compose for docker type)
+	if err = runCommands(ctx, client, workDir, p.Commands, log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
+	if p.Type == "docker" {
+		if err = runEnsureDocker(ctx, client, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+		if err = runDockerCompose(ctx, client, workDir, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+	}
+
+	// 5. Process restart
+	if p.RestartCommand != "" {
+		if err = runRestartCommand(ctx, client, workDir, p.RestartCommand, log); err != nil {
+			log.WriteString(fmt.Sprintf("WARN: restart command failed: %v\n", err))
+		}
+	}
+
+	// 6. NGINX
+	if p.NginxEnabled && p.NginxDomain != "" {
+		if err = runNginx(ctx, client, p, workDir, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+	}
+
+	// 7. SSL
+	if p.SslEnabled && p.NginxEnabled && p.NginxDomain != "" {
+		if err = runCertbot(ctx, client, p, log); err != nil {
+			log.WriteString(fmt.Sprintf("WARN: SSL setup failed: %v\n", err))
+		}
+	}
+
+	return Result{Status: "success", Logs: log.String(), JobID: jobID, SHA: deployedSHA}
+}
+
+// runZeroDowntime deploys into a timestamped releases/ folder, then atomically
+// swaps a `current` symlink pointing at the new release. Old releases are pruned.
+func runZeroDowntime(ctx context.Context, client *ssh.Client, p *Payload, jobID string, log *joblog.Buffer) Result {
+	if p.Type == "docker" {
+		log.WriteString("ERROR: Zero-downtime deploy is not supported for Docker Compose projects. Disable zero-downtime in project settings or use a Git (non-Docker) deployment.\n")
+		return Result{Status: "failed", Logs: log.String(), Error: "zero-downtime not supported for docker type", JobID: jobID}
+	}
+
+	baseDir := p.WorkDir()
+	timestamp := fmt.Sprintf("%d", timeNow())
+	releaseDir := baseDir + "/releases/" + timestamp
+	currentLink := baseDir + "/current"
+	keepN := p.KeepReleases
+	if keepN <= 0 {
+		keepN = 5
+	}
+
+	log.WriteString(fmt.Sprintf("==> zero-downtime deploy, release: %s\n", timestamp))
+	log.WriteString(fmt.Sprintf("==> base: %s\n", baseDir))
+
+	if err := ensureDeployPath(client, baseDir, allowCreateDeployPath(p), log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
+
+	var err error
+
+	// 1. Create release dir
+	mkScript := fmt.Sprintf("mkdir -p %s", bashSingleQuoted(releaseDir))
+	if out, e := sshclient.RunScript(client, mkScript); e != nil {
+		log.Write(out)
+		return Result{Status: "failed", Logs: log.String(), Error: "mkdir release: " + e.Error(), JobID: jobID}
+	}
+
+	// 2. Source code into release dir
+	switch p.Type {
+	case "git":
+		err = runGit(ctx, client, p, releaseDir, log)
+	case "upload":
+		err = runUpload(ctx, client, p, releaseDir, log)
+	default:
+		err = fmt.Errorf("unknown type")
+	}
+	if err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
+
+	// 3. Shared .env → symlink into release (or write directly)
+	if len(p.EnvVars) > 0 {
+		sharedEnv := baseDir + "/shared/.env"
+		mkShared := fmt.Sprintf("mkdir -p %s", bashSingleQuoted(baseDir+"/shared"))
+		sshclient.RunScript(client, mkShared) //nolint
+		if err = runWriteEnv(ctx, client, baseDir+"/shared", p.EnvVars, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+		// Symlink shared/.env into release
+		lnScript := fmt.Sprintf("ln -sf %s %s/.env", bashSingleQuoted(sharedEnv), bashSingleQuoted(releaseDir))
+		sshclient.RunScript(client, lnScript) //nolint
+	}
+
+	// 4. SHA
+	var deployedSHA string
+	if p.Type == "git" {
+		deployedSHA, _ = captureGitSHA(client, releaseDir)
+		if deployedSHA != "" {
+			log.WriteString(fmt.Sprintf("==> SHA: %s\n", deployedSHA))
+		}
+	}
+
+	// 5. Build commands (run inside release dir)
+	if err = runCommands(ctx, client, releaseDir, p.Commands, log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
+
+	// 6. Atomic symlink swap
+	swapScript := fmt.Sprintf(
+		"ln -sfn %s %s && echo 'symlink swapped'",
+		bashSingleQuoted(releaseDir),
+		bashSingleQuoted(currentLink),
+	)
+	log.WriteString("--- symlink swap ---\n")
+	out, swapErr := sshclient.RunScript(client, swapScript)
+	log.Write(out)
+	if swapErr != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: "symlink swap: " + swapErr.Error(), JobID: jobID}
+	}
+
+	// 7. Process restart
+	if p.RestartCommand != "" {
+		if err = runRestartCommand(ctx, client, currentLink, p.RestartCommand, log); err != nil {
+			log.WriteString(fmt.Sprintf("WARN: restart command failed: %v\n", err))
+		}
+	}
+
+	// 8. NGINX (point at current/ symlink)
+	if p.NginxEnabled && p.NginxDomain != "" {
+		if err = runNginx(ctx, client, p, currentLink, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+	}
+
+	// 9. SSL
+	if p.SslEnabled && p.NginxEnabled && p.NginxDomain != "" {
+		if err = runCertbot(ctx, client, p, log); err != nil {
+			log.WriteString(fmt.Sprintf("WARN: SSL setup failed: %v\n", err))
+		}
+	}
+
+	// 10. Prune old releases
+	pruneScript := fmt.Sprintf(`
+set -euo pipefail
+RELEASES_DIR=%s
+cd "$RELEASES_DIR"
+ls -1dt */ 2>/dev/null | tail -n +%d | xargs -r rm -rf
+echo "==> pruned old releases (kept %d)"
+`,
+		bashSingleQuoted(baseDir+"/releases"),
+		keepN+1,
+		keepN,
+	)
+	pruneOut, _ := sshclient.RunScript(client, pruneScript)
+	log.Write(pruneOut)
+
+	return Result{Status: "success", Logs: log.String(), JobID: jobID, SHA: deployedSHA}
+}
+
+func runGit(ctx context.Context, client *ssh.Client, p *Payload, workDir string, log *joblog.Buffer) error {
+	keyMaterial := p.GitDeployKey
+	if keyMaterial == "" {
+		keyMaterial = p.SSHPrivateKey
+	}
+
+	keyB64 := base64.StdEncoding.EncodeToString([]byte(keyMaterial))
+	dp := bashSingleQuoted(workDir)
+	dgit := bashSingleQuoted(workDir + "/.git")
+	repo := bashSingleQuoted(p.Repo)
+	br := bashSingleQuoted(p.Branch)
+	keyLine := bashSingleQuoted(keyB64)
+
+	// If rollback SHA provided, checkout that specific commit
+	checkoutCmd := fmt.Sprintf("git checkout %s && git pull origin %s", br, br)
+	if p.RollbackSha != "" {
+		sha := bashSingleQuoted(p.RollbackSha)
+		checkoutCmd = fmt.Sprintf("git fetch origin && git checkout %s", sha)
+		log.WriteString(fmt.Sprintf("==> Rolling back to SHA: %s\n", p.RollbackSha))
+	}
+
+	script := fmt.Sprintf(`set -euo pipefail
+KEY_PATH="/tmp/stackpilot-git-$$.key"
+cleanup() { rm -f "$KEY_PATH"; }
+trap cleanup EXIT
+echo %s | base64 -d > "$KEY_PATH"
+chmod 600 "$KEY_PATH"
+export GIT_SSH_COMMAND="ssh -i $KEY_PATH -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
+git config --global --add safe.directory %s 2>/dev/null || true
+if [ ! -d %s ]; then
+  mkdir -p %s
+  git clone --branch %s --single-branch %s %s
+else
+  cd %s && %s
+fi
+`, keyLine, dp, dgit, dp, br, repo, dp, dp, checkoutCmd)
+
+	_ = ctx
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("git prepare: %w", err)
+	}
+	return nil
+}
+
+func captureGitSHA(client *ssh.Client, workDir string) (string, error) {
+	dp := bashSingleQuoted(workDir)
+	script := fmt.Sprintf("cd %s && git rev-parse HEAD 2>/dev/null || true", dp)
+	out, err := sshclient.RunScript(client, script)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func runRestartCommand(ctx context.Context, client *ssh.Client, workDir, cmd string, log *joblog.Buffer) error {
+	_ = ctx
+	dp := bashSingleQuoted(workDir)
+	script := fmt.Sprintf("set -euo pipefail\ncd %s\n%s\n", dp, cmd)
+	log.WriteString("--- restart ---\n")
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("restart: %w", err)
+	}
+	return nil
+}
+
+func runUpload(ctx context.Context, client *ssh.Client, p *Payload, workDir string, log *joblog.Buffer) error {
+	_ = ctx
+	dp := bashSingleQuoted(workDir)
+	fu := bashSingleQuoted(p.FileURL)
+	script := fmt.Sprintf(`set -euo pipefail
+mkdir -p %s
+TMP="/tmp/stackpilot-upload-$$.zip"
+curl -fsSL %s -o "$TMP"
+unzip -o "$TMP" -d %s
+rm -f "$TMP"
+`, dp, fu, dp)
+
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("upload extract: %w", err)
+	}
+	return nil
+}
+
+// runWriteEnv writes a .env file to the deploy directory with all key=value pairs.
+func runWriteEnv(ctx context.Context, client *ssh.Client, workDir string, envVars map[string]string, log *joblog.Buffer) error {
+	_ = ctx
+
+	// Build the .env content deterministically
+	keys := make([]string, 0, len(envVars))
+	for k := range envVars {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	var sb strings.Builder
+	for _, k := range keys {
+		v := envVars[k]
+		// Wrap value in double-quotes, escaping existing quotes and backslashes
+		v = strings.ReplaceAll(v, `\`, `\\`)
+		v = strings.ReplaceAll(v, `"`, `\"`)
+		sb.WriteString(k + `="` + v + `"` + "\n")
+	}
+
+	envContent := sb.String()
+	envB64 := base64.StdEncoding.EncodeToString([]byte(envContent))
+	dp := bashSingleQuoted(workDir)
+	b64 := bashSingleQuoted(envB64)
+
+	script := fmt.Sprintf(`set -euo pipefail
+echo "==> Writing .env (%d vars)"
+echo %s | base64 -d > %s/.env
+chmod 600 %s/.env
+`, len(envVars), b64, dp, dp)
+
+	log.WriteString("--- env vars ---\n")
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("write .env: %w", err)
+	}
+	return nil
+}
+
+func runCommands(ctx context.Context, client *ssh.Client, deployPath string, commands []string, log *joblog.Buffer) error {
+	_ = ctx
+	dp := bashSingleQuoted(deployPath)
+	for i, cmd := range commands {
+		cmd = strings.TrimSpace(cmd)
+		if cmd == "" {
+			continue
+		}
+		script := fmt.Sprintf("set -euo pipefail\ncd %s\n%s\n", dp, cmd)
+		log.WriteString(fmt.Sprintf("--- command %d ---\n", i+1))
+		out, err := sshclient.RunScript(client, script)
+		log.Write(out)
+		if err != nil {
+			return fmt.Errorf("command %d failed: %w", i+1, err)
+		}
+	}
+	return nil
+}
+
+// runNginx writes the nginx server block, enables the site, tests config, and reloads.
+func runNginx(ctx context.Context, client *ssh.Client, p *Payload, workDir string, log *joblog.Buffer) error {
+	_ = ctx
+
+	siteName := sanitizeSiteName(p.NginxDomain)
+	configContent := p.NginxConfig
+	if configContent == "" {
+		configContent = defaultNginxConfig(p.NginxDomain, workDir)
+	}
+
+	configB64 := base64.StdEncoding.EncodeToString([]byte(configContent))
+	siteAvail := bashSingleQuoted("/etc/nginx/sites-available/" + siteName)
+	siteEnabled := bashSingleQuoted("/etc/nginx/sites-enabled/" + siteName)
+	configLine := bashSingleQuoted(configB64)
+
+	acmeSetup := ""
+	if w := strings.TrimSpace(p.NginxAcmeWebroot); w != "" {
+		d := bashSingleQuoted(w)
+		acmeSetup = fmt.Sprintf("echo '==> ACME webroot (balancer only, not deploy_path): %s'\nmkdir -p %s\nchmod 755 %s\n", w, d, d)
+	}
+
+	script := fmt.Sprintf(`set -euo pipefail
+echo "==> Writing NGINX config for %s"
+%s
+echo %s | base64 -d > %s
+ln -sf %s %s
+nginx -t
+systemctl reload nginx
+echo "==> NGINX reloaded successfully"
+`, p.NginxDomain, acmeSetup, configLine, siteAvail, siteAvail, siteEnabled)
+
+	log.WriteString("--- nginx ---\n")
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("nginx setup failed: %w", err)
+	}
+	return nil
+}
+
+// runCertbot obtains/renews an SSL certificate via certbot.
+func runCertbot(ctx context.Context, client *ssh.Client, p *Payload, log *joblog.Buffer) error {
+	_ = ctx
+
+	email := p.SslEmail
+	domain := p.NginxDomain
+
+	var script string
+	if email != "" {
+		script = fmt.Sprintf(`set -euo pipefail
+echo "==> Obtaining SSL certificate for %s"
+certbot --nginx -d %s --non-interactive --agree-tos -m %s --redirect
+echo "==> SSL certificate obtained/renewed successfully"
+`, domain, domain, email)
+	} else {
+		script = fmt.Sprintf(`set -euo pipefail
+echo "==> Obtaining SSL certificate for %s (no email)"
+certbot --nginx -d %s --non-interactive --agree-tos --register-unsafely-without-email --redirect
+echo "==> SSL certificate obtained/renewed successfully"
+`, domain, domain)
+	}
+
+	log.WriteString("--- ssl/certbot ---\n")
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("certbot: %w", err)
+	}
+	return nil
+}
+
+// ensureDockerBash installs Docker Engine + Compose when missing (Debian/Ubuntu plugin or get.docker.com).
+// Requires root SSH or passwordless sudo. Idempotent if Compose is already usable.
+const ensureDockerBash = `set -euo pipefail
+
+has_compose() {
+	if docker compose version >/dev/null 2>&1; then return 0; fi
+	if sudo -n docker compose version >/dev/null 2>&1; then return 0; fi
+	if command -v docker-compose >/dev/null 2>&1 && docker-compose version >/dev/null 2>&1; then return 0; fi
+	if sudo -n docker-compose version >/dev/null 2>&1; then return 0; fi
+	return 1
+}
+
+if has_compose; then
+	echo "==> docker: Engine and Compose already available"
+	exit 0
+fi
+
+echo "==> docker: Compose not found; attempting bootstrap..."
+
+SUDO=""
+if [[ $(id -u) -ne 0 ]]; then
+	if sudo -n true 2>/dev/null; then SUDO="sudo -n "
+	else
+		echo "ERROR: need root or passwordless sudo to install Docker. See https://docs.docker.com/engine/install/"
+		exit 1
+	fi
+fi
+
+if command -v docker >/dev/null 2>&1 || ${SUDO}bash -c 'command -v docker' >/dev/null 2>&1; then
+	if command -v apt-get >/dev/null 2>&1; then
+		echo "==> docker: trying docker-compose-plugin via apt..."
+		${SUDO}apt-get update -qq
+		${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-plugin 2>&1 || true
+	fi
+fi
+
+if has_compose; then
+	echo "==> docker: Compose available after plugin install"
+	exit 0
+fi
+
+if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+	echo "ERROR: curl or wget required to download the Docker installer"
+	exit 1
+fi
+
+echo "==> docker: running get.docker.com installer (requires outbound HTTPS)..."
+if command -v curl >/dev/null 2>&1; then
+	curl -fsSL https://get.docker.com | ${SUDO}sh
+else
+	wget -qO- https://get.docker.com | ${SUDO}sh
+fi
+
+${SUDO}systemctl enable --now docker 2>/dev/null || ${SUDO}service docker start 2>/dev/null || true
+
+if ! has_compose; then
+	echo "ERROR: Docker is installed but Compose is still unavailable. Install the Compose plugin manually."
+	exit 1
+fi
+echo "==> docker: bootstrap complete"
+`
+
+func runEnsureDocker(ctx context.Context, client *ssh.Client, log *joblog.Buffer) error {
+	_ = ctx
+	log.WriteString("--- docker bootstrap ---\n")
+	out, err := sshclient.RunScript(client, ensureDockerBash)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("docker bootstrap: %w", err)
+	}
+	return nil
+}
+
+// runDockerCompose runs docker compose up --build in the working directory (builds images per compose file).
+func runDockerCompose(ctx context.Context, client *ssh.Client, workDir string, log *joblog.Buffer) error {
+	_ = ctx
+	log.WriteString("==> docker: compose up --build -d (image build + start)\n")
+	script := fmt.Sprintf(`
+set -euo pipefail
+cd %s
+run_up() {
+	if docker compose version >/dev/null 2>&1; then docker compose up --build -d --remove-orphans; return $?; fi
+	if sudo -n docker compose version >/dev/null 2>&1; then sudo -n docker compose up --build -d --remove-orphans; return $?; fi
+	if command -v docker-compose >/dev/null 2>&1; then docker-compose up --build -d --remove-orphans; return $?; fi
+	if sudo -n docker-compose version >/dev/null 2>&1; then sudo -n docker-compose up --build -d --remove-orphans; return $?; fi
+	return 1
+}
+if ! run_up; then
+	echo "ERROR: could not run docker compose; ensure Docker is installed and this user can run it (or passwordless sudo)."
+	exit 1
+fi
+`, bashSingleQuoted(workDir))
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("docker compose: %w", err)
+	}
+	return nil
+}
+
+func sanitizeSiteName(domain string) string {
+	host := domain
+	if idx := strings.LastIndex(domain, ":"); idx != -1 {
+		host = domain[:idx]
+	}
+	safe := strings.NewReplacer("/", "_", " ", "_", "\\", "_").Replace(host)
+	return filepath.Base(safe)
+}
+
+func defaultNginxConfig(domain, deployPath string) string {
+	return fmt.Sprintf(`server {
+    listen 80;
+    server_name %s;
+
+    root %s;
+    index index.html index.htm;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    access_log /var/log/nginx/%s-access.log;
+    error_log  /var/log/nginx/%s-error.log;
+}
+`, domain, deployPath, domain, domain)
+}

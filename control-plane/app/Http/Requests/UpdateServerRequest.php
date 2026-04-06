@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateServerRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['sometimes', 'string', 'max:255'],
+            'host' => ['sometimes', 'string', 'max:255'],
+            'port' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'ssh_user' => ['sometimes', 'string', 'max:255'],
+            'ssh_private_key' => ['sometimes', 'nullable', 'string'],
+            'ssh_known_hosts' => ['sometimes', 'nullable', 'string', 'max:65535'],
+        ];
+    }
+}

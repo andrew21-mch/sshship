@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# sshship.cloud one-VPS installer (Ubuntu/Debian)
+# - nginx + php-fpm
+# - postgres + redis
+# - control-plane (Laravel) + queue worker + scheduler
+# - executor (Go) as systemd service
+#
+# Usage:
+#   sudo bash install-one-vps.sh \
+#     --domain sshship.cloud \
+#     --app-dir /var/www/sshship \
+#     --repo-dir /root/sshship-repo \
+#     --db-password '...'
+
+DOMAIN=""
+APP_DIR="/var/www/sshship"
+REPO_DIR=""
+DB_PASSWORD=""
+GO_VERSION=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --domain) DOMAIN="$2"; shift 2;;
+    --app-dir) APP_DIR="$2"; shift 2;;
+    --repo-dir) REPO_DIR="$2"; shift 2;;
+    --db-password) DB_PASSWORD="$2"; shift 2;;
+    --go-version) GO_VERSION="$2"; shift 2;;
+    *) echo "Unknown arg: $1" >&2; exit 2;;
+  esac
+done
+
+if [[ -z "$DOMAIN" ]]; then echo "--domain required" >&2; exit 2; fi
+if [[ -z "$REPO_DIR" ]]; then echo "--repo-dir required (path to this repo on server)" >&2; exit 2; fi
+if [[ -z "$DB_PASSWORD" ]]; then echo "--db-password required" >&2; exit 2; fi
+
+UBUNTU_CODENAME=""
+PHP_SERIES=""
+PHP_FPM_SERVICE=""
+PHP_FPM_SOCK=""
+
+if [[ -z "$GO_VERSION" ]]; then
+  # executor/go.mod requires Go 1.22+
+  GO_VERSION="1.22.0"
+fi
+
+if [[ -f /etc/os-release ]]; then
+  # shellcheck disable=SC1091
+  source /etc/os-release
+  UBUNTU_CODENAME="${VERSION_CODENAME:-}"
+fi
+
+case "$UBUNTU_CODENAME" in
+  jammy)
+    PHP_SERIES="8.2"
+    PHP_FPM_SERVICE="php8.2-fpm"
+    PHP_FPM_SOCK="/run/php/php8.2-fpm.sock"
+    ;;
+  noble)
+    PHP_SERIES="8.3"
+    PHP_FPM_SERVICE="php8.3-fpm"
+    PHP_FPM_SOCK="/run/php/php8.3-fpm.sock"
+    ;;
+  *)
+    # Fallback: prefer distro default php-fpm if present
+    PHP_SERIES="8.3"
+    PHP_FPM_SERVICE="php-fpm"
+    PHP_FPM_SOCK="/run/php/php-fpm.sock"
+    ;;
+esac
+
+install_composer() {
+  if command -v composer >/dev/null 2>&1; then
+    return 0
+  fi
+  curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
+  php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+  rm -f /tmp/composer-setup.php
+}
+
+install_go() {
+  if command -v go >/dev/null 2>&1; then
+    local have
+    have="$(go version | awk '{print $3}' | sed 's/^go//')"
+    if [[ "$have" == 1.22.* || "$have" == 1.23.* || "$have" == 1.24.* ]]; then
+      return 0
+    fi
+  fi
+
+  local arch
+  arch="$(dpkg --print-architecture)"
+  local go_arch
+  case "$arch" in
+    amd64) go_arch="amd64" ;;
+    arm64) go_arch="arm64" ;;
+    *) echo "Unsupported arch for Go: $arch" >&2; exit 2 ;;
+  esac
+
+  rm -rf /usr/local/go
+  curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz" -o /tmp/go.tgz
+  tar -C /usr/local -xzf /tmp/go.tgz
+  rm -f /tmp/go.tgz
+
+  cat >/etc/profile.d/sshship-go.sh <<'EOF'
+export PATH="/usr/local/go/bin:$PATH"
+EOF
+  # shellcheck disable=SC1091
+  source /etc/profile.d/sshship-go.sh
+}
+
+echo "==> Installing OS packages"
+apt-get update -y
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  nginx \
+  postgresql postgresql-contrib \
+  redis-server \
+  git unzip curl ca-certificates \
+  software-properties-common \
+  nodejs npm \
+  supervisor
+
+if [[ "$UBUNTU_CODENAME" == "jammy" ]]; then
+  echo "==> Enabling PHP PPA for Ubuntu 22.04 (jammy)"
+  add-apt-repository -y ppa:ondrej/php >/dev/null 2>&1 || true
+  apt-get update -y
+fi
+
+echo "==> Installing PHP ${PHP_SERIES} packages"
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  "php${PHP_SERIES}-fpm" "php${PHP_SERIES}-cli" "php${PHP_SERIES}-mbstring" "php${PHP_SERIES}-xml" "php${PHP_SERIES}-curl" "php${PHP_SERIES}-zip" "php${PHP_SERIES}-pgsql" "php${PHP_SERIES}-bcmath" "php${PHP_SERIES}-intl"
+
+echo "==> Installing Composer + Go toolchain"
+install_composer
+install_go
+
+echo "==> Creating directories"
+mkdir -p "$APP_DIR"
+rsync -a --delete "$REPO_DIR/" "$APP_DIR/"
+chown -R www-data:www-data "$APP_DIR"
+
+echo "==> Configuring Postgres"
+sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='sshship'" | grep -q 1 || sudo -u postgres psql -c "CREATE USER sshship WITH PASSWORD '${DB_PASSWORD}';"
+sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='sshship'" | grep -q 1 || sudo -u postgres psql -c "CREATE DATABASE sshship OWNER sshship;"
+
+echo "==> Setting up Laravel .env"
+cd "$APP_DIR/control-plane"
+if [[ ! -f .env ]]; then
+  cp .env.example .env
+fi
+
+php artisan key:generate --force
+
+php -r '
+$p=getcwd()."/.env";
+$env=file($p, FILE_IGNORE_NEW_LINES);
+$set=function($k,$v) use (&$env){
+  $found=false;
+  for($i=0;$i<count($env);$i++){
+    if(str_starts_with($env[$i], $k."=")){ $env[$i]=$k."=".$v; $found=true; }
+  }
+  if(!$found){ $env[]=$k."=".$v; }
+};
+$set("APP_URL","http://'${DOMAIN}'");
+$set("DB_CONNECTION","pgsql");
+$set("DB_HOST","127.0.0.1");
+$set("DB_PORT","5432");
+$set("DB_DATABASE","sshship");
+$set("DB_USERNAME","sshship");
+$set("DB_PASSWORD","'${DB_PASSWORD}'");
+$set("QUEUE_CONNECTION","redis");
+$set("CACHE_STORE","redis");
+$set("SESSION_DRIVER","redis");
+$set("REDIS_HOST","127.0.0.1");
+$set("REDIS_PORT","6379");
+file_put_contents($p, implode("\n",$env)."\n");
+'
+
+echo "==> Installing PHP dependencies + building assets"
+composer install --no-dev -o
+npm ci
+npm run build
+
+echo "==> Running migrations"
+php artisan migrate --force
+
+echo "==> Building Go executor"
+cd "$APP_DIR/executor"
+/usr/local/go/bin/go build -o "$APP_DIR/executor/sshship-executor" ./cmd/executor
+chown www-data:www-data "$APP_DIR/executor/sshship-executor"
+
+echo "==> Installing systemd services"
+install -d /etc/sshship
+if [[ ! -f /etc/sshship/executor.env ]]; then
+  cat > /etc/sshship/executor.env <<EOF
+EXECUTOR_ADDR=127.0.0.1:9090
+EXECUTOR_SHARED_SECRET=change-me
+EXECUTOR_EXEC_ENABLED=true
+EOF
+fi
+
+install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-queue.service" /etc/systemd/system/sshship-queue.service
+install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-scheduler.service" /etc/systemd/system/sshship-scheduler.service
+install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-executor.service" /etc/systemd/system/sshship-executor.service
+
+sed -i "s#/var/www/sshship#$APP_DIR#g" /etc/systemd/system/sshship-queue.service /etc/systemd/system/sshship-scheduler.service /etc/systemd/system/sshship-executor.service
+
+systemctl daemon-reload
+systemctl enable --now "$PHP_FPM_SERVICE" redis-server postgresql nginx
+systemctl enable --now sshship-executor sshship-queue sshship-scheduler
+
+echo "==> Installing nginx site"
+install -m 0644 "$APP_DIR/deploy/nginx/sshship.conf" /etc/nginx/sites-available/sshship.conf
+sed -i "s#sshship.cloud#${DOMAIN}#g" /etc/nginx/sites-available/sshship.conf
+sed -i "s#/var/www/sshship#${APP_DIR}#g" /etc/nginx/sites-available/sshship.conf
+sed -i "s#__PHP_FPM_SOCK__#${PHP_FPM_SOCK}#g" /etc/nginx/sites-available/sshship.conf
+ln -sf /etc/nginx/sites-available/sshship.conf /etc/nginx/sites-enabled/sshship.conf
+nginx -t
+systemctl reload nginx
+
+echo
+echo "Done."
+echo "- Web: http://${DOMAIN}"
+echo "- Executor health (local): curl http://127.0.0.1:9090/health"
+echo "- Services: systemctl status sshship-queue sshship-scheduler sshship-executor"
+

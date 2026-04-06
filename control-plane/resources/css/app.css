@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+@layer base {
+    html {
+        height: 100%;
+    }
+    body {
+        height: 100%;
+    }
+}
+
+@layer utilities {
+    .grid-bg {
+        background-image:
+            linear-gradient(rgba(99 102 241 / 0.06) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(99 102 241 / 0.06) 1px, transparent 1px);
+        background-size: 40px 40px;
+    }
+
+    .glow-emerald {
+        box-shadow: 0 0 40px -8px rgba(16, 185, 129, 0.35);
+    }
+
+    .glow-indigo {
+        box-shadow: 0 0 60px -10px rgba(99, 102, 241, 0.4);
+    }
+
+    .card-hover {
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card-hover:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Global toast (window.showStackPilotToast) — classes referenced from partials/stackpilot-toast.blade.php */
+    .stackpilot-toast-host {
+        @apply fixed bottom-6 right-6 z-[100] flex max-w-[100vw] flex-col gap-2 pr-4 pointer-events-none sm:pr-0;
+    }
+
+    .stackpilot-toast {
+        @apply pointer-events-auto max-w-md translate-y-2 rounded-xl border px-4 py-3 text-sm shadow-2xl opacity-0 transition-all duration-200 ease-out;
+    }
+
+    .stackpilot-toast--visible {
+        @apply translate-y-0 opacity-100;
+    }
+
+    .stackpilot-toast--success {
+        @apply border-emerald-500/40 bg-slate-900 text-emerald-100;
+    }
+
+    .stackpilot-toast--error {
+        @apply border-red-500/40 bg-slate-900 text-red-100;
+    }
+
+    .stackpilot-toast--info {
+        @apply border-slate-600 bg-slate-900 text-slate-100;
+    }
+}

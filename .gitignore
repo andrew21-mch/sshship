@@ -1,0 +1,59 @@
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+!.env.testing
+
+# Laravel / PHP
+control-plane/vendor/
+control-plane/bootstrap/cache/
+control-plane/storage/*.key
+control-plane/storage/framework/cache/
+control-plane/storage/framework/sessions/
+control-plane/storage/framework/views/
+control-plane/storage/logs/
+control-plane/public/storage
+
+# SQLite (local dev)
+control-plane/database/*.sqlite
+control-plane/database/*.sqlite-shm
+control-plane/database/*.sqlite-wal
+
+# Node
+control-plane/node_modules/
+control-plane/.npm/
+control-plane/.yarn/
+control-plane/.pnpm-store/
+control-plane/public/build/
+control-plane/public/hot
+
+# Go
+executor/stackpilot-executor
+executor/sshship-executor
+executor/*.exe
+executor/*.out
+executor/*.test
+executor/.cache/
+
+# Accidental Go distribution checkout (do not commit)
+go/
+
+# Deploy/runtime
+deploy/.env
+deploy/*.env
+deploy/tmp/
+

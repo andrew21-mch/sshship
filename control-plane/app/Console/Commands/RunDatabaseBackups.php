@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\DatabaseBackup;
+use App\Services\ServerService;
+use Dragonmantank\Cron\CronExpression;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+
+class RunDatabaseBackups extends Command
+{
+    protected $signature   = 'db-backups:run {--backup= : Run a specific backup ID}';
+    protected $description = 'Run scheduled database backups via SSH.';
+
+    public function handle(ServerService $serverService): int
+    {
+        $now = now();
+
+        $query = DatabaseBackup::query()->where('enabled', true)->with('project.server');
+        if ($id = $this->option('backup')) {
+            $query->where('id', $id);
+        }
+
+        $backups = $query->get();
+        $ran = 0;
+
+        foreach ($backups as $backup) {
+            // Only run if due (skip if already ran this minute)
+            if (! $this->option('backup')) {
+                try {
+                    $cron = new CronExpression($backup->schedule);
+                } catch (\Throwable) {
+                    continue;
+                }
+                if ($backup->last_run_at && $backup->last_run_at->gte($now->copy()->startOfMinute())) {
+                    continue;
+                }
+                if (! $cron->isDue($now->toDateTimeString())) {
+                    continue;
+                }
+            }
+
+            $server = $backup->project?->server;
+            if (! $server) {
+                continue;
+            }
+
+            $script = $this->buildScript($backup);
+
+            try {
+                $result = $serverService->execScript($server, $script);
+                $output = trim($result['output'] ?? '');
+
+                // Extract file size from last line "SIZE=<bytes>"
+                $sizeBytes = null;
+                if (preg_match('/SIZE=(\d+)/', $output, $m)) {
+                    $sizeBytes = (int) $m[1];
+                }
+                // Extract filename from "FILE=<path>"
+                $file = null;
+                if (preg_match('/FILE=(.+)/', $output, $m)) {
+                    $file = trim($m[1]);
+                }
+
+                $backup->update([
+                    'last_run_at'     => $now,
+                    'last_status'     => $result['ok'] ? 'success' : 'failed',
+                    'last_file'       => $file,
+                    'last_size_bytes' => $sizeBytes,
+                    'last_output'     => substr($output, 0, 4000),
+                ]);
+
+                $status = $result['ok'] ? '[ok]' : '[FAIL]';
+                $this->line("  {$status} #{$backup->id} {$backup->name}");
+                $ran++;
+            } catch (\Throwable $e) {
+                Log::warning("DB backup #{$backup->id} failed: {$e->getMessage()}");
+                $backup->update([
+                    'last_run_at'  => $now,
+                    'last_status'  => 'failed',
+                    'last_output'  => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $this->info("Ran {$ran} backup(s).");
+        return self::SUCCESS;
+    }
+
+    private function buildScript(DatabaseBackup $backup): string
+    {
+        $path     = rtrim($backup->storage_path, '/');
+        $date     = date('Y-m-d_H-i-s');
+        $safeName = preg_replace('/[^a-z0-9_-]/i', '_', $backup->db_name);
+        $file     = "{$path}/{$safeName}_{$date}";
+        $password = $backup->db_password ?? '';
+
+        $dump = match ($backup->db_type) {
+            'mysql', 'mariadb' => $this->mysqlDump($backup, $file, $password),
+            'postgres'         => $this->postgresDump($backup, $file),
+            'sqlite'           => $this->sqliteDump($backup, $file),
+            default            => "echo 'Unknown db_type: {$backup->db_type}'; exit 1",
+        };
+
+        $s3Upload = '';
+        if ($backup->storage_type === 's3' && $backup->s3_bucket) {
+            $key    = $backup->s3_key ?? '';
+            $secret = $backup->s3_secret ?? '';
+            $region = $backup->s3_region ?? 'us-east-1';
+            $bucket = $backup->s3_bucket;
+            $s3Upload = <<<BASH
+
+# Upload to S3 using curl (no aws CLI needed)
+TIMESTAMP=\$(date +%s)
+CONTENT_TYPE="application/octet-stream"
+DATE=\$(date -u +"%a, %d %b %Y %T GMT")
+RESOURCE="/{$bucket}/{$safeName}_{$date}.gz"
+SIGN=\$(echo -en "PUT\n\n\${CONTENT_TYPE}\n\${DATE}\n\${RESOURCE}" | openssl sha1 -hmac "{$secret}" -binary | base64)
+curl -sS -X PUT "https://{$bucket}.s3.{$region}.amazonaws.com/{$safeName}_{$date}.gz" \
+  -H "Host: {$bucket}.s3.{$region}.amazonaws.com" \
+  -H "Date: \${DATE}" \
+  -H "Content-Type: \${CONTENT_TYPE}" \
+  -H "Authorization: AWS {$key}:\${SIGN}" \
+  --data-binary @"\${FILE}" && echo "S3 upload OK"
+BASH;
+        }
+
+        return <<<BASH
+set -euo pipefail
+mkdir -p {$path}
+{$dump}
+echo "FILE=\${FILE}"
+SIZE=\$(stat -c%s "\${FILE}" 2>/dev/null || echo 0)
+echo "SIZE=\${SIZE}"
+{$s3Upload}
+# Prune backups older than 30 days
+find {$path} -name '{$safeName}_*.gz' -mtime +30 -delete 2>/dev/null || true
+BASH;
+    }
+
+    private function mysqlDump(DatabaseBackup $b, string $file, string $password): string
+    {
+        $passFlag = $password ? "-p".escapeshellarg($password) : '';
+        $user     = $b->db_user ? "-u ".escapeshellarg($b->db_user) : '';
+        return <<<BASH
+FILE="{$file}.sql.gz"
+mysqldump -h {$b->db_host} -P {$b->db_port} {$user} {$passFlag} {$b->db_name} | gzip > "\${FILE}"
+BASH;
+    }
+
+    private function postgresDump(DatabaseBackup $b, string $file): string
+    {
+        $user = $b->db_user ? $b->db_user : 'postgres';
+        return <<<BASH
+FILE="{$file}.sql.gz"
+PGPASSWORD={$b->db_password} pg_dump -h {$b->db_host} -p {$b->db_port} -U {$user} {$b->db_name} | gzip > "\${FILE}"
+BASH;
+    }
+
+    private function sqliteDump(DatabaseBackup $b, string $file): string
+    {
+        return <<<BASH
+FILE="{$file}.sqlite.gz"
+gzip -c {$b->db_name} > "\${FILE}"
+BASH;
+    }
+}

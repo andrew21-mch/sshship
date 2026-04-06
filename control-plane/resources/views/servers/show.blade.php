@@ -1,0 +1,762 @@
+@extends('layouts.app')
+@section('title', $server->name)
+
+@section('breadcrumb')
+    <a href="{{ route('servers.index') }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Servers</a>
+    <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+    </svg>
+    <span class="text-sm text-slate-300">{{ $server->name }}</span>
+@endsection
+
+@section('topbar-actions')
+    @if($limits->can('log_viewer'))
+        <a href="{{ route('servers.logs', $server) }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+            Logs
+        </a>
+    @else
+        <a href="{{ route('pricing') }}" title="{{ $limits->upgradeMessage('log_viewer') }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-500 cursor-not-allowed opacity-60">
+            <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75"/><rect x="3" y="10.5" width="18" height="11.25" rx="2.25"/></svg>
+            Logs
+        </a>
+    @endif
+
+    @if($limits->can('server_files'))
+        <a href="{{ route('servers.files', $server) }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-3.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 9v.75m18 3v.75a2.25 2.25 0 0 1-2.25 2.25h-5.379a1.5 1.5 0 0 1-1.06-.44l-2.122-2.12m0 0-1.94 1.939a1.5 1.5 0 0 0 0 2.122l1.939 1.94"/></svg>
+            Files
+        </a>
+    @else
+        <a href="{{ route('pricing') }}" title="{{ $limits->upgradeMessage('server_files') }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-500 cursor-not-allowed opacity-60">
+            <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75"/><rect x="3" y="10.5" width="18" height="11.25" rx="2.25"/></svg>
+            Files
+        </a>
+    @endif
+
+    @if($limits->can('ssh_terminal'))
+        <a href="{{ route('servers.terminal', $server) }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700 transition-colors">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0 0 21 18V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
+            Terminal
+        </a>
+    @else
+        <a href="{{ route('pricing') }}" title="{{ $limits->upgradeMessage('ssh_terminal') }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-500 cursor-not-allowed opacity-60">
+            <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75"/><rect x="3" y="10.5" width="18" height="11.25" rx="2.25"/></svg>
+            Terminal
+        </a>
+    @endif
+
+    @if($limits->can('ssh_terminal'))
+        <a href="{{ route('servers.reset', $server) }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/10 transition-colors"
+           title="Reboot, Docker prune, server status">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+            Reset VPS
+        </a>
+    @endif
+
+    <a href="{{ route('servers.edit', $server) }}"
+       class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+        Edit
+    </a>
+@endsection
+
+@section('content')
+<div class="w-full space-y-6">
+
+    @if (session('error'))
+        <div class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ session('error') }}</div>
+    @endif
+
+    {{-- Header --}}
+    <div class="flex flex-wrap items-center gap-4 justify-between">
+        <div>
+            <h1 class="text-xl font-semibold text-slate-50">{{ $server->name }}</h1>
+            <p class="mt-0.5 text-sm text-slate-400 font-mono">{{ $server->ssh_user.'@'.$server->host }}:{{ $server->port }}</p>
+            @if(filled(trim((string) ($server->ssh_known_hosts ?? ''))))
+                <p class="mt-1 text-[11px] text-emerald-400/90">SSH host key pinning enabled</p>
+            @endif
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="ssh-test-btn"
+                    onclick="testSsh()"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+                <span class="h-2 w-2 rounded-full bg-slate-500" id="ssh-dot"></span>
+                Test SSH
+            </button>
+            <span id="ssh-status" class="text-xs text-slate-500 hidden"></span>
+        </div>
+    </div>
+
+    @if($limits->can('ssh_terminal') && ! empty($quickCommandItems))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Quick commands</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Allow-listed actions on this server (same SSH user as deploys). Reload may need passwordless sudo or root.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                @foreach($quickCommandItems as $qc)
+                    <button type="button" data-quick-action="{{ $qc['key'] }}"
+                            title="{{ e($qc['tooltip'] ?? $qc['label']) }}"
+                            onclick="runServerQuickCommand(@js($qc['key']))"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:pointer-events-none">
+                        {{ $qc['label'] }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+        <div id="quick-cmd-panel" class="hidden px-5 py-3 border-t border-slate-800/80">
+            <p id="quick-cmd-meta" class="text-[11px] text-slate-500 mb-2"></p>
+            <pre id="quick-cmd-output" class="max-h-56 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-all"></pre>
+        </div>
+    </div>
+    @endif
+
+    {{-- Metric gauges --}}
+    @php
+        $m = $latestMetric;
+        $cpu  = $m ? round($m->cpu_percent ?? 0, 1) : null;
+        $ram  = $m ? $m->ramPercent() : null;
+        $disk = $m ? $m->diskPercent() : null;
+        $gaugeColor = fn (float $pct): string => $pct >= 85 ? '#ef4444' : ($pct >= 60 ? '#f59e0b' : '#22c55e');
+    @endphp
+
+    {{-- Metrics section — starter+ --}}
+    @if($limits->cannot('metrics'))
+        @include('partials.plan-gate', [
+            'feature'     => 'metrics',
+            'label'       => 'Server Metrics',
+            'description' => 'Monitor CPU, RAM, disk, and load average over time with live charts.',
+        ])
+    @elseif ($latestMetric === null)
+    <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-10 text-center">
+        <p class="text-sm font-medium text-slate-300 mb-1">No metrics collected yet</p>
+        <p class="text-xs text-slate-500 mb-4">
+            Metrics are collected automatically every minute when the scheduler is running.<br>
+            Click below to collect right now, or start the scheduler:
+            <code class="ml-1 rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">php artisan schedule:work</code>
+        </p>
+        <button id="collect-btn" onclick="collectNow()"
+                class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            Collect metrics now
+        </button>
+        <p id="collect-msg" class="mt-3 text-xs hidden"></p>
+    </div>
+    @else
+    <div class="grid sm:grid-cols-3 gap-4">
+        {{-- CPU --}}
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-xs font-medium text-slate-400">CPU usage</p>
+                @if ($m->load_avg)
+                    <span class="text-[11px] text-slate-500">load {{ $m->load_avg }}</span>
+                @endif
+            </div>
+            <span class="text-3xl font-bold text-slate-50" id="val-cpu">{{ $cpu }}%</span>
+            <div class="mt-3 h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-2 rounded-full transition-all" id="bar-cpu"
+                     style="width:{{ min($cpu,100) }}%; background:{{ $gaugeColor($cpu) }}"></div>
+            </div>
+        </div>
+
+        {{-- RAM --}}
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-xs font-medium text-slate-400">RAM usage</p>
+                <span class="text-[11px] text-slate-500" id="val-ram-abs">
+                    {{ number_format($m->ram_used_mb) }} / {{ number_format($m->ram_total_mb) }} MB
+                </span>
+            </div>
+            <span class="text-3xl font-bold text-slate-50" id="val-ram">{{ $ram }}%</span>
+            <div class="mt-3 h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-2 rounded-full transition-all" id="bar-ram"
+                     style="width:{{ min($ram,100) }}%; background:{{ $gaugeColor($ram) }}"></div>
+            </div>
+        </div>
+
+        {{-- Disk --}}
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-xs font-medium text-slate-400">Disk usage</p>
+                <span class="text-[11px] text-slate-500" id="val-disk-abs">
+                    {{ number_format($m->disk_used_gb, 1) }} / {{ number_format($m->disk_total_gb, 1) }} GB
+                </span>
+            </div>
+            <span class="text-3xl font-bold text-slate-50" id="val-disk">{{ $disk }}%</span>
+            <div class="mt-3 h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-2 rounded-full transition-all" id="bar-disk"
+                     style="width:{{ min($disk,100) }}%; background:{{ $gaugeColor($disk) }}"></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Sparkline history --}}
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <p class="text-xs font-medium text-slate-400">Last hour</p>
+                <p class="text-[10px] text-slate-600 mt-0.5">
+                    <span class="text-emerald-400">— CPU</span>
+                    <span class="ml-2 text-sky-400">— RAM</span>
+                    <span class="ml-2 text-amber-400">— Disk</span>
+                </p>
+            </div>
+            <button onclick="collectNow()" id="collect-btn"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors">
+                <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+                Refresh now
+            </button>
+        </div>
+        @if ($metrics->count() < 2)
+            <p class="text-xs text-slate-500 py-4 text-center">
+                Only {{ $metrics->count() }} reading so far — collecting more over time will make the chart smoother.
+                Keep the scheduler running: <code class="rounded bg-slate-800 px-1 py-0.5 text-slate-300">php artisan schedule:work</code>
+            </p>
+        @endif
+        <div class="relative h-28 w-full">
+            <canvas id="sparkline" class="w-full h-full"></canvas>
+        </div>
+        <p class="mt-1 text-[10px] text-slate-600 text-right flex items-center justify-between">
+            <button onclick="document.getElementById('raw-readings').classList.toggle('hidden')"
+                    class="text-slate-600 hover:text-slate-400 text-[10px] underline underline-offset-2">
+                show raw data
+            </button>
+            <span>
+                Auto-refreshes every 60s ·
+                <span id="reading-count">{{ $metrics->count() }} {{ Str::plural('reading', $metrics->count()) }}</span>
+            </span>
+        </p>
+        {{-- Raw readings debug table --}}
+        <div id="raw-readings" class="hidden mt-2 overflow-x-auto rounded-lg border border-slate-800">
+            <table class="w-full text-[10px] font-mono">
+                <thead>
+                    <tr class="border-b border-slate-800 bg-slate-800/50">
+                        <th class="px-2 py-1 text-left text-slate-400">Time</th>
+                        <th class="px-2 py-1 text-right text-emerald-400">CPU %</th>
+                        <th class="px-2 py-1 text-right text-sky-400">RAM %</th>
+                        <th class="px-2 py-1 text-right text-amber-400">Disk %</th>
+                        <th class="px-2 py-1 text-right text-slate-400">RAM MB</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Disk GB</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Load</th>
+                    </tr>
+                </thead>
+                <tbody id="raw-readings-body">
+                    @foreach ($metrics as $m)
+                    <tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
+                        <td class="px-2 py-1 text-slate-500">{{ $m->recorded_at->format('H:i:s') }}</td>
+                        <td class="px-2 py-1 text-right {{ $m->cpu_percent >= 85 ? 'text-red-400' : 'text-emerald-400' }}">{{ round($m->cpu_percent, 1) }}</td>
+                        <td class="px-2 py-1 text-right {{ $m->ramPercent() >= 85 ? 'text-red-400' : 'text-sky-400' }}">{{ round($m->ramPercent(), 1) }}</td>
+                        <td class="px-2 py-1 text-right {{ $m->diskPercent() >= 85 ? 'text-red-400' : 'text-amber-400' }}">{{ round($m->diskPercent(), 1) }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ round($m->ram_used_mb) }} / {{ round($m->ram_total_mb) }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ round($m->disk_used_gb, 1) }} / {{ round($m->disk_total_gb, 1) }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ $m->load_avg }}</td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
+    {{-- Projects on this server --}}
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5">
+            <h2 class="text-sm font-semibold text-slate-200">Projects on this server</h2>
+        </div>
+        @if ($server->projects->isEmpty())
+            <div class="px-5 py-8 text-center text-sm text-slate-500">
+                No projects assigned to this server.
+                <a href="{{ route('projects.create') }}" class="text-emerald-400 hover:text-emerald-300 ml-1">Add one →</a>
+            </div>
+        @else
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-xs text-slate-500 uppercase tracking-wider border-b border-slate-800">
+                        <th class="px-5 py-3 text-left">Name</th>
+                        <th class="px-5 py-3 text-left">Type</th>
+                        <th class="px-5 py-3 text-left">Last deploy</th>
+                        <th class="px-5 py-3 text-left">Health</th>
+                        <th class="px-5 py-3"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                    @foreach ($server->projects as $project)
+                        @php
+                            $lastDeploy = $project->deployments->first();
+                            $hc = match($project->health_check_status) {
+                                \App\Models\Project::HEALTH_UP   => ['dot' => 'bg-emerald-400', 'text' => 'text-emerald-400', 'label' => 'Up'],
+                                \App\Models\Project::HEALTH_DOWN => ['dot' => 'bg-red-400',     'text' => 'text-red-400',     'label' => 'Down'],
+                                default                          => ['dot' => 'bg-slate-600',   'text' => 'text-slate-500',   'label' => 'Unknown'],
+                            };
+                        @endphp
+                        <tr class="hover:bg-slate-800/20 transition-colors">
+                            <td class="px-5 py-3 font-medium text-slate-200">{{ $project->name }}</td>
+                            <td class="px-5 py-3 text-xs text-slate-400 uppercase">{{ $project->deployment_type }}</td>
+                            <td class="px-5 py-3 text-xs text-slate-400">
+                                @if ($lastDeploy)
+                                    <span class="inline-flex items-center gap-1.5">
+                                        @php
+                                            $sc = match($lastDeploy->status) {
+                                                'success' => 'text-emerald-400', 'failed' => 'text-red-400',
+                                                'running' => 'text-sky-400', default => 'text-slate-500'
+                                            };
+                                        @endphp
+                                        <span class="font-medium {{ $sc }}">{{ $lastDeploy->status }}</span>
+                                        <span class="text-slate-500">{{ $lastDeploy->created_at->diffForHumans() }}</span>
+                                    </span>
+                                @else
+                                    <span class="text-slate-600">Never</span>
+                                @endif
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center gap-1.5 text-xs {{ $hc['text'] }}">
+                                    <span class="h-1.5 w-1.5 rounded-full {{ $hc['dot'] }}"></span>
+                                    {{ $hc['label'] }}
+                                </span>
+                            </td>
+                            <td class="px-5 py-3 text-right">
+                                <a href="{{ route('projects.show', $project) }}"
+                                   class="text-xs text-slate-400 hover:text-slate-100 transition-colors">View →</a>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </div>
+
+    {{-- Alert rules — starter+ --}}
+    @if($limits->cannot('alerts'))
+        @include('partials.plan-gate', [
+            'feature'     => 'alerts',
+            'label'       => 'Monitoring Alerts',
+            'description' => 'Get notified via email, Slack, or Discord when CPU, RAM, or disk crosses a threshold.',
+        ])
+    @else
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Monitoring alerts</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Get notified when CPU / RAM / disk crosses a threshold.</p>
+            </div>
+            <button onclick="document.getElementById('new-alert-form').classList.toggle('hidden')"
+                    class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                + Add rule
+            </button>
+        </div>
+
+        {{-- Add rule form --}}
+        <div id="new-alert-form" class="hidden border-b border-slate-800 px-5 py-4 bg-slate-950/30">
+            <form method="POST" action="{{ route('alerts.store', $server) }}" class="flex flex-wrap items-end gap-3">
+                @csrf
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Metric</label>
+                    <select name="metric" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="cpu">CPU</option>
+                        <option value="ram">RAM</option>
+                        <option value="disk">Disk</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Condition</label>
+                    <select name="operator" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="gt">above (&gt;)</option>
+                        <option value="lt">below (&lt;)</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Threshold %</label>
+                    <input name="threshold" type="number" min="1" max="99" value="80" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Cooldown (min)</label>
+                    <input name="cooldown_minutes" type="number" min="5" max="1440" value="60" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Notify via</label>
+                    <div class="flex items-center gap-3 py-2">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="notify_email" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Email
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="notify_slack" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Slack
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="notify_discord" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Discord
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    Save
+                </button>
+            </form>
+        </div>
+
+        {{-- Existing rules --}}
+        @php $rules = $server->alertRules; @endphp
+        @if ($rules->isEmpty())
+            <div class="px-5 py-8 text-center text-sm text-slate-500">No alert rules yet.</div>
+        @else
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-xs text-slate-500 uppercase tracking-wider border-b border-slate-800 bg-slate-800/40">
+                        <th class="px-5 py-3 text-left">Rule</th>
+                        <th class="px-5 py-3 text-left hidden md:table-cell">Notify</th>
+                        <th class="px-5 py-3 text-left hidden lg:table-cell">Cooldown</th>
+                        <th class="px-5 py-3 text-left hidden lg:table-cell">Last alert</th>
+                        <th class="px-5 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/40">
+                    @foreach ($rules as $rule)
+                    <tr class="hover:bg-slate-800/20">
+                        <td class="px-5 py-3">
+                            <span class="inline-flex items-center gap-2">
+                                <span class="h-2 w-2 rounded-full {{ $rule->enabled ? 'bg-emerald-400' : 'bg-slate-600' }}"></span>
+                                <code class="text-sm font-medium text-slate-200">{{ $rule->label() }}</code>
+                            </span>
+                        </td>
+                        <td class="px-5 py-3 hidden md:table-cell text-xs text-slate-400">
+                            {{ collect(['email' => $rule->notify_email, 'slack' => $rule->notify_slack, 'discord' => $rule->notify_discord])->filter()->keys()->join(', ') ?: '—' }}
+                        </td>
+                        <td class="px-5 py-3 hidden lg:table-cell text-xs text-slate-500">{{ $rule->cooldown_minutes }}m</td>
+                        <td class="px-5 py-3 hidden lg:table-cell text-xs text-slate-500">{{ $rule->last_alerted_at?->diffForHumans() ?? '—' }}</td>
+                        <td class="px-5 py-3 text-right">
+                            <div class="flex items-center justify-end gap-2">
+                                <form method="POST" action="{{ route('alerts.toggle', [$server, $rule]) }}" class="inline">
+                                    @csrf @method('PUT')
+                                    <button type="submit" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] text-slate-400 hover:text-slate-200 transition-colors">
+                                        {{ $rule->enabled ? 'Pause' : 'Enable' }}
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('alerts.destroy', [$server, $rule]) }}"
+                                      onsubmit="return confirm('Delete this alert rule?')" class="inline">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-red-400 transition-colors">
+                                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </div>
+    @endif {{-- plan:alerts --}}
+
+</div>
+
+<script>
+const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+// ── Collect metrics on demand ────────────────────────────────────────────────
+async function collectNow() {
+    const btn = document.getElementById('collect-btn');
+    const msg = document.getElementById('collect-msg');
+    if (btn) { btn.disabled = true; btn.textContent = 'Collecting…'; }
+    try {
+        const res  = await fetch('{{ route('servers.collect-metrics', $server) }}', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+            // Update gauges immediately
+            function bar(id, pct) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.style.width = Math.min(pct, 100) + '%';
+                el.style.background = pct >= 85 ? '#ef4444' : pct >= 60 ? '#f59e0b' : '#22c55e';
+            }
+            const valCpu  = document.getElementById('val-cpu');
+            const valRam  = document.getElementById('val-ram');
+            const valDisk = document.getElementById('val-disk');
+            if (valCpu)  valCpu.textContent  = data.cpu + '%';
+            if (valRam)  valRam.textContent  = data.ram_pct + '%';
+            if (valDisk) valDisk.textContent = data.disk_pct + '%';
+            bar('bar-cpu',  data.cpu);
+            bar('bar-ram',  data.ram_pct);
+            bar('bar-disk', data.disk_pct);
+            const ramAbs  = document.getElementById('val-ram-abs');
+            const diskAbs = document.getElementById('val-disk-abs');
+            if (ramAbs)  ramAbs.textContent  = Math.round(data.ram_used_mb).toLocaleString() + ' / ' + Math.round(data.ram_total_mb).toLocaleString() + ' MB';
+            if (diskAbs) diskAbs.textContent = parseFloat(data.disk_used_gb).toFixed(1) + ' / ' + parseFloat(data.disk_total_gb).toFixed(1) + ' GB';
+            // Reload page after short delay so sparkline & gauges section appear if first time
+            if (msg) { msg.textContent = 'Collected! Reloading…'; msg.className = 'mt-3 text-xs text-emerald-400'; }
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            if (msg) { msg.textContent = data.message || 'Collection failed.'; msg.className = 'mt-3 text-xs text-red-400'; }
+            if (msg) msg.classList.remove('hidden');
+        }
+    } catch (e) {
+        if (msg) { msg.textContent = 'Request error: ' + e.message; msg.className = 'mt-3 text-xs text-red-400'; msg.classList.remove('hidden'); }
+    }
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'Collect metrics now'; }
+}
+
+// ── SSH test ──────────────────────────────────────────────────────────────────
+async function testSsh() {
+    const btn  = document.getElementById('ssh-test-btn');
+    const dot  = document.getElementById('ssh-dot');
+    const stat = document.getElementById('ssh-status');
+    btn.disabled = true;
+    dot.className = 'h-2 w-2 rounded-full bg-amber-400 animate-pulse';
+    stat.textContent = 'Testing…';
+    stat.classList.remove('hidden');
+    try {
+        const res  = await fetch('{{ route('servers.test-ssh', $server) }}', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+        });
+        const data = await res.json();
+        if (data.ok) {
+            dot.className  = 'h-2 w-2 rounded-full bg-emerald-400';
+            stat.textContent = 'Connected ✓';
+            stat.className   = 'text-xs text-emerald-400';
+        } else {
+            dot.className  = 'h-2 w-2 rounded-full bg-red-400';
+            stat.textContent = data.message || 'Failed';
+            stat.className   = 'text-xs text-red-400';
+        }
+    } catch {
+        dot.className  = 'h-2 w-2 rounded-full bg-red-400';
+        stat.textContent = 'Error';
+        stat.className   = 'text-xs text-red-400';
+    }
+    stat.classList.remove('hidden');
+    btn.disabled = false;
+}
+
+@if($limits->can('ssh_terminal') && ! empty($quickCommandItems))
+// ── Allow-listed quick commands (nginx, etc.) ─────────────────────────────────
+async function runServerQuickCommand(action) {
+    const panel = document.getElementById('quick-cmd-panel');
+    const meta = document.getElementById('quick-cmd-meta');
+    const outEl = document.getElementById('quick-cmd-output');
+    const buttons = document.querySelectorAll('[data-quick-action]');
+    if (!panel || !meta || !outEl) return;
+    buttons.forEach((b) => { b.disabled = true; });
+    panel.classList.remove('hidden');
+    meta.textContent = 'Running…';
+    meta.className = 'text-[11px] text-slate-500 mb-2';
+    outEl.textContent = '';
+    try {
+        const res = await fetch('{{ route('servers.quick-command', $server) }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': CSRF,
+            },
+            body: JSON.stringify({ action }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const ok = !!data.ok;
+        const summary = ok ? 'Success' : (data.message || 'Failed');
+        meta.textContent = (ok ? '✓ ' : '✗ ') + summary;
+        meta.className = ok ? 'text-[11px] text-emerald-400/90 mb-2' : 'text-[11px] text-red-400/90 mb-2';
+        let text = (data.output != null && String(data.output).trim() !== '') ? String(data.output) : '';
+        if (!text && data.message) {
+            text = data.message;
+        }
+        outEl.textContent = text || '(no output)';
+    } catch (e) {
+        meta.textContent = '✗ Request failed';
+        meta.className = 'text-[11px] text-red-400/90 mb-2';
+        outEl.textContent = e.message || String(e);
+    }
+    buttons.forEach((b) => { b.disabled = false; });
+}
+@endif
+
+// ── Sparkline ─────────────────────────────────────────────────────────────────
+@if ($metrics->isNotEmpty())
+@php
+    $sparkData = $metrics->map(function ($m) {
+        return [
+            'cpu'  => round($m->cpu_percent ?? 0, 1),
+            'ram'  => $m->ramPercent(),
+            'disk' => $m->diskPercent(),
+            'ts'   => $m->recorded_at->format('H:i'),
+        ];
+    })->values()->toArray();
+@endphp
+(function() {
+    let currentData = {!! json_encode($sparkData) !!};
+
+    // Convert data series → {x,y} pixel coordinates, auto-scaled to data range
+    function toPoints(data, key, w, h, pad) {
+        const n = data.length;
+        if (n === 0) return [];
+
+        const vals  = data.map(d => d[key]);
+        const vmin  = Math.min(...vals);
+        const vmax  = Math.max(...vals);
+        // If all values identical, draw a mid-height horizontal line
+        const range = vmax - vmin;
+        const lo    = range < 2 ? Math.max(0, vmin - 5)   : vmin;
+        const hi    = range < 2 ? Math.min(100, vmax + 5) : vmax;
+        const span  = hi - lo || 1;
+
+        if (n === 1) {
+            const y = pad.top + h * 0.5;
+            return [{ x: pad.left, y }, { x: pad.left + w, y }];
+        }
+        return data.map((d, i) => ({
+            x: pad.left + (i / (n - 1)) * w,
+            y: pad.top  + h - ((d[key] - lo) / span) * h,
+        }));
+    }
+
+    // Smooth bezier path through points (Catmull-Rom → cubic bezier)
+    function smoothPath(ctx, pts) {
+        if (pts.length < 2) return;
+        ctx.moveTo(pts[0].x, pts[0].y);
+        if (pts.length === 2) {
+            ctx.lineTo(pts[1].x, pts[1].y);
+            return;
+        }
+        for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[Math.max(i - 1, 0)];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[Math.min(i + 2, pts.length - 1)];
+            const cp1x = p1.x + (p2.x - p0.x) / 6;
+            const cp1y = p1.y + (p2.y - p0.y) / 6;
+            const cp2x = p2.x - (p3.x - p1.x) / 6;
+            const cp2y = p2.y - (p3.y - p1.y) / 6;
+            ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+        }
+    }
+
+    function drawChart(data) {
+        const canvas = document.getElementById('sparkline');
+        if (!canvas) return;
+        const dpr  = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width  = rect.width  * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const W   = rect.width, H = rect.height;
+        const pad = { top: 8, right: 4, bottom: 4, left: 4 };
+        const w   = W - pad.left - pad.right;
+        const h   = H - pad.top  - pad.bottom;
+        if (!data.length) return;
+
+        // Subtle grid lines at top / mid / bottom of canvas
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth   = 1;
+        [0.25, 0.5, 0.75].forEach(frac => {
+            const y = pad.top + h * frac;
+            ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + w, y); ctx.stroke();
+        });
+
+        // Draw one series: filled area + smooth stroke
+        function drawSeries(key, strokeColor, fillColor) {
+            const pts = toPoints(data, key, w, h, pad);
+            if (!pts.length) return;
+            const bottom = pad.top + h;
+
+            // Filled area
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.lineTo(pts[pts.length - 1].x, bottom);
+            ctx.lineTo(pts[0].x, bottom);
+            ctx.closePath();
+            ctx.fillStyle = fillColor;
+            ctx.fill();
+
+            // Smooth stroke on top
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth   = 2;
+            ctx.lineJoin    = 'round';
+            ctx.lineCap     = 'round';
+            ctx.stroke();
+
+            // Dot at last point
+            const last = pts[pts.length - 1];
+            ctx.beginPath();
+            ctx.arc(last.x, last.y, 3, 0, Math.PI * 2);
+            ctx.fillStyle = strokeColor;
+            ctx.fill();
+        }
+
+        drawSeries('disk', '#f59e0b', 'rgba(245,158,11,0.06)');
+        drawSeries('ram',  '#38bdf8', 'rgba(56,189,248,0.08)');
+        drawSeries('cpu',  '#22c55e', 'rgba(34,197,94,0.10)');
+
+        // Timestamp labels (first + last)
+        if (data.length >= 2) {
+            ctx.fillStyle  = 'rgba(148,163,184,0.5)';
+            ctx.font       = `${10 * dpr / dpr}px monospace`;
+            ctx.textAlign  = 'left';
+            ctx.fillText(data[0].ts, pad.left + 2, H - 1);
+            ctx.textAlign  = 'right';
+            ctx.fillText(data[data.length - 1].ts, pad.left + w - 2, H - 1);
+        }
+    }
+
+    drawChart(currentData);
+    window.addEventListener('resize', () => drawChart(currentData));
+
+    // Live gauge + chart auto-refresh every 60 s
+    async function refreshMetrics() {
+        try {
+            const res  = await fetch('{{ route('servers.metrics-json', $server) }}');
+            const data = await res.json();
+            if (!data.length) return;
+            currentData = data; // keep in sync for resize redraws
+            const latest = data[data.length - 1];
+
+            function bar(id, pct) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.style.width = Math.min(pct, 100) + '%';
+                el.style.background = pct >= 85 ? '#ef4444' : pct >= 60 ? '#f59e0b' : '#22c55e';
+            }
+
+            const cpu  = document.getElementById('val-cpu');
+            const ram  = document.getElementById('val-ram');
+            const disk = document.getElementById('val-disk');
+            if (cpu)  cpu.textContent  = latest.cpu + '%';
+            if (ram)  ram.textContent  = latest.ram_pct + '%';
+            if (disk) disk.textContent = latest.disk_pct + '%';
+            bar('bar-cpu',  latest.cpu);
+            bar('bar-ram',  latest.ram_pct);
+            bar('bar-disk', latest.disk_pct);
+
+            const ramAbs  = document.getElementById('val-ram-abs');
+            const diskAbs = document.getElementById('val-disk-abs');
+            if (ramAbs)  ramAbs.textContent  = Math.round(latest.ram_used_mb).toLocaleString() + ' / ' + Math.round(latest.ram_total_mb).toLocaleString() + ' MB';
+            if (diskAbs) diskAbs.textContent = parseFloat(latest.disk_used_gb).toFixed(1) + ' / ' + parseFloat(latest.disk_total_gb).toFixed(1) + ' GB';
+
+            // Update reading count label
+            const countEl = document.getElementById('reading-count');
+            if (countEl) countEl.textContent = data.length + ' reading' + (data.length !== 1 ? 's' : '');
+
+            drawChart(data);
+        } catch {}
+        setTimeout(refreshMetrics, 60_000);
+    }
+    setTimeout(refreshMetrics, 60_000);
+})();
+@endif
+</script>
+@endsection

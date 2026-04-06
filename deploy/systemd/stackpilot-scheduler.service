@@ -1,0 +1,17 @@
+[Unit]
+Description=sshship Scheduler
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/sshship/control-plane
+ExecStart=/usr/bin/php artisan schedule:work
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sshship-scheduler
+
+[Install]
+WantedBy=multi-user.target

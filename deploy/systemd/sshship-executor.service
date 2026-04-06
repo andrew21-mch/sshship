@@ -1,0 +1,20 @@
+[Unit]
+Description=sshship.cloud Go Executor
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/sshship/executor
+ExecStart=/var/www/sshship/executor/sshship-executor
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sshship-executor
+
+EnvironmentFile=/etc/sshship/executor.env
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,276 @@
+@extends('layouts.app')
+@section('title', 'DB Backups — '.$project->name)
+
+@section('breadcrumb')
+    <a href="{{ route('projects.index') }}" class="text-sm text-slate-500 hover:text-slate-300">Projects</a>
+    <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+    <a href="{{ route('projects.show', $project) }}" class="text-sm text-slate-500 hover:text-slate-300">{{ $project->name }}</a>
+    <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+    <span class="text-sm text-slate-400">DB Backups</span>
+@endsection
+
+@section('content')
+<div class="w-full space-y-6">
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-xl font-semibold text-slate-50">Database Backups</h1>
+            <p class="mt-1 text-sm text-slate-400">Scheduled SSH database dumps — MySQL, PostgreSQL, or SQLite. Stored on the server or uploaded to S3.</p>
+        </div>
+        <button onclick="document.getElementById('new-backup-form').classList.toggle('hidden')"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            Add backup
+        </button>
+    </div>
+
+    @if (session('status'))
+        <div class="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+            <svg class="h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/></svg>
+            {{ session('status') }}
+        </div>
+    @endif
+
+    {{-- New backup form --}}
+    <div id="new-backup-form" class="hidden rounded-xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
+        <h2 class="text-sm font-semibold text-slate-200">New backup configuration</h2>
+        <form method="POST" action="{{ route('backups.store', $project) }}" class="space-y-4">
+            @csrf
+            <div class="grid md:grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">Name</label>
+                    <input name="name" type="text" required placeholder="Daily production backup"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">Database type</label>
+                    <select name="db_type" id="db-type"
+                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="mysql">MySQL / MariaDB</option>
+                        <option value="postgres">PostgreSQL</option>
+                        <option value="sqlite">SQLite</option>
+                    </select>
+                </div>
+                <div class="space-y-1.5 db-connection-field">
+                    <label class="text-xs font-medium text-slate-300">Host</label>
+                    <input name="db_host" type="text" value="127.0.0.1"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div class="space-y-1.5 db-connection-field">
+                    <label class="text-xs font-medium text-slate-300">Port</label>
+                    <input name="db_port" type="text" value="3306" id="db-port"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300" id="db-name-label">Database name</label>
+                    <input name="db_name" type="text" required placeholder="my_database"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div class="space-y-1.5 db-connection-field">
+                    <label class="text-xs font-medium text-slate-300">Username</label>
+                    <input name="db_user" type="text" placeholder="root"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div class="space-y-1.5 db-connection-field">
+                    <label class="text-xs font-medium text-slate-300">Password</label>
+                    <input name="db_password" type="password"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">Schedule</label>
+                    <select name="schedule"
+                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="0 2 * * *">Daily at 2am</option>
+                        <option value="0 0 * * *">Daily at midnight</option>
+                        <option value="0 */6 * * *">Every 6 hours</option>
+                        <option value="0 * * * *">Every hour</option>
+                        <option value="0 0 * * 0">Weekly (Sunday)</option>
+                        <option value="0 0 1 * *">Monthly (1st)</option>
+                    </select>
+                </div>
+            </div>
+
+            {{-- Storage --}}
+            <div class="border-t border-slate-800 pt-4 space-y-3">
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Storage</p>
+                <div class="flex gap-4">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="storage_type" value="server" checked
+                               onchange="document.getElementById('s3-fields').classList.add('hidden')"
+                               class="text-emerald-500">
+                        <span class="text-sm text-slate-300">Save on server</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="storage_type" value="s3"
+                               onchange="document.getElementById('s3-fields').classList.remove('hidden')"
+                               class="text-emerald-500">
+                        <span class="text-sm text-slate-300">Upload to S3</span>
+                    </label>
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">Backup directory on server</label>
+                    <input name="storage_path" type="text" value="/var/backups/stackpilot"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div id="s3-fields" class="hidden grid md:grid-cols-2 gap-4">
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">S3 Bucket</label>
+                        <input name="s3_bucket" type="text" placeholder="my-backups-bucket"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">Region</label>
+                        <input name="s3_region" type="text" value="us-east-1"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">Access Key</label>
+                        <input name="s3_key" type="text"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">Secret Key</label>
+                        <input name="s3_secret" type="password"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 transition">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-1">
+                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Save backup</button>
+                <button type="button" onclick="document.getElementById('new-backup-form').classList.add('hidden')"
+                        class="text-sm text-slate-400 hover:text-slate-200">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    {{-- Backups list --}}
+    @if ($backups->isEmpty())
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 py-16 text-center">
+            <svg class="mx-auto h-10 w-10 text-slate-700 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 2.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125m16.5 2.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/>
+            </svg>
+            <p class="text-sm text-slate-400">No backups configured.</p>
+            <p class="text-xs text-slate-600 mt-1">Add a backup to start scheduling automatic database dumps.</p>
+        </div>
+    @else
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b border-slate-800 bg-slate-800/50">
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Name</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Database</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell">Schedule</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell">Last run</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                    @foreach ($backups as $backup)
+                    <tr class="hover:bg-slate-800/30 transition-colors">
+                        <td class="px-4 py-3.5">
+                            <div class="flex items-center gap-2">
+                                <span class="h-2 w-2 rounded-full {{ $backup->enabled ? 'bg-emerald-400' : 'bg-slate-600' }}"></span>
+                                <div>
+                                    <p class="font-medium text-slate-200">{{ $backup->name }}</p>
+                                    <p class="text-[10px] text-slate-500">{{ strtoupper($backup->storage_type) }} · {{ $backup->lastSizeHuman() }}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3.5 hidden md:table-cell">
+                            <span class="rounded bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-300">{{ $backup->db_type }}</span>
+                            <code class="ml-1 text-xs text-slate-400">{{ $backup->db_name }}</code>
+                        </td>
+                        <td class="px-4 py-3.5 hidden lg:table-cell text-xs">
+                            <code class="text-slate-400">{{ $backup->schedule }}</code>
+                        </td>
+                        <td class="px-4 py-3.5 hidden lg:table-cell text-xs text-slate-500">
+                            {{ $backup->last_run_at ? $backup->last_run_at->diffForHumans() : '—' }}
+                        </td>
+                        <td class="px-4 py-3.5">
+                            @if ($backup->last_status === 'success')
+                                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-xs text-emerald-400">✓ Success</span>
+                            @elseif ($backup->last_status === 'failed')
+                                <span class="inline-flex items-center gap-1 rounded-full bg-red-500/10 border border-red-500/30 px-2 py-0.5 text-xs text-red-400">✗ Failed</span>
+                            @else
+                                <span class="text-xs text-slate-600">Never run</span>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3.5 text-right">
+                            <div class="flex items-center justify-end gap-2">
+                                <button type="button" onclick="runBackup({{ $backup->id }}, this)"
+                                        class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                                    ▶ Run now
+                                </button>
+                                <form method="POST" action="{{ route('backups.destroy', [$project, $backup]) }}"
+                                      onsubmit="return confirm('Delete this backup config?')" class="inline">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-red-400 hover:border-red-500/40 transition-colors">
+                                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
+    {{-- Run now toast --}}
+    <div id="backup-toast" class="hidden fixed bottom-6 right-6 z-50 w-96 rounded-xl border border-slate-700 bg-slate-900 shadow-2xl p-4 space-y-2">
+        <div class="flex items-center justify-between">
+            <p id="backup-toast-title" class="text-sm font-semibold text-slate-200">Running…</p>
+            <button onclick="document.getElementById('backup-toast').classList.add('hidden')" class="text-slate-500 hover:text-slate-300">✕</button>
+        </div>
+        <pre id="backup-toast-output" class="text-xs font-mono text-slate-400 bg-slate-950 rounded p-2 max-h-40 overflow-y-auto whitespace-pre-wrap"></pre>
+    </div>
+
+</div>
+
+<script>
+const CSRF = document.querySelector('meta[name=csrf-token]')?.content ?? '{{ csrf_token() }}';
+
+// Update port default when db type changes
+document.getElementById('db-type')?.addEventListener('change', function() {
+    const ports = { mysql: '3306', mariadb: '3306', postgres: '5432', sqlite: '' };
+    const portEl = document.getElementById('db-port');
+    const nameLabel = document.getElementById('db-name-label');
+    if (portEl) portEl.value = ports[this.value] ?? '';
+    if (nameLabel) nameLabel.textContent = this.value === 'sqlite' ? 'SQLite file path on server' : 'Database name';
+    document.querySelectorAll('.db-connection-field').forEach(el => {
+        el.style.display = this.value === 'sqlite' ? 'none' : '';
+    });
+});
+
+async function runBackup(id, btn) {
+    const toast  = document.getElementById('backup-toast');
+    const title  = document.getElementById('backup-toast-title');
+    const output = document.getElementById('backup-toast-output');
+    const orig   = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Running…';
+    title.textContent = 'Running backup…';
+    title.className = 'text-sm font-semibold text-slate-200';
+    output.textContent = '';
+    toast.classList.remove('hidden');
+
+    try {
+        const url = '{{ route('backups.run-now', [$project, '__ID__']) }}'.replace('__ID__', id);
+        const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' } });
+        const data = await res.json();
+        title.textContent = data.ok ? `✓ Backup complete · ${data.size ?? ''}` : '✗ Backup failed';
+        title.className = 'text-sm font-semibold ' + (data.ok ? 'text-emerald-400' : 'text-red-400');
+        output.textContent = data.output || data.error || '(no output)';
+        if (data.ok) setTimeout(() => location.reload(), 3000);
+    } catch (e) {
+        title.textContent = '✗ Error';
+        output.textContent = e.message;
+    }
+    btn.disabled = false;
+    btn.textContent = orig;
+}
+</script>
+@endsection
