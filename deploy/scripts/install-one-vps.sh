@@ -24,6 +24,7 @@ REDIS_PORT=""
 PERSIST_ENV_DIR="/etc/sshship"
 DOCKER_ENV_FILE="/etc/sshship/docker/.env"
 EXECUTOR_ENV_FILE="/etc/sshship/executor.env"
+FORCE_DB_PASSWORD="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -31,6 +32,7 @@ while [[ $# -gt 0 ]]; do
     --app-dir) APP_DIR="$2"; shift 2;;
     --repo-dir) REPO_DIR="$2"; shift 2;;
     --db-password) DB_PASSWORD="$2"; shift 2;;
+    --force-db-password) FORCE_DB_PASSWORD="true"; shift 1;;
     --db-port) DB_PORT="$2"; shift 2;;
     --redis-port) REDIS_PORT="$2"; shift 2;;
     --go-version) GO_VERSION="$2"; shift 2;;
@@ -199,6 +201,14 @@ POSTGRES_PASSWORD=${DB_PASSWORD}
 POSTGRES_PORT=${DB_PORT}
 REDIS_PORT=${REDIS_PORT}
 EOF
+elif [[ "$FORCE_DB_PASSWORD" == "true" ]]; then
+  # Update persisted env; if DB already exists we will also update the DB user's password.
+  # Avoid sed delimiter issues by rewriting whole file.
+  cat > "$DOCKER_ENV_FILE" <<EOF
+POSTGRES_PASSWORD=${DB_PASSWORD}
+POSTGRES_PORT=${DB_PORT}
+REDIS_PORT=${REDIS_PORT}
+EOF
 fi
 
 docker compose -f "$APP_DIR/deploy/docker/compose.db-redis.yml" --env-file "$DOCKER_ENV_FILE" up -d
@@ -216,6 +226,13 @@ docker exec sshship-postgres pg_isready -U sshship -d sshship >/dev/null 2>&1 ||
   exit 1
 }
 
+if [[ "$FORCE_DB_PASSWORD" == "true" ]]; then
+  echo "==> Forcing DB password in Postgres"
+  # If the DB volume already existed, the POSTGRES_PASSWORD env won't retroactively change it.
+  # Ensure the app user password matches what we're writing into Laravel .env.
+  docker exec sshship-postgres psql -U postgres -d postgres -c "ALTER USER sshship WITH PASSWORD '${DB_PASSWORD}';" >/dev/null
+fi
+
 echo "==> Setting up Laravel .env"
 cd "$APP_DIR/control-plane"
 if [[ ! -f .env ]]; then
@@ -226,6 +243,7 @@ fi
 POSTGRES_PASSWORD_EFFECTIVE="$(grep -E '^POSTGRES_PASSWORD=' "$DOCKER_ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
 POSTGRES_PORT_EFFECTIVE="$(grep -E '^POSTGRES_PORT=' "$DOCKER_ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
 REDIS_PORT_EFFECTIVE="$(grep -E '^REDIS_PORT=' "$DOCKER_ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
+if [[ -z "$POSTGRES_PASSWORD_EFFECTIVE" ]]; then POSTGRES_PASSWORD_EFFECTIVE="$DB_PASSWORD"; fi
 if [[ -z "$POSTGRES_PORT_EFFECTIVE" ]]; then POSTGRES_PORT_EFFECTIVE="$DB_PORT"; fi
 if [[ -z "$REDIS_PORT_EFFECTIVE" ]]; then REDIS_PORT_EFFECTIVE="$REDIS_PORT"; fi
 
