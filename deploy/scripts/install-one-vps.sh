@@ -139,7 +139,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
   nginx \
   git unzip curl ca-certificates rsync \
   software-properties-common \
-  nodejs npm \
+  nodejs \
   supervisor
 
 if [[ "$UBUNTU_CODENAME" == "jammy" ]]; then
@@ -218,6 +218,7 @@ file_put_contents($p, implode("\n",$env)."\n");
 
 echo "==> Installing PHP dependencies + building assets"
 composer install --no-dev -o
+command -v npm >/dev/null 2>&1 || { echo "npm not found after installing nodejs" >&2; exit 1; }
 npm ci
 npm run build
 
