@@ -26,6 +26,7 @@ DOCKER_ENV_FILE="/etc/sshship/docker/.env"
 EXECUTOR_ENV_FILE="/etc/sshship/executor.env"
 FORCE_DB_PASSWORD="false"
 LETSENCRYPT_EMAIL=""
+DEPLOY_CONF_FILE="/etc/sshship/deploy.conf"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -42,9 +43,35 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$DOMAIN" ]]; then echo "--domain required" >&2; exit 2; fi
+install -d "$PERSIST_ENV_DIR"
+
+# Defaults for re-deploys: assume you're running from the repo checkout.
+if [[ -z "$REPO_DIR" ]]; then
+  REPO_DIR="$(pwd)"
+fi
+
+# Load persisted deploy settings if present (for redeploys).
+if [[ -f "$DEPLOY_CONF_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$DEPLOY_CONF_FILE"
+fi
+
+# Persisted domain/email are used if args omitted.
+if [[ -z "$DOMAIN" && -n "${SSHSHIP_DOMAIN:-}" ]]; then
+  DOMAIN="$SSHSHIP_DOMAIN"
+fi
+if [[ -z "$LETSENCRYPT_EMAIL" && -n "${SSHSHIP_LETSENCRYPT_EMAIL:-}" ]]; then
+  LETSENCRYPT_EMAIL="$SSHSHIP_LETSENCRYPT_EMAIL"
+fi
+if [[ -z "$DB_PORT" && -n "${SSHSHIP_DB_PORT:-}" ]]; then
+  DB_PORT="$SSHSHIP_DB_PORT"
+fi
+if [[ -z "$REDIS_PORT" && -n "${SSHSHIP_REDIS_PORT:-}" ]]; then
+  REDIS_PORT="$SSHSHIP_REDIS_PORT"
+fi
+
+if [[ -z "$DOMAIN" ]]; then echo "--domain required (or set SSHSHIP_DOMAIN in $DEPLOY_CONF_FILE)" >&2; exit 2; fi
 if [[ -z "$REPO_DIR" ]]; then echo "--repo-dir required (path to this repo on server)" >&2; exit 2; fi
-if [[ -z "$DB_PASSWORD" ]]; then echo "--db-password required" >&2; exit 2; fi
 
 if [[ -z "$DB_PORT" ]]; then DB_PORT="5432"; fi
 if [[ -z "$REDIS_PORT" ]]; then REDIS_PORT="6379"; fi
@@ -207,6 +234,10 @@ install -d "${PERSIST_ENV_DIR}/docker"
 # If this file already exists, keep it so we don't accidentally rotate DB creds
 # and lose access to an existing database volume.
 if [[ ! -f "$DOCKER_ENV_FILE" ]]; then
+  if [[ -z "$DB_PASSWORD" ]]; then
+    echo "--db-password required on first deploy (no existing $DOCKER_ENV_FILE)" >&2
+    exit 2
+  fi
   cat > "$DOCKER_ENV_FILE" <<EOF
 POSTGRES_PASSWORD=${DB_PASSWORD}
 POSTGRES_PORT=${DB_PORT}
@@ -221,6 +252,14 @@ POSTGRES_PORT=${DB_PORT}
 REDIS_PORT=${REDIS_PORT}
 EOF
 fi
+
+# Persist the non-secret deployment settings for future redeploys.
+cat > "$DEPLOY_CONF_FILE" <<EOF
+SSHSHIP_DOMAIN=${DOMAIN}
+SSHSHIP_DB_PORT=${DB_PORT}
+SSHSHIP_REDIS_PORT=${REDIS_PORT}
+SSHSHIP_LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
+EOF
 
 docker compose -f "$APP_DIR/deploy/docker/compose.db-redis.yml" --env-file "$DOCKER_ENV_FILE" up -d
 
