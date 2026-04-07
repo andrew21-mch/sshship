@@ -6,34 +6,34 @@
 @section('content')
 
 {{-- Hero --}}
-<section class="relative isolate min-h-[calc(100vh-3.5rem)] flex items-center overflow-x-hidden">
+<section class="relative isolate flex items-center justify-center overflow-hidden py-14 sm:py-0 min-h-[calc(100vh-3.5rem)] w-full">
     {{-- Background effects --}}
     <div class="absolute inset-0 grid-bg opacity-50"></div>
-    <div class="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[500px] w-[900px] rounded-full bg-emerald-500/8 blur-3xl"></div>
-    <div class="pointer-events-none absolute top-1/3 -right-40 h-72 w-72 rounded-full bg-indigo-500/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[640px] sm:h-[500px] sm:w-[900px] rounded-full bg-emerald-500/8 blur-3xl"></div>
+    <div class="pointer-events-none absolute top-1/3 -right-40 h-72 w-72 rounded-full bg-indigo-500/10 blur-3xl hidden sm:block"></div>
 
-    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
+    <div class="relative mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-10 sm:py-24 text-center">
         {{-- Badge --}}
-        <div class="mb-6 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs text-emerald-300 gap-2">
+        <div class="mb-5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-[11px] sm:text-xs text-emerald-300 gap-2">
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             Your VPS · Your keys · One dashboard
         </div>
 
-        <h1 class="mx-auto max-w-4xl text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-slate-50 leading-[1.08]">
-            Deploy to your VPS<br>
-            <span class="text-emerald-400">without the complexity</span>
+        <h1 class="mx-auto max-w-[22rem] sm:max-w-4xl text-[2.05rem] leading-[1.12] sm:text-6xl sm:leading-[1.08] lg:text-7xl font-bold tracking-tight text-slate-50">
+            Deploy to your VPS
+            <span class="block sm:inline text-emerald-400">without the complexity</span>
         </h1>
 
-        <p class="mx-auto mt-7 max-w-2xl text-lg text-slate-400 leading-relaxed">
+        <p class="mx-auto mt-5 sm:mt-7 max-w-[26rem] sm:max-w-2xl text-base sm:text-lg text-slate-400 leading-relaxed">
             Connect any Linux VPS over SSH, push from Git or upload a <code class="text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded text-sm">.zip</code>,
             define your build commands, and sshship handles the rest.
             No Docker fleet to run yourself. Your apps stay on the VPS you choose.
         </p>
 
-        <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <div class="mt-8 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4">
             @auth
                 <a href="{{ route('dashboard') }}"
-                   class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
+                   class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
                     Go to dashboard
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
@@ -41,28 +41,28 @@
                 </a>
             @else
                 <a href="{{ route('register') }}"
-                   class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
+                   class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
                     Get started free
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                     </svg>
                 </a>
                 <a href="{{ route('docs') }}"
-                   class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/60 px-6 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:border-slate-600 transition-colors">
+                   class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/60 px-6 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:border-slate-600 transition-colors">
                     Read the docs
                 </a>
             @endauth
         </div>
 
         {{-- Terminal mockup --}}
-        <div class="mx-auto mt-12 sm:mt-16 max-w-3xl rounded-2xl border border-slate-700/60 bg-slate-900/80 shadow-2xl overflow-hidden backdrop-blur-sm">
+        <div class="mx-auto mt-10 sm:mt-16 w-full max-w-3xl rounded-2xl border border-slate-700/60 bg-slate-900/80 shadow-2xl overflow-hidden backdrop-blur-sm">
             <div class="flex items-center gap-2 border-b border-slate-800 px-4 py-3">
                 <span class="h-3 w-3 rounded-full bg-red-500/80"></span>
                 <span class="h-3 w-3 rounded-full bg-yellow-500/80"></span>
                 <span class="h-3 w-3 rounded-full bg-emerald-500/80"></span>
-                <span class="ml-4 text-xs text-slate-500 font-mono">deployment #42 · my-api · production</span>
+                <span class="ml-4 text-[11px] sm:text-xs text-slate-500 font-mono truncate">deployment #42 · my-api · production</span>
             </div>
-            <pre class="p-5 text-left font-mono text-xs text-slate-300 leading-relaxed overflow-x-auto"><code><span class="text-slate-500">[00:00]</span> <span class="text-emerald-400">✔</span>  Deployment started
+            <pre class="p-4 sm:p-5 text-left font-mono text-[11px] sm:text-xs text-slate-300 leading-relaxed overflow-x-auto"><code><span class="text-slate-500">[00:00]</span> <span class="text-emerald-400">✔</span>  Deployment started
 <span class="text-slate-500">[00:01]</span> <span class="text-sky-400">→</span>  Cloning git@github.com:you/my-api.git (branch: main)
 <span class="text-slate-500">[00:03]</span> <span class="text-sky-400">→</span>  Running build commands...
 <span class="text-slate-500">[00:03]</span>     composer install --no-dev --optimize-autoloader
