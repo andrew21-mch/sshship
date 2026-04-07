@@ -35,9 +35,16 @@ CPU=$(awk -v s1="$S1" -v s2="$S2" 'BEGIN{
 RAM_USED=$(free -m | awk '/^Mem:/{print $3}')
 RAM_TOTAL=$(free -m | awk '/^Mem:/{print $2}')
 
+# Swap
+SWAP_USED=$(free -m | awk '/^Swap:/{print $3}')
+SWAP_TOTAL=$(free -m | awk '/^Swap:/{print $2}')
+
 # Disk / in GB (use 1G blocks for fractional precision)
 DISK_USED=$(df --output=used -BG / | tail -1 | tr -d 'G ')
 DISK_TOTAL=$(df --output=size -BG / | tail -1 | tr -d 'G ')
+
+# Root inode usage percent
+INODE_USED_PCT=$(df -i / | awk 'NR==2{gsub("%","",$5); print $5}')
 
 # Load averages
 LOAD=$(awk '{print $1" "$2" "$3}' /proc/loadavg)
@@ -45,9 +52,24 @@ LOAD=$(awk '{print $1" "$2" "$3}' /proc/loadavg)
 echo "CPU=$CPU"
 echo "RAM_USED=$RAM_USED"
 echo "RAM_TOTAL=$RAM_TOTAL"
+echo "SWAP_USED=$SWAP_USED"
+echo "SWAP_TOTAL=$SWAP_TOTAL"
 echo "DISK_USED=$DISK_USED"
 echo "DISK_TOTAL=$DISK_TOTAL"
+echo "INODE_USED_PCT=$INODE_USED_PCT"
 echo "LOAD=$LOAD"
+
+# Structured extras (base64 so we can keep them single-line)
+FS_B64=$(df -P -BG -x tmpfs -x devtmpfs | tail -n +2 | base64 -w0 || true)
+TOP_B64=$(ps -eo pid,comm,%cpu,%mem --sort=-%cpu | head -n 6 | base64 -w0 || true)
+if command -v systemctl >/dev/null 2>&1; then
+  FAILED_B64=$(systemctl --no-pager --plain --state=failed --type=service 2>/dev/null | base64 -w0 || true)
+else
+  FAILED_B64=""
+fi
+echo "FS_B64=$FS_B64"
+echo "TOP_B64=$TOP_B64"
+echo "FAILED_B64=$FAILED_B64"
 BASH;
 
     public function handle(ExecutorClient $client, NotificationService $notifications): int
@@ -57,6 +79,7 @@ BASH;
             $query->where('id', $id);
         }
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Server> $servers */
         $servers = $query->get();
 
         if ($servers->isEmpty()) {
@@ -68,7 +91,7 @@ BASH;
             $this->collectFor($server, $client, $notifications);
         }
 
-        // Keep only 24 h of data
+        // Keep only 24 h of raw 1-min samples (rollups keep longer history)
         ServerMetric::where('recorded_at', '<', now()->subDay())->delete();
 
         $this->info("Done. Collected metrics for {$servers->count()} server(s).");
@@ -98,9 +121,15 @@ BASH;
                 'cpu_percent'   => is_numeric($data['CPU']        ?? null) ? (float) $data['CPU']        : null,
                 'ram_used_mb'   => is_numeric($data['RAM_USED']   ?? null) ? (float) $data['RAM_USED']   : null,
                 'ram_total_mb'  => is_numeric($data['RAM_TOTAL']  ?? null) ? (float) $data['RAM_TOTAL']  : null,
+                'swap_used_mb'  => is_numeric($data['SWAP_USED']  ?? null) ? (float) $data['SWAP_USED']  : null,
+                'swap_total_mb' => is_numeric($data['SWAP_TOTAL'] ?? null) ? (float) $data['SWAP_TOTAL'] : null,
                 'disk_used_gb'  => is_numeric($data['DISK_USED']  ?? null) ? (float) $data['DISK_USED']  : null,
                 'disk_total_gb' => is_numeric($data['DISK_TOTAL'] ?? null) ? (float) $data['DISK_TOTAL'] : null,
+                'inode_used_percent' => is_numeric($data['INODE_USED_PCT'] ?? null) ? (float) $data['INODE_USED_PCT'] : null,
                 'load_avg'      => $data['LOAD'] ?? null,
+                'filesystems'   => $this->parseFilesystemsB64($data['FS_B64'] ?? null),
+                'top_processes' => $this->parseTopB64($data['TOP_B64'] ?? null),
+                'failed_services' => $this->parseFailedServicesB64($data['FAILED_B64'] ?? null),
                 'recorded_at'   => now(),
             ]);
 
@@ -121,20 +150,56 @@ BASH;
 
     private function checkAlerts(Server $server, array $values, NotificationService $notifications): void
     {
+        if ($server->maintenance_until && $server->maintenance_until->isFuture()) {
+            return;
+        }
+
         foreach ($server->alertRules->where('enabled', true) as $rule) {
-            $value = $values[$rule->metric] ?? null;
-            if ($value === null) {
+            if ($rule->snoozed_until && $rule->snoozed_until->isFuture()) {
                 continue;
             }
-            if (! $rule->checkValue($value) || ! $rule->isCooledDown()) {
+
+            $evaluation = $this->evaluateRule($server, $rule);
+            $rule->forceFill([
+                'last_value' => $evaluation['last_value'],
+                'last_evaluated_at' => now(),
+            ])->save();
+
+            // Recovery
+            if (! $evaluation['breached'] && $rule->last_state === 'alerting') {
+                $rule->update(['last_state' => 'ok']);
+                if ($rule->notify_recovery) {
+                    $owner = $server->user;
+                    \App\Models\AuditLog::record('server.alert_recovered', $server, [
+                        'metric' => $rule->metric,
+                        'operator' => $rule->operator,
+                        'threshold' => $rule->threshold,
+                        'value' => $evaluation['last_value'],
+                        'via' => 'metrics_collector',
+                    ], $owner);
+                }
+                continue;
+            }
+
+            if (! $evaluation['breached'] || ! $rule->isCooledDown()) {
                 continue;
             }
 
             $subject = "⚠ Alert: {$server->name} — {$rule->label()}";
-            $body    = "Server **{$server->name}** ({$server->host}) triggered alert: {$rule->label()} (current: ".round($value, 1)."%)";
+            $body    = "Server **{$server->name}** ({$server->host}) triggered alert: {$rule->label()} (current: ".round((float) $evaluation['last_value'], 1)."%)";
 
             // Reuse NotificationService with server owner settings
             $owner = $server->user;
+            \App\Models\AuditLog::record('server.alert_triggered', $server, [
+                'metric' => $rule->metric,
+                'operator' => $rule->operator,
+                'threshold' => $rule->threshold,
+                'value' => round((float) $evaluation['last_value'], 2),
+                'kind' => $rule->kind,
+                'window_minutes' => $rule->window_minutes,
+                'breach_count' => $rule->breach_count,
+                'via' => 'metrics_collector',
+            ], $owner);
             if ($rule->notify_email && $owner?->email) {
                 try {
                     \Illuminate\Support\Facades\Mail::raw($body, fn ($m) => $m->to($owner->email)->subject($subject));
@@ -159,8 +224,162 @@ BASH;
                 }
             }
 
-            $rule->update(['last_alerted_at' => now()]);
-            $this->warn("  [ALERT] {$rule->label()} on {$server->name} (value: ".round($value, 1)."%)");
+            $rule->update([
+                'last_alerted_at' => now(),
+                'last_state' => 'alerting',
+            ]);
+            $this->warn("  [ALERT] {$rule->label()} on {$server->name} (value: ".round((float) $evaluation['last_value'], 1)."%)");
         }
+    }
+
+    /**
+     * @return array{breached:bool,last_value:?float}
+     */
+    private function evaluateRule(Server $server, ServerAlertRule $rule): array
+    {
+        $kind = $rule->kind ?: 'threshold';
+
+        $window = max(1, (int) ($rule->window_minutes ?: 1));
+        $need   = max(1, (int) ($rule->breach_count ?: 1));
+        $need   = min($need, $window);
+
+        // 1 sample per minute; fetch the last N rows.
+        $samples = ServerMetric::query()
+            ->where('server_id', $server->id)
+            ->latest('recorded_at')
+            ->limit(max($window, (int) ($rule->roc_minutes ?: 0) * 2))
+            ->get();
+
+        if ($samples->isEmpty()) {
+            return ['breached' => false, 'last_value' => null];
+        }
+
+        $pctFor = function (ServerMetric $m) use ($rule): float {
+            return match ($rule->metric) {
+                'cpu' => (float) ($m->cpu_percent ?? 0),
+                'ram' => $m->ramPercent(),
+                'disk' => $m->diskPercent(),
+                default => 0.0,
+            };
+        };
+
+        $latestValue = $pctFor($samples->first());
+
+        if ($kind === 'rate_of_change') {
+            $mins = max(2, (int) ($rule->roc_minutes ?: $window));
+            $needRows = $mins * 2;
+            if ($samples->count() < $needRows) {
+                return ['breached' => false, 'last_value' => $latestValue];
+            }
+
+            $current = $samples->take($mins)->map($pctFor)->avg();
+            $previous = $samples->slice($mins, $mins)->map($pctFor)->avg();
+            $delta = (float) ($current - $previous);
+
+            $threshold = (float) ($rule->roc_threshold ?? $rule->threshold);
+            $breached = $rule->operator === 'gt'
+                ? $delta > $threshold
+                : $delta < (-1 * $threshold);
+
+            return ['breached' => $breached, 'last_value' => $latestValue];
+        }
+
+        $windowSamples = $samples->take($window)->map($pctFor)->values();
+        $breaches = $windowSamples->filter(fn ($v) => $rule->checkValue((float) $v))->count();
+
+        return ['breached' => $breaches >= $need, 'last_value' => $latestValue];
+    }
+
+    private function parseFilesystemsB64(?string $b64): ?array
+    {
+        $b64 = is_string($b64) ? trim($b64) : '';
+        if ($b64 === '') {
+            return null;
+        }
+        $raw = base64_decode($b64, true);
+        if ($raw === false) {
+            return null;
+        }
+        $rows = [];
+        foreach (preg_split("/\r?\n/", trim($raw)) as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            $parts = preg_split('/\s+/', $line);
+            if (!is_array($parts) || count($parts) < 6) {
+                continue;
+            }
+            [$fs, $size, $used, $avail, $usePct, $mount] = array_slice($parts, 0, 6);
+            $rows[] = [
+                'fs' => $fs,
+                'size_gb' => (float) str_replace('G', '', $size),
+                'used_gb' => (float) str_replace('G', '', $used),
+                'avail_gb' => (float) str_replace('G', '', $avail),
+                'use_percent' => (float) str_replace('%', '', $usePct),
+                'mount' => $mount,
+            ];
+        }
+        return $rows ?: null;
+    }
+
+    private function parseTopB64(?string $b64): ?array
+    {
+        $b64 = is_string($b64) ? trim($b64) : '';
+        if ($b64 === '') {
+            return null;
+        }
+        $raw = base64_decode($b64, true);
+        if ($raw === false) {
+            return null;
+        }
+
+        $lines = array_values(array_filter(array_map('trim', preg_split("/\r?\n/", trim($raw)) ?: [])));
+        if (count($lines) <= 1) {
+            return null;
+        }
+        // skip header
+        $rows = [];
+        foreach (array_slice($lines, 1) as $line) {
+            $parts = preg_split('/\s+/', $line);
+            if (!is_array($parts) || count($parts) < 4) {
+                continue;
+            }
+            [$pid, $comm, $cpu, $mem] = array_slice($parts, 0, 4);
+            $rows[] = [
+                'pid' => (int) $pid,
+                'comm' => (string) $comm,
+                'cpu' => (float) $cpu,
+                'mem' => (float) $mem,
+            ];
+        }
+        return $rows ?: null;
+    }
+
+    private function parseFailedServicesB64(?string $b64): ?array
+    {
+        $b64 = is_string($b64) ? trim($b64) : '';
+        if ($b64 === '') {
+            return null;
+        }
+        $raw = base64_decode($b64, true);
+        if ($raw === false) {
+            return null;
+        }
+        $lines = array_values(array_filter(array_map('trim', preg_split("/\r?\n/", trim($raw)) ?: [])));
+        if ($lines === []) {
+            return null;
+        }
+        $units = [];
+        foreach ($lines as $line) {
+            if (!str_contains($line, '.service')) {
+                continue;
+            }
+            $parts = preg_split('/\s+/', $line);
+            if (is_array($parts) && isset($parts[0]) && str_ends_with($parts[0], '.service')) {
+                $units[] = $parts[0];
+            }
+        }
+        return $units ?: null;
     }
 }

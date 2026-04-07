@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard;
+
+use App\Http\Controllers\Controller;
+use App\Models\Server;
+use App\Models\UptimeCheck;
+use App\Models\UptimeIncident;
+use App\Models\UptimeCheckResult;
+use Illuminate\Http\Request;
+
+class UptimeChecksController extends Controller
+{
+    public function index(Request $request)
+    {
+        $user = $request->user();
+
+        $checks = UptimeCheck::query()
+            ->where('user_id', $user->id)
+            ->with(['server:id,name', 'project:id,name', 'openIncident'])
+            ->orderBy('enabled', 'desc')
+            ->orderBy('name')
+            ->paginate(50);
+
+        return view('uptime.index', [
+            'checks' => $checks,
+        ]);
+    }
+
+    public function create(Request $request)
+    {
+        $user = $request->user();
+        $servers = \App\Models\Server::query()
+            ->where('user_id', $user->id)
+            ->orderBy('name')
+            ->get(['id', 'name', 'host', 'port']);
+
+        return view('uptime.create', [
+            'servers' => $servers,
+            'type' => (string) $request->query('type', UptimeCheck::TYPE_HTTP),
+            'serverId' => (int) $request->query('server', 0),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:128'],
+            'type' => ['required', 'in:http,tcp'],
+            'server_id' => ['nullable', 'integer'],
+
+            'url' => ['nullable', 'string', 'max:2000'],
+            'expected_status' => ['nullable', 'integer', 'min:100', 'max:599'],
+
+            'host' => ['nullable', 'string', 'max:255'],
+            'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+
+            'interval_seconds' => ['nullable', 'integer', 'min:30', 'max:3600'],
+            'timeout_seconds' => ['nullable', 'integer', 'min:2', 'max:60'],
+            'failure_threshold' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'recovery_threshold' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'enabled' => ['nullable', 'boolean'],
+        ]);
+
+        $server = null;
+        $serverId = (int) ($data['server_id'] ?? 0);
+        if ($serverId) {
+            $server = Server::query()->where('id', $serverId)->where('user_id', $user->id)->firstOrFail();
+        }
+
+        if ($data['type'] === UptimeCheck::TYPE_HTTP) {
+            if (empty($data['url'])) {
+                return back()->withErrors(['url' => 'URL is required for HTTP checks.'])->withInput();
+            }
+        } else {
+            if (empty($data['host']) || empty($data['port'])) {
+                return back()->withErrors(['host' => 'Host and port are required for TCP checks.'])->withInput();
+            }
+        }
+
+        UptimeCheck::create([
+            'user_id' => $user->id,
+            'team_id' => $user->current_team_id,
+            'server_id' => $server?->id,
+            'project_id' => null,
+            'name' => $data['name'],
+            'enabled' => (bool) ($data['enabled'] ?? true),
+            'type' => $data['type'],
+            'url' => $data['type'] === UptimeCheck::TYPE_HTTP ? $data['url'] : null,
+            'expected_status' => $data['type'] === UptimeCheck::TYPE_HTTP ? ($data['expected_status'] ?? 200) : null,
+            'host' => $data['type'] === UptimeCheck::TYPE_TCP ? $data['host'] : null,
+            'port' => $data['type'] === UptimeCheck::TYPE_TCP ? $data['port'] : null,
+            'interval_seconds' => (int) ($data['interval_seconds'] ?? 60),
+            'timeout_seconds' => (int) ($data['timeout_seconds'] ?? 10),
+            'failure_threshold' => (int) ($data['failure_threshold'] ?? 3),
+            'recovery_threshold' => (int) ($data['recovery_threshold'] ?? 1),
+        ]);
+
+        return redirect()->route('uptime.index')->with('status', 'Uptime check created.');
+    }
+
+    public function show(Request $request, UptimeCheck $check)
+    {
+        abort_if($check->user_id !== $request->user()->id, 404);
+
+        $results = UptimeCheckResult::query()
+            ->where('uptime_check_id', $check->id)
+            ->orderByDesc('checked_at')
+            ->limit(120)
+            ->get()
+            ->reverse()
+            ->values();
+
+        $incidents = UptimeIncident::query()
+            ->where('uptime_check_id', $check->id)
+            ->orderByDesc('started_at')
+            ->limit(50)
+            ->get();
+
+        return view('uptime.show', [
+            'check' => $check->load(['server:id,name,host,port', 'project:id,name', 'openIncident']),
+            'results' => $results,
+            'incidents' => $incidents,
+        ]);
+    }
+}
+

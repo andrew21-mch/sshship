@@ -13,6 +13,7 @@ class Server extends Model
     protected $fillable = [
         'user_id', 'team_id',
         'name', 'host', 'port', 'ssh_user', 'ssh_private_key', 'ssh_known_hosts',
+        'maintenance_until',
     ];
 
     /** @var list<string> */
@@ -25,6 +26,7 @@ class Server extends Model
         return [
             'port'            => 'integer',
             'ssh_private_key' => SecretsEncrypted::class,
+            'maintenance_until' => 'datetime',
         ];
     }
 

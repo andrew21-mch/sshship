@@ -11,6 +11,10 @@ class ServerAlertRule extends Model
         'server_id', 'metric', 'operator', 'threshold',
         'notify_email', 'notify_slack', 'notify_discord',
         'enabled', 'cooldown_minutes', 'last_alerted_at',
+        'kind', 'window_minutes', 'breach_count',
+        'roc_minutes', 'roc_threshold',
+        'snoozed_until', 'notify_recovery',
+        'last_state', 'last_value', 'last_evaluated_at',
     ];
 
     protected function casts(): array
@@ -21,6 +25,9 @@ class ServerAlertRule extends Model
             'notify_discord' => 'boolean',
             'enabled'        => 'boolean',
             'last_alerted_at'=> 'datetime',
+            'snoozed_until'  => 'datetime',
+            'notify_recovery'=> 'boolean',
+            'last_evaluated_at' => 'datetime',
         ];
     }
 
@@ -49,6 +56,15 @@ class ServerAlertRule extends Model
     public function label(): string
     {
         $op = $this->operator === 'gt' ? '>' : '<';
-        return strtoupper($this->metric)." {$op} {$this->threshold}%";
+        if ($this->kind === 'rate_of_change') {
+            $mins = $this->roc_minutes ?: $this->window_minutes;
+            $thr  = $this->roc_threshold ?? $this->threshold;
+            return strtoupper($this->metric)." change {$op} {$thr}% in {$mins}m";
+        }
+
+        $window = (int) ($this->window_minutes ?? 1);
+        $need   = (int) ($this->breach_count ?? 1);
+        $suffix = $window > 1 ? " ({$need}/{$window}m)" : '';
+        return strtoupper($this->metric)." {$op} {$this->threshold}%{$suffix}";
     }
 }

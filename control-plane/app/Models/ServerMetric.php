@@ -11,12 +11,20 @@ class ServerMetric extends Model
 
     protected $fillable = [
         'server_id', 'cpu_percent', 'ram_used_mb', 'ram_total_mb',
+        'swap_used_mb', 'swap_total_mb',
         'disk_used_gb', 'disk_total_gb', 'load_avg', 'recorded_at',
+        'inode_used_percent',
+        'filesystems', 'top_processes', 'failed_services',
     ];
 
     protected function casts(): array
     {
-        return ['recorded_at' => 'datetime'];
+        return [
+            'recorded_at' => 'datetime',
+            'filesystems' => 'array',
+            'top_processes' => 'array',
+            'failed_services' => 'array',
+        ];
     }
 
     public function server(): BelongsTo

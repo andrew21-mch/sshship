@@ -14,16 +14,34 @@ class ServerAlertRuleController extends Controller
         abort_if($server->user_id !== $request->user()->id, 404);
 
         $data = $request->validate([
+            'kind'             => ['nullable', 'in:threshold,rate_of_change'],
             'metric'           => ['required', 'in:cpu,ram,disk'],
             'operator'         => ['required', 'in:gt,lt'],
-            'threshold'        => ['required', 'integer', 'min:1', 'max:99'],
+            'threshold'        => ['required', 'numeric', 'min:1', 'max:99'],
             'cooldown_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
+            'window_minutes'   => ['nullable', 'integer', 'min:1', 'max:120'],
+            'breach_count'     => ['nullable', 'integer', 'min:1', 'max:120'],
+            'roc_minutes'      => ['nullable', 'integer', 'min:2', 'max:240'],
+            'roc_threshold'    => ['nullable', 'numeric', 'min:0.1', 'max:99'],
+            'notify_recovery'  => ['boolean'],
             'notify_email'     => ['boolean'],
             'notify_slack'     => ['boolean'],
             'notify_discord'   => ['boolean'],
         ]);
 
-        $server->alertRules()->create($data + ['enabled' => true]);
+        $kind = $data['kind'] ?? 'threshold';
+        $window = (int) ($data['window_minutes'] ?? 1);
+        $breaches = (int) ($data['breach_count'] ?? 1);
+        if ($breaches > $window) {
+            $breaches = $window;
+        }
+
+        $server->alertRules()->create($data + [
+            'enabled' => true,
+            'kind' => $kind,
+            'window_minutes' => $window,
+            'breach_count' => $breaches,
+        ]);
 
         return back()->with('status', 'Alert rule saved.');
     }

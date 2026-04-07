@@ -25,6 +25,8 @@ use App\Http\Controllers\Dashboard\TwoFactorController;
 use App\Http\Controllers\Dashboard\BillingController;
 use App\Http\Controllers\Dashboard\ServerFilesController;
 use App\Http\Controllers\Dashboard\VpsOrdersController;
+use App\Http\Controllers\Dashboard\ExportsController;
+use App\Http\Controllers\Dashboard\UptimeChecksController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\ExecutorSettingsController;
 use App\Http\Controllers\Admin\LogsController;
@@ -177,6 +179,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('servers/{server}/alerts/{rule}',                       [ServerAlertRuleController::class, 'destroy'])->name('alerts.destroy');
     });
 
+    // Exports
+    Route::get('exports/servers/{server}/metrics.csv', [ExportsController::class, 'serverMetricsCsv'])->name('exports.server-metrics');
+
     // SSH Terminal (starter+)
     Route::middleware('plan:ssh_terminal')->group(function () {
         Route::get(   'servers/{server}/terminal',                            [TerminalController::class, 'show'])->name('servers.terminal');
@@ -246,6 +251,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/buy', [VpsOrdersController::class, 'create'])->name('create');
         Route::post('/buy', [VpsOrdersController::class, 'store'])->name('store');
         Route::get('/success', [VpsOrdersController::class, 'success'])->name('success');
+    });
+
+    // Uptime checks
+    Route::prefix('uptime')->name('uptime.')->group(function () {
+        Route::get('/', [UptimeChecksController::class, 'index'])->name('index');
+        Route::get('/create', [UptimeChecksController::class, 'create'])->name('create');
+        Route::post('/', [UptimeChecksController::class, 'store'])->name('store');
+        Route::get('/{check}', [UptimeChecksController::class, 'show'])->name('show');
     });
 });
 

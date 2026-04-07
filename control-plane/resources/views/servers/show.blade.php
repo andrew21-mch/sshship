@@ -362,6 +362,13 @@
             <form method="POST" action="{{ route('alerts.store', $server) }}" class="flex flex-wrap items-end gap-3">
                 @csrf
                 <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Type</label>
+                    <select name="kind" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="threshold">Threshold</option>
+                        <option value="rate_of_change">Rate of change</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Metric</label>
                     <select name="metric" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
                         <option value="cpu">CPU</option>
@@ -381,8 +388,32 @@
                     <input name="threshold" type="number" min="1" max="99" value="80" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
                 <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Window (min)</label>
+                    <input name="window_minutes" type="number" min="1" max="120" value="5" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Breaches</label>
+                    <input name="breach_count" type="number" min="1" max="120" value="3" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">ROC mins</label>
+                    <input name="roc_minutes" type="number" min="2" max="240" value="" placeholder="(optional)" class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">ROC threshold</label>
+                    <input name="roc_threshold" type="number" min="0" max="99" step="0.1" value="" placeholder="(optional)" class="w-28 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Cooldown (min)</label>
                     <input name="cooldown_minutes" type="number" min="5" max="1440" value="60" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Recovery</label>
+                    <div class="flex items-center gap-2 py-2">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="notify_recovery" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Notify on recovery
+                        </label>
+                    </div>
                 </div>
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Notify via</label>
@@ -459,6 +490,87 @@
     @endif {{-- plan:alerts --}}
 
 </div>
+
+{{-- Timeline --}}
+@if(isset($timeline) && $timeline->isNotEmpty())
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Timeline</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Deploys, alerts, uptime incidents, and metric spikes in one place.</p>
+            </div>
+            <a href="{{ route('audit.index') }}" class="text-[11px] text-slate-400 hover:text-slate-200 underline underline-offset-2">View full audit log</a>
+        </div>
+        <div class="divide-y divide-slate-800/40">
+            @foreach($timeline as $e)
+                @php
+                    $dot = match($e['type']) {
+                        'deploy' => 'bg-sky-400',
+                        'alert' => 'bg-amber-400',
+                        'uptime' => 'bg-red-400',
+                        'metrics' => 'bg-emerald-400',
+                        default => 'bg-slate-500',
+                    };
+                @endphp
+                <div class="px-5 py-3 flex items-start gap-3">
+                    <div class="mt-1.5 h-2 w-2 rounded-full {{ $dot }} shrink-0"></div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            @if(!empty($e['href']))
+                                <a href="{{ $e['href'] }}" class="text-sm font-medium text-slate-200 hover:text-white truncate">
+                                    {{ $e['title'] }}
+                                </a>
+                            @else
+                                <p class="text-sm font-medium text-slate-200 truncate">{{ $e['title'] }}</p>
+                            @endif
+                            <span class="text-[11px] text-slate-500">{{ $e['ts']->diffForHumans() }}</span>
+                            <span class="text-[10px] uppercase tracking-wider text-slate-600">{{ $e['type'] }}</span>
+                        </div>
+
+                        @if(!empty($e['meta']))
+                            <div class="mt-1 text-[11px] text-slate-500">
+                                @if(($e['type'] ?? null) === 'alert')
+                                    <span class="font-mono">
+                                        {{ $e['meta']['metric'] ?? 'metric' }}
+                                        {{ $e['meta']['operator'] ?? '' }}
+                                        {{ $e['meta']['threshold'] ?? '' }}%
+                                    </span>
+                                    <span class="ml-2">value {{ $e['meta']['value'] ?? '—' }}%</span>
+                                @elseif(($e['type'] ?? null) === 'uptime')
+                                    <span class="font-mono">{{ $e['meta']['check_name'] ?? 'check' }}</span>
+                                    @if(!empty($e['meta']['http_status']))
+                                        <span class="ml-2">HTTP {{ $e['meta']['http_status'] }}</span>
+                                    @endif
+                                    @if(!empty($e['meta']['latency_ms']))
+                                        <span class="ml-2">{{ $e['meta']['latency_ms'] }}ms</span>
+                                    @endif
+                                    @if(!empty($e['meta']['error']))
+                                        <span class="ml-2 truncate">{{ $e['meta']['error'] }}</span>
+                                    @endif
+                                @elseif(($e['type'] ?? null) === 'metrics')
+                                    <span class="font-mono">CPU {{ $e['meta']['cpu'] ?? '—' }}%</span>
+                                    <span class="ml-2 font-mono">RAM {{ $e['meta']['ram'] ?? '—' }}%</span>
+                                    <span class="ml-2 font-mono">Disk {{ $e['meta']['disk'] ?? '—' }}%</span>
+                                    @if(!empty($e['meta']['load']))
+                                        <span class="ml-2">load {{ $e['meta']['load'] }}</span>
+                                    @endif
+                                @elseif(($e['type'] ?? null) === 'deploy')
+                                    @if(!empty($e['meta']['sha']))
+                                        <span class="font-mono">sha {{ Str::limit((string) $e['meta']['sha'], 12, '') }}</span>
+                                    @endif
+                                    @if(!empty($e['meta']['error']))
+                                        <span class="ml-2 truncate">{{ $e['meta']['error'] }}</span>
+                                    @endif
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                    <div class="text-[10px] text-slate-600 shrink-0">{{ $e['ts']->format('M j, H:i') }}</div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif
 
 <script>
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';

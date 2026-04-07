@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreServerRequest;
 use App\Models\AuditLog;
 use App\Http\Requests\UpdateServerRequest;
+use App\Models\Deployment;
 use App\Models\Server;
 use App\Models\ServerMetric;
+use App\Models\UptimeCheck;
 use App\Services\PlanLimits;
 use App\Services\ServerQuickCommandService;
 use App\Services\ServerResetService;
@@ -16,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Collection;
 
 class ServerWebController extends Controller
 {
@@ -54,13 +57,143 @@ class ServerWebController extends Controller
 
         $latestMetric = $metrics->last();
 
+        $timeline = $this->buildServerTimeline($server, $metrics);
+
         return view('servers.show', [
             'title'             => $server->name,
             'server'            => $server,
             'metrics'           => $metrics,
             'latestMetric'      => $latestMetric,
             'quickCommandItems' => $this->quickCommands->actionSummaries(),
+            'timeline'          => $timeline,
         ]);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, array{ts:\Carbon\CarbonInterface,type:string,title:string,meta:array,href:?string}>
+     */
+    private function buildServerTimeline(Server $server, Collection $metrics): Collection
+    {
+        // Deployments on this server
+        $deploymentIds = Deployment::query()
+            ->where('server_id', $server->id)
+            ->latest('id')
+            ->limit(50)
+            ->pluck('id');
+
+        $audit = AuditLog::query()
+            ->where(function ($q) use ($server, $deploymentIds) {
+                $q->where(function ($q) use ($server) {
+                    $q->where('auditable_type', Server::class)->where('auditable_id', $server->id);
+                });
+
+                if ($deploymentIds->isNotEmpty()) {
+                    $q->orWhere(function ($q) use ($deploymentIds) {
+                        $q->where('auditable_type', Deployment::class)->whereIn('auditable_id', $deploymentIds);
+                    });
+                }
+            })
+            ->latest('created_at')
+            ->limit(80)
+            ->get();
+
+        $items = collect();
+
+        foreach ($audit as $row) {
+            $href = null;
+            if ($row->auditable_type === Deployment::class && $row->auditable_id) {
+                try {
+                    $href = route('deployments.show', $row->auditable_id);
+                } catch (\Throwable) {}
+            }
+
+            $items->push([
+                'ts' => $row->created_at,
+                'type' => str_starts_with($row->event, 'deploy.') ? 'deploy' : (str_starts_with($row->event, 'server.alert_') ? 'alert' : 'server'),
+                'title' => match ($row->event) {
+                    'deploy.started' => 'Deployment started',
+                    'deploy.success' => 'Deployment succeeded',
+                    'deploy.failed' => 'Deployment failed',
+                    'server.alert_triggered' => 'Alert triggered',
+                    'server.alert_recovered' => 'Alert recovered',
+                    'server.ssh_tested' => 'SSH tested',
+                    default => $row->event,
+                },
+                'meta' => $row->meta ?? [],
+                'href' => $href,
+            ]);
+        }
+
+        // Uptime incidents tied to this server
+        $checks = UptimeCheck::query()
+            ->where('server_id', $server->id)
+            ->with(['incidents' => fn ($q) => $q->latest('started_at')->limit(10)])
+            ->get();
+
+        foreach ($checks as $check) {
+            foreach ($check->incidents as $incident) {
+                $items->push([
+                    'ts' => $incident->started_at,
+                    'type' => 'uptime',
+                    'title' => 'Uptime incident started',
+                    'meta' => [
+                        'check_name' => $check->name,
+                        'status' => $incident->status,
+                        'error' => $incident->last_error_message,
+                        'http_status' => $incident->last_http_status,
+                        'latency_ms' => $incident->last_latency_ms,
+                        'resolved_at' => $incident->resolved_at,
+                    ],
+                    'href' => route('uptime.show', $check),
+                ]);
+
+                if ($incident->resolved_at) {
+                    $items->push([
+                        'ts' => $incident->resolved_at,
+                        'type' => 'uptime',
+                        'title' => 'Uptime incident resolved',
+                        'meta' => [
+                            'check_name' => $check->name,
+                        ],
+                        'href' => route('uptime.show', $check),
+                    ]);
+                }
+            }
+        }
+
+        // Metric spike markers (last hour)
+        foreach ($metrics as $m) {
+            $cpu = (float) ($m->cpu_percent ?? 0);
+            $ram = $m->ramPercent();
+            $disk = $m->diskPercent();
+
+            if ($cpu >= 90 || $ram >= 90 || $disk >= 90) {
+                $top = collect([
+                    ['k' => 'CPU', 'v' => $cpu],
+                    ['k' => 'RAM', 'v' => $ram],
+                    ['k' => 'Disk', 'v' => $disk],
+                ])->sortByDesc('v')->first();
+
+                $items->push([
+                    'ts' => $m->recorded_at,
+                    'type' => 'metrics',
+                    'title' => "{$top['k']} high (".round($top['v'], 1)."%)",
+                    'meta' => [
+                        'cpu' => round($cpu, 1),
+                        'ram' => round($ram, 1),
+                        'disk' => round($disk, 1),
+                        'load' => $m->load_avg,
+                    ],
+                    'href' => null,
+                ]);
+            }
+        }
+
+        return $items
+            ->filter(fn ($i) => filled($i['ts']))
+            ->sortByDesc('ts')
+            ->take(60)
+            ->values();
     }
 
     public function metricsJson(Request $request, Server $server): JsonResponse
@@ -80,8 +213,11 @@ class ServerWebController extends Controller
                 'disk_pct'      => $m->diskPercent(),
                 'ram_used_mb'   => $m->ram_used_mb,
                 'ram_total_mb'  => $m->ram_total_mb,
+                'swap_used_mb'  => $m->swap_used_mb,
+                'swap_total_mb' => $m->swap_total_mb,
                 'disk_used_gb'  => $m->disk_used_gb,
                 'disk_total_gb' => $m->disk_total_gb,
+                'inode_pct'     => $m->inode_used_percent,
                 'load'          => $m->load_avg,
             ]);
 
