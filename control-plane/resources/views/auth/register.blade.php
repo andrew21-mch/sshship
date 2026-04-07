@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 
 @section('title', 'Create account')
-@section('description', 'Create a free StackPilot account to manage your VPS servers and deploy applications from Git or .zip uploads.')
+@section('description', 'Create a free sshship account to manage your VPS servers and deploy applications from Git or .zip uploads.')
 
 @section('content')
 

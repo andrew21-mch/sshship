@@ -1,24 +1,24 @@
 @extends('layouts.marketing')
 
-@section('title', 'Pricing – StackPilot')
+@section('title', 'Pricing – sshship')
 @section('description', 'Start free. Upgrade when you need more. Prices automatically adjust to your local currency and purchasing power at checkout.')
 
 @section('content')
 
-<section class="relative py-24 px-4 sm:px-6 lg:px-8">
+<section class="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 overflow-x-hidden">
     <div class="absolute inset-0 grid-bg opacity-40"></div>
     <div class="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-emerald-500/5 to-transparent"></div>
 
     <div class="relative mx-auto max-w-7xl">
 
         {{-- Header --}}
-        <div class="text-center mb-16">
-                    <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/60 px-4 py-1.5 text-xs text-slate-300">
-                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        Free forever tier · No credit card required
-                        <span class="text-slate-600">·</span>
-                        <span id="currency-badge" class="text-slate-400">Prices in USD</span>
-                    </div>
+        <div class="text-center mb-12 sm:mb-16">
+            <div class="mb-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-700 bg-slate-800/60 px-4 py-1.5 text-xs text-slate-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Free forever tier · No credit card required
+                <span class="text-slate-600">·</span>
+                <span id="currency-badge" class="text-slate-400">Prices in USD</span>
+            </div>
             <h1 class="text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight">
                 Start free.<br class="hidden sm:block">
                 <span class="text-emerald-400">Grow when you're ready.</span>
@@ -29,7 +29,7 @@
             </p>
 
             {{-- Billing toggle --}}
-            <div class="mt-8 inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 p-1 text-sm">
+            <div class="mt-8 inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 p-1 text-sm max-w-full overflow-x-auto">
                 <button id="btn-monthly" onclick="setBilling('monthly')"
                         class="rounded-full px-5 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">
                     Monthly
@@ -217,7 +217,7 @@
 
         {{-- Trial note --}}
         <p class="mt-8 text-center text-sm text-slate-500">
-            The <span class="text-slate-300">Free</span> tier needs no card. Paid plans use Stripe Checkout. If this StackPilot instance offers a subscription trial, you’ll see it at checkout.
+            The <span class="text-slate-300">Free</span> tier needs no card. Paid plans use Stripe Checkout. If this sshship instance offers a subscription trial, you’ll see it at checkout.
         </p>
 
         {{-- Location-based pricing notice (auto-detected, no callout for any specific region) --}}
@@ -296,14 +296,14 @@
             <div class="space-y-3">
                 @foreach([
                     ['Do I need to provide my own servers?',
-                     'Yes. StackPilot connects to VPS servers you already own or rent (Hetzner €3/mo, DigitalOcean, Vultr, Contabo, etc.) via SSH. We are the deployment tool — not the hosting provider.'],
+                     'Yes. sshship connects to VPS servers you already own or rent (Hetzner €3/mo, DigitalOcean, Vultr, Contabo, etc.) via SSH. We are the deployment tool — not the hosting provider.'],
                     ['What is the Free plan actually limited to?',
                      '1 server, 3 projects, 50 deployments per month. Enough to deploy a personal project or run a demo. Core features like Git deploys, SSL, and NGINX are fully included.'],
                     ['How does local / purchasing-power pricing work?',
                      'At checkout, pricing is automatically adjusted based on your billing address — not your IP address. This means using a VPN has no effect on what you actually pay: the price is always tied to where your payment method is registered. We accept cards, Paystack, Flutterwave, and mobile money, so no international card is required.'],
                     ['I am using a VPN. Will I see the wrong price?',
                      'Possibly — the price preview on this page uses your IP to make an educated guess, but the final price at checkout is always determined by your billing address and payment method. So even if this page shows a USD price, you will see your local price when you actually check out.'],
-                    ['Is StackPilot hosted?',
+                    ['Is sshship hosted?',
                      'Yes. We run the app and execution layer. You add your own VPS over SSH — we never replace your hosting provider.'],
                     ['What happens when I exceed the Free plan limits?',
                      'You will be notified and given the option to upgrade. We do not delete your data or cut off in-progress deployments.'],

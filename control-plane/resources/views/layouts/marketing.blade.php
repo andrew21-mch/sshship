@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     @php
-        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'StackPilot'), ' –');
+        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'sshship'), ' –');
         $pageDescription = $description
-            ?? 'StackPilot is your deployment platform: sign in, connect your VPS, and ship from Git, Docker Compose, or uploads — we run the app; your workloads stay on your servers.';
+            ?? 'sshship is your deployment platform: sign in, connect your VPS, and ship from Git, Docker Compose, or uploads — we run the app; your workloads stay on your servers.';
         $canonical = $canonical ?? url()->current();
     @endphp
 
@@ -62,17 +62,46 @@
                             Dashboard
                         </a>
                     @else
-                        <a href="{{ route('login') }}"
-                           class="text-slate-300 hover:text-slate-50 transition-colors">
+                        <a href="{{ route('login') }}" class="hidden sm:inline text-slate-300 hover:text-slate-50 transition-colors">
                             Sign in
                         </a>
                         <a href="{{ route('register') }}"
-                           class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-medium text-xs hover:bg-emerald-400 transition-colors">
+                           class="hidden sm:inline px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-medium text-xs hover:bg-emerald-400 transition-colors">
                             Get started
                         </a>
                     @endauth
                 </div>
             </div>
+
+            {{-- Mobile menu --}}
+            <details class="md:hidden group border-t border-slate-800/60">
+                <summary class="list-none flex items-center justify-between py-3 cursor-pointer select-none">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-widest">Menu</span>
+                    <svg class="h-5 w-5 text-slate-400 group-open:rotate-180 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                    </svg>
+                </summary>
+                <nav class="pb-4 flex flex-col gap-2 text-sm">
+                    <a href="{{ route('features') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Features</a>
+                    <a href="{{ route('docs') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Docs</a>
+                    <a href="{{ route('pricing') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Pricing</a>
+                    <a href="{{ route('vps') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Get a VPS</a>
+                    <div class="pt-2 border-t border-slate-800/60 flex gap-2">
+                        @auth
+                            <a href="{{ route('dashboard') }}" class="flex-1 text-center rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                                Dashboard
+                            </a>
+                        @else
+                            <a href="{{ route('login') }}" class="flex-1 text-center rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-900/60 transition-colors">
+                                Sign in
+                            </a>
+                            <a href="{{ route('register') }}" class="flex-1 text-center rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                                Get started
+                            </a>
+                        @endauth
+                    </div>
+                </nav>
+            </details>
         </div>
     </header>
 

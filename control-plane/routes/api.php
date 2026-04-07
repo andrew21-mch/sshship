@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\InternalTerminalController;
+use App\Http\Controllers\Api\OpenclawController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeploymentController;
 use App\Http\Controllers\Api\V1\GitHubWebhookController;
@@ -62,4 +63,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::apiResource('projects', ProjectController::class)->except(['index', 'show']);
         });
     });
+});
+
+// OpenClaw integration API (authenticated via OpenClaw token, not Sanctum).
+Route::prefix('openclaw')->name('api.openclaw.')->middleware(['openclaw', 'throttle:api'])->group(function (): void {
+    Route::get('/servers', [OpenclawController::class, 'servers'])->name('servers');
+    Route::get('/projects', [OpenclawController::class, 'projects'])->name('projects');
+    Route::get('/deployments', [OpenclawController::class, 'deployments'])->name('deployments');
+    Route::get('/deployments/{deployment}', [OpenclawController::class, 'deploymentShow'])->name('deployments.show');
+    Route::post('/projects/{project}/deploy', [OpenclawController::class, 'projectDeploy'])->name('projects.deploy');
 });

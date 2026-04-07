@@ -1,0 +1,28 @@
+services:
+  receiver:
+    build:
+      context: ./receiver
+    environment:
+      - OPENCLAW_SHARED_SECRET=${OPENCLAW_SHARED_SECRET}
+      - PORT=3000
+    expose:
+      - "3000"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - PUBLIC_HOSTNAME=${PUBLIC_HOSTNAME}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
+

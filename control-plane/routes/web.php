@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\ExecutorSettingsController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\SystemStatusController;
+use App\Http\Controllers\Admin\OpenclawController;
 use App\Http\Controllers\Admin\VpsResellerController;
 use App\Http\Controllers\InternalArtifactController;
 use App\Http\Controllers\MarketingVpsController;
@@ -260,6 +261,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::post('/executor-settings',           [ExecutorSettingsController::class, 'update'])->name('executor-settings.update');
     Route::get('/vps-reseller',                 [VpsResellerController::class, 'edit'])->name('vps-reseller.edit');
     Route::post('/vps-reseller',                [VpsResellerController::class, 'update'])->name('vps-reseller.update');
+    Route::get('/openclaw',                     [OpenclawController::class, 'edit'])->name('openclaw.edit');
+    Route::post('/openclaw',                    [OpenclawController::class, 'update'])->name('openclaw.update');
     Route::get('/users',                        [AdminController::class, 'users'])->name('users');
     Route::get('/users/{user}',                 [AdminController::class, 'userShow'])->name('users.show');
     Route::post('/users/{user}/plan',           [AdminController::class, 'updatePlan'])->name('users.plan');

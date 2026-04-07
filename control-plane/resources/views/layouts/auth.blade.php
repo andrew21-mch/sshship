@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     @php
-        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'StackPilot'), ' –');
-        $pageDescription = $description ?? 'StackPilot — hosted deployment platform. Sign in to connect your VPS and ship from Git or upload.';
+        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'sshship'), ' –');
+        $pageDescription = $description ?? 'sshship — hosted deployment platform. Sign in to connect your VPS and ship from Git or upload.';
         $canonical = $canonical ?? url()->current();
     @endphp
 
@@ -89,8 +89,8 @@
             <div class="space-y-3">
                 @foreach([
                     ['SSH keys to your servers only — no passwords stored', 'emerald'],
-                    ['Credentials encrypted at rest in StackPilot', 'emerald'],
-                    ['Deploys run from StackPilot to your VPS over SSH', 'emerald'],
+                    ['Credentials encrypted at rest in sshship', 'emerald'],
+                    ['Deploys run from sshship to your VPS over SSH', 'emerald'],
                     ['Webhook + manual deploys from Git or .zip', 'emerald'],
                 ] as [$point, $color])
                 <div class="flex items-start gap-2.5 text-sm text-slate-300">

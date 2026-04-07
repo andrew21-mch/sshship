@@ -491,7 +491,7 @@ BASH;
     {
         $roots = $this->allowedRoots();
         if ($roots === []) {
-            throw new RuntimeException('Remote file browsing is not enabled on this StackPilot instance.');
+            throw new RuntimeException('Remote file browsing is not enabled on this sshship instance.');
         }
 
         return $roots;

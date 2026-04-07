@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
-@section('title', 'StackPilot — deploy to your VPS from one platform')
-@section('description', 'StackPilot runs the dashboard and deploy pipeline. Connect your VPS over SSH, ship from Git or .zip, and keep workloads on the servers you choose.')
+@section('title', 'sshship — deploy to your VPS from one platform')
+@section('description', 'sshship runs the dashboard and deploy pipeline. Connect your VPS over SSH, ship from Git or .zip, and keep workloads on the servers you choose.')
 
 @section('content')
 
@@ -12,21 +12,21 @@
     <div class="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[500px] w-[900px] rounded-full bg-emerald-500/8 blur-3xl"></div>
     <div class="pointer-events-none absolute top-1/3 -right-40 h-72 w-72 rounded-full bg-indigo-500/10 blur-3xl"></div>
 
-    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24 text-center">
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
         {{-- Badge --}}
         <div class="mb-6 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs text-emerald-300 gap-2">
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             Your VPS · Your keys · One dashboard
         </div>
 
-        <h1 class="mx-auto max-w-4xl text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-slate-50 leading-[1.08]">
+        <h1 class="mx-auto max-w-4xl text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-slate-50 leading-[1.08]">
             Deploy to your VPS<br>
             <span class="text-emerald-400">without the complexity</span>
         </h1>
 
         <p class="mx-auto mt-7 max-w-2xl text-lg text-slate-400 leading-relaxed">
             Connect any Linux VPS over SSH, push from Git or upload a <code class="text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded text-sm">.zip</code>,
-            define your build commands, and StackPilot handles the rest.
+            define your build commands, and sshship handles the rest.
             No Docker fleet to run yourself. Your apps stay on the VPS you choose.
         </p>
 
@@ -55,7 +55,7 @@
         </div>
 
         {{-- Terminal mockup --}}
-        <div class="mx-auto mt-16 max-w-3xl rounded-2xl border border-slate-700/60 bg-slate-900/80 shadow-2xl overflow-hidden backdrop-blur-sm">
+        <div class="mx-auto mt-12 sm:mt-16 max-w-3xl rounded-2xl border border-slate-700/60 bg-slate-900/80 shadow-2xl overflow-hidden backdrop-blur-sm">
             <div class="flex items-center gap-2 border-b border-slate-800 px-4 py-3">
                 <span class="h-3 w-3 rounded-full bg-red-500/80"></span>
                 <span class="h-3 w-3 rounded-full bg-yellow-500/80"></span>
@@ -116,7 +116,7 @@
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" />',
                     'title' => 'Execution engine',
-                    'desc'  => 'Deploys run through StackPilot’s execution layer: SSH to your VPS when you trigger a run, live logs, timeouts, and monitoring on our side.',
+                    'desc'  => 'Deploys run through sshship’s execution layer: SSH to your VPS when you trigger a run, live logs, timeouts, and monitoring on our side.',
                     'color' => 'cyan',
                 ],
                 [
@@ -157,8 +157,8 @@
                     Clean separation of concerns
                 </h2>
                 <p class="mt-4 text-slate-400 leading-relaxed">
-                    <strong class="text-slate-200">StackPilot</strong> is the app you use: accounts, projects, billing, encrypted secrets, and the job queue.
-                    Our <strong class="text-slate-200">execution layer</strong> runs on StackPilot infrastructure and opens
+                    <strong class="text-slate-200">sshship</strong> is the app you use: accounts, projects, billing, encrypted secrets, and the job queue.
+                    Our <strong class="text-slate-200">execution layer</strong> runs on sshship infrastructure and opens
                     <strong class="text-slate-200">outbound SSH only to your VPS</strong> using the keys you save in your account.
                     Your apps and data stay on your machines; we orchestrate deploys from our platform.
                 </p>
@@ -166,7 +166,7 @@
                 <dl class="mt-8 space-y-5">
                     @foreach([
                         ['Source → Prepare → Execute', 'Unified pipeline for both Git and .zip deployments. Prepare stage runs on your VPS, then build commands execute sequentially.'],
-                        ['Queued deploys', 'Runs are queued on StackPilot — resilient to restarts and retry-able on failure.'],
+                        ['Queued deploys', 'Runs are queued on sshship — resilient to restarts and retry-able on failure.'],
                         ['Logs in the dashboard', 'Every deploy’s output is captured and stored so you can audit past runs from the app.'],
                     ] as [$title, $desc])
                     <div class="flex gap-3">
@@ -185,7 +185,7 @@
                     <p class="text-slate-500 mb-4"># How it fits together</p>
                     <p><span class="text-emerald-400">You — browser or API</span></p>
                     <p class="pl-6 text-slate-500">│</p>
-                    <p class="pl-6"><span class="text-sky-400">StackPilot</span> <span class="text-slate-500">(hosted app)</span></p>
+                    <p class="pl-6"><span class="text-sky-400">sshship</span> <span class="text-slate-500">(hosted app)</span></p>
                     <p class="pl-6 text-slate-500">│  ├─ Sign-in, teams, billing</p>
                     <p class="pl-6 text-slate-500">│  ├─ Encrypted SSH keys & secrets</p>
                     <p class="pl-6 text-slate-500">│  └─ Queue → deploy jobs</p>

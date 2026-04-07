@@ -1,0 +1,9 @@
+{$PUBLIC_HOSTNAME} {
+  encode zstd gzip
+
+  @webhook path /webhooks/sshship
+  @health path /health
+
+  reverse_proxy receiver:3000
+}
+

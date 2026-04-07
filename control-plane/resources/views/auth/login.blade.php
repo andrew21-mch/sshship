@@ -1,13 +1,13 @@
 @extends('layouts.auth')
 
 @section('title', 'Sign in')
-@section('description', 'Sign in to StackPilot to manage servers, projects, and deployments.')
+@section('description', 'Sign in to sshship to manage servers, projects, and deployments.')
 
 @section('content')
 
 <div class="space-y-2 mb-8">
     <h1 class="text-2xl font-bold text-slate-50">Welcome back</h1>
-    <p class="text-sm text-slate-400">Sign in to your StackPilot account.</p>
+    <p class="text-sm text-slate-400">Sign in to your sshship account.</p>
 </div>
 
 @if (session('status'))

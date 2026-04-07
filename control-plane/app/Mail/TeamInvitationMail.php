@@ -23,7 +23,7 @@ class TeamInvitationMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: sprintf('You are invited to join %s on StackPilot', $this->team->name),
+            subject: sprintf('You are invited to join %s on sshship', $this->team->name),
         );
     }
 

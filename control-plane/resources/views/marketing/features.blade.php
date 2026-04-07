@@ -1,20 +1,20 @@
 @extends('layouts.marketing')
 
-@section('title', 'Features – StackPilot')
-@section('description', 'Explore StackPilot features: SSH key deployments, Git and .zip support, build pipelines, webhooks, and a Go execution engine behind the hosted dashboard.')
+@section('title', 'Features – sshship')
+@section('description', 'Explore sshship features: SSH key deployments, Git and .zip support, build pipelines, webhooks, and a Go execution engine behind the hosted dashboard.')
 
 @section('content')
 
 {{-- Hero --}}
-<section class="relative border-b border-slate-800">
+<section class="relative border-b border-slate-800 overflow-x-hidden">
     <div class="absolute inset-0 grid-bg opacity-40"></div>
-    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 text-center">
-        <h1 class="text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight">
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
+        <h1 class="text-3xl sm:text-5xl font-bold text-slate-50 tracking-tight">
             Everything you need to deploy<br>
             <span class="text-emerald-400">with confidence</span>
         </h1>
         <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto">
-            StackPilot is the product: dashboard, API, billing, and automation. You bring the VPS;
+            sshship is the product: dashboard, API, billing, and automation. You bring the VPS;
             we run deploys and SSH actions on your behalf — full history and logs in one place.
         </p>
     </div>
@@ -49,7 +49,7 @@
                 'color'   => 'violet',
                 'items'   => [
                     'Upload a .zip from the dashboard — max size configurable',
-                    'Stored securely in StackPilot, not publicly accessible',
+                    'Stored securely in sshship, not publicly accessible',
                     'Downloaded by Go executor via time-limited signed URL',
                     'Extracted on VPS before build commands run',
                 ],
@@ -79,7 +79,7 @@
                 'color'   => 'cyan',
                 'items'   => [
                     'SSH key-based auth only — no passwords stored or transmitted',
-                    'Server keys live encrypted in StackPilot and are used only for your account’s deploys and SSH features',
+                    'Server keys live encrypted in sshship and are used only for your account’s deploys and SSH features',
                     'Outbound SSH from our platform to your VPS — you do not open a public “deploy port” on your server for us',
                     'Signed URLs for .zip artifact download — short-lived, scoped to your project',
                 ],

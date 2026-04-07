@@ -74,7 +74,7 @@ class StripeWebhookController extends CashierWebhookController
             $team = Team::where('stripe_id', $stripeId)->first();
             if ($team) {
                 $team->update(['plan' => 'free', 'plan_expires_at' => null]);
-                Log::info('StackPilot: team plan → free', ['team_id' => $team->id]);
+                Log::info('sshship: team plan → free', ['team_id' => $team->id]);
             }
         }
 
@@ -96,7 +96,7 @@ class StripeWebhookController extends CashierWebhookController
 
         $plan = StripePlanMapper::planFromPriceId($priceId);
         if (! $plan) {
-            Log::warning('StackPilot: unknown Stripe price', ['price_id' => $priceId]);
+            Log::warning('sshship: unknown Stripe price', ['price_id' => $priceId]);
 
             return;
         }
@@ -116,6 +116,6 @@ class StripeWebhookController extends CashierWebhookController
             ? \Carbon\Carbon::createFromTimestamp($data['current_period_end'])
             : null;
         $team->update(['plan' => $plan, 'plan_expires_at' => $expiresAt]);
-        Log::info('StackPilot: team plan synced (webhook)', ['team_id' => $team->id, 'plan' => $plan]);
+        Log::info('sshship: team plan synced (webhook)', ['team_id' => $team->id, 'plan' => $plan]);
     }
 }

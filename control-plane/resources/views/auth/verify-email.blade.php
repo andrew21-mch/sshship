@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 
 @section('title', 'Verify your email')
-@section('description', 'Please verify your email address before accessing StackPilot.')
+@section('description', 'Please verify your email address before accessing sshship.')
 
 @section('content')
 

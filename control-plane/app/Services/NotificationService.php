@@ -79,7 +79,7 @@ class NotificationService
                     ['title' => 'Duration', 'value' => $dur,                'short' => true],
                     ['title' => 'Server',   'value' => $project->server?->name ?? '—', 'short' => true],
                 ],
-                'footer' => 'StackPilot',
+                'footer' => 'sshship',
                 'ts'     => time(),
             ]],
         ];
@@ -114,7 +114,7 @@ class NotificationService
                     ['name' => 'Server',  'value' => $project->server?->name ?? '—',   'inline' => true],
                     ['name' => 'Status',  'value' => ucfirst($deployment->status),      'inline' => true],
                 ],
-                'footer'      => ['text' => 'StackPilot'],
+                'footer'      => ['text' => 'sshship'],
                 'timestamp'   => now()->toIso8601String(),
             ]],
         ];

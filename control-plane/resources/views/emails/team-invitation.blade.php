@@ -6,7 +6,7 @@
 </head>
 <body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #1e293b; max-width: 560px; margin: 0 auto; padding: 24px;">
     <h1 style="font-size: 20px; margin: 0 0 16px;">Team invitation</h1>
-    <p style="margin: 0 0 16px;">You have been invited to join the workspace <strong>{{ $team->name }}</strong> on StackPilot as <strong>{{ $roleLabel }}</strong>.</p>
+    <p style="margin: 0 0 16px;">You have been invited to join the workspace <strong>{{ $team->name }}</strong> on sshship as <strong>{{ $roleLabel }}</strong>.</p>
     @php $inviteUrl = url(route('teams.invite', ['token' => $member->invite_token], false)); @endphp
     <p style="margin: 0 0 24px;">
         <a href="{{ $inviteUrl }}" style="display: inline-block; background: #10b981; color: #020617; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: 600;">Accept invitation</a>

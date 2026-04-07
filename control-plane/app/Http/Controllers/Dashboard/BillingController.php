@@ -54,13 +54,13 @@ class BillingController extends Controller
             return $this->checkoutError('Invalid plan.', $team);
         }
         if (! config('cashier.secret')) {
-            return $this->checkoutError('Payments are not configured on this instance yet. Contact whoever runs this StackPilot app.', $team);
+            return $this->checkoutError('Payments are not configured on this instance yet. Contact whoever runs this sshship app.', $team);
         }
 
         $cfgKey  = self::PRICE_CONFIG[$key];
         $priceId = trim((string) config('stackpilot.billing.' . $cfgKey));
         if (! preg_match('/^price_[a-zA-Z0-9]{14,}$/', $priceId)) {
-            return $this->checkoutError('Subscription plans are not fully configured. Contact whoever runs this StackPilot app.', $team);
+            return $this->checkoutError('Subscription plans are not fully configured. Contact whoever runs this sshship app.', $team);
         }
 
         $team->load('owner');

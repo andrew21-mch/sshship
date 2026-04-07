@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 
 @section('title', 'Set new password')
-@section('description', 'Choose a strong new password for your StackPilot account.')
+@section('description', 'Choose a strong new password for your sshship account.')
 
 @section('content')
 

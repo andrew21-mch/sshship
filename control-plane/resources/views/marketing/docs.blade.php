@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
-@section('title', 'Documentation – StackPilot')
-@section('description', 'StackPilot documentation: connect your VPS, deploy from Git or .zip, set up webhooks, manage environments, and automate your deployment pipeline.')
+@section('title', 'Documentation – sshship')
+@section('description', 'sshship documentation: connect your VPS, deploy from Git or .zip, set up webhooks, manage environments, and automate your deployment pipeline.')
 
 @section('content')
 
@@ -13,7 +13,7 @@
             Deploy in minutes
         </h1>
         <p class="mt-3 text-slate-400 max-w-xl">
-            Connect your VPS, point StackPilot at your Git repo or upload a
+            Connect your VPS, point sshship at your Git repo or upload a
             <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">.zip</code>,
             and deploy with one click — or automatically on every push.
         </p>
@@ -73,17 +73,17 @@
                 <h2 class="text-xl font-bold text-slate-50">Quick start</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-6">
-                StackPilot is a <strong class="text-slate-200">hosted platform</strong> — you don’t install our app on your VPS.
+                sshship is a <strong class="text-slate-200">hosted platform</strong> — you don’t install our app on your VPS.
                 Sign up, add your server keys, and deploy. The product (dashboard, API, queue, billing) runs with us; your apps run on the servers you connect.
             </p>
 
             <ol class="space-y-5">
                 @foreach([
-                    ['Create an account',      'emerald', 'Sign up at stackpilot.dev. The Free plan gives you 1 server and 3 projects — no credit card required.'],
-                    ['Add your VPS',           'sky',     'Go to Servers → Add server. Paste your SSH private key (PEM format). StackPilot encrypts it immediately and never logs it. Use Test SSH to verify connectivity.'],
+                    ['Create an account',      'emerald', 'Sign up for an account. The Free plan gives you 1 server and 3 projects — no credit card required.'],
+                    ['Add your VPS',           'sky',     'Go to Servers → Add server. Paste your SSH private key (PEM format). sshship encrypts it immediately and never logs it. Use Test SSH to verify connectivity.'],
                     ['Create a project',       'violet',  'Go to Projects → Create project. Choose a server, deploy path (e.g. /var/www/my-app), and deployment type (Git or .zip upload).'],
                     ['Set build commands',     'amber',   'Add the shell commands that prepare your app — npm install, composer install, etc. Each command runs in order under set -euo pipefail.'],
-                    ['Deploy',                 'rose',    'Click Deploy now from the project page. Watch the live log stream as StackPilot clones your repo, runs your commands, and restarts your process.'],
+                    ['Deploy',                 'rose',    'Click Deploy now from the project page. Watch the live log stream as sshship clones your repo, runs your commands, and restarts your process.'],
                 ] as $i => [$step, $color, $desc])
                 <li class="flex items-start gap-4">
                     <span class="flex-shrink-0 h-7 w-7 rounded-full bg-{{ $color }}-500/15 border border-{{ $color }}-500/30 flex items-center justify-center text-[11px] font-bold text-{{ $color }}-400 mt-0.5">{{ $i + 1 }}</span>
@@ -105,16 +105,16 @@
                 <h2 class="text-xl font-bold text-slate-50">SSH key setup</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
-                StackPilot is the <strong class="text-slate-200">main platform</strong> you log into; your VPS is where the app runs.
+                sshship is the <strong class="text-slate-200">main platform</strong> you log into; your VPS is where the app runs.
                 We connect using SSH key authentication only — no passwords.
-                You use a key pair where the <strong class="text-slate-200">private key</strong> is saved in your StackPilot account
+                You use a key pair where the <strong class="text-slate-200">private key</strong> is saved in your sshship account
                 and the <strong class="text-slate-200">public key</strong> is in <code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/authorized_keys</code> on your VPS.
             </p>
 
             <div class="rounded-xl border border-sky-500/20 bg-sky-500/5 px-4 py-3 text-xs text-sky-200/90 space-y-2 mb-5">
                 <p class="font-semibold text-sky-300">What happens to my SSH keys?</p>
                 <p class="text-slate-400 leading-relaxed">
-                    They are stored <strong class="text-slate-200">encrypted at rest</strong> in StackPilot (per-account, isolated from other customers).
+                    They are stored <strong class="text-slate-200">encrypted at rest</strong> in sshship (per-account, isolated from other customers).
                     They are <strong class="text-slate-200">decrypted only inside our systems</strong> when you trigger a deploy, test SSH, terminal, metrics, or similar — then passed to our execution layer over a private channel to open an
                     <strong class="text-slate-200">outbound SSH session to your server’s IP</strong>.
                     They are <strong class="text-slate-200">not</strong> exposed in deploy logs, <strong class="text-slate-200">not</strong> reusable by other accounts, and you can rotate or delete them anytime from the dashboard.
@@ -127,13 +127,13 @@
                     <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Generate a new key pair (recommended)</p>
                     <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 leading-7 overflow-x-auto">
                         <p><span class="text-slate-500"># Run this on your local machine</span></p>
-                        <p>ssh-keygen -t ed25519 -C "stackpilot-deploy" -f ~/.ssh/stackpilot_deploy</p>
+                        <p>ssh-keygen -t ed25519 -C "sshship-deploy" -f ~/.ssh/sshship_deploy</p>
                         <p>&nbsp;</p>
                         <p><span class="text-slate-500"># Copy the public key to your VPS</span></p>
-                        <p>ssh-copy-id -i ~/.ssh/stackpilot_deploy.pub user@your-vps-ip</p>
+                        <p>ssh-copy-id -i ~/.ssh/sshship_deploy.pub user@your-vps-ip</p>
                         <p>&nbsp;</p>
-                        <p><span class="text-slate-500"># Print the private key to paste into StackPilot</span></p>
-                        <p>cat ~/.ssh/stackpilot_deploy</p>
+                        <p><span class="text-slate-500"># Print the private key to paste into sshship</span></p>
+                        <p>cat ~/.ssh/sshship_deploy</p>
                     </div>
                 </div>
 
@@ -141,7 +141,7 @@
                     <p><strong class="font-semibold">Key requirements:</strong></p>
                     <ul class="list-disc list-inside space-y-0.5 text-amber-200/80">
                         <li>PEM format (starts with <code>-----BEGIN ... PRIVATE KEY-----</code>)</li>
-                        <li>No passphrase — StackPilot cannot decrypt passphrase-protected keys</li>
+                        <li>No passphrase — sshship cannot decrypt passphrase-protected keys</li>
                         <li>RSA, Ed25519, and ECDSA are all supported</li>
                     </ul>
                 </div>
@@ -151,7 +151,7 @@
                     <p class="text-xs text-slate-400 leading-relaxed">
                         If you already have a key on your server (e.g. the one you use to SSH in yourself), you can paste the same private key.
                         Just make sure its public counterpart is in <code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/authorized_keys</code>
-                        for the user StackPilot will connect as.
+                        for the user sshship will connect as.
                     </p>
                 </div>
             </div>
@@ -167,7 +167,7 @@
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
                 A "server" is any Linux VPS you want to deploy to — Hetzner, DigitalOcean, Vultr, Contabo, or your own hardware.
-                StackPilot connects via SSH to run your deployment pipeline.
+                sshship connects via SSH to run your deployment pipeline.
             </p>
             <div class="space-y-2">
                 @foreach([
@@ -207,7 +207,7 @@
                     ['Deploy path',     'Absolute path on the VPS where code is placed — e.g. /var/www/my-app or /opt/apps/api.'],
                     ['Type',            'git or upload. Determines where code comes from.'],
                     ['Build commands',  'Shell commands run after code is prepared. See the Build commands section.'],
-                    ['NGINX',           'Optional: let StackPilot write an NGINX vhost config and optionally obtain an SSL certificate via Certbot.'],
+                    ['NGINX',           'Optional: let sshship write an NGINX vhost config and optionally obtain an SSL certificate via Certbot.'],
                     ['Process restart', 'Optional: a command to restart your app after deploy — e.g. systemctl restart my-app or pm2 restart all.'],
                 ] as [$field, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
@@ -249,11 +249,11 @@
                         For private repositories, generate a separate key pair for the deploy key:
                     </p>
                     <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 leading-7 overflow-x-auto">
-                        <p>ssh-keygen -t ed25519 -C "stackpilot-repo-deploy" -f ~/.ssh/repo_deploy -N ""</p>
+                        <p>ssh-keygen -t ed25519 -C "sshship-repo-deploy" -f ~/.ssh/repo_deploy -N ""</p>
                     </div>
                     <p class="mt-3 text-xs text-slate-400 leading-relaxed">
                         Paste the <strong class="text-slate-200">private key</strong> (<code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/repo_deploy</code>) into the
-                        <em>SSH deploy key</em> field in StackPilot.<br>
+                        <em>SSH deploy key</em> field in sshship.<br>
                         Add the <strong class="text-slate-200">public key</strong> (<code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/repo_deploy.pub</code>) as a read-only
                         <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys" class="text-emerald-400 hover:text-emerald-300" target="_blank">Deploy Key on GitHub</a>
                         or GitLab. The key is encrypted at rest and injected only at deploy time — never logged.
@@ -279,7 +279,7 @@
                 @foreach([
                     ['Upload',      'Drop or select your .zip from the project page. Max 100 MB.'],
                     ['Secure store','The archive is stored privately — not publicly accessible.'],
-                    ['Deploy',      'Click Deploy now. StackPilot transfers the archive to your VPS and extracts it into the deploy path.'],
+                    ['Deploy',      'Click Deploy now. sshship transfers the archive to your VPS and extracts it into the deploy path.'],
                     ['Build',       'Your build commands run as normal after extraction.'],
                 ] as $i => [$step, $desc])
                 <li class="flex items-start gap-3">
@@ -343,7 +343,7 @@
             <div class="space-y-4">
                 <div class="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-4 space-y-3 text-xs">
                     @foreach([
-                        ['Payload URL',   'Shown on your project page. Looks like: https://app.stackpilot.dev/api/v1/webhooks/github/{project-id}'],
+                        ['Payload URL',   'Shown on your project page. Looks like: https://your-domain.com/api/v1/webhooks/github/{project-id}'],
                         ['Content type',  'application/json'],
                         ['Secret',        'Shown once at project creation — copy it immediately. Used to verify HMAC-SHA256 signatures from GitHub/GitLab.'],
                         ['Events',        'Just the Push event is needed.'],
@@ -378,7 +378,7 @@
                 @foreach([
                     ['Branch',       'Each environment can track a different branch — e.g. main → production, develop → staging.'],
                     ['Server',       'Each environment deploys to a different server — or the same one at a different path.'],
-                    ['Env variables','Each environment gets its own variables; on deploy we write them into your application’s environment file on the server before build commands run (many PHP frameworks use a .env file there — not StackPilot’s settings).'],
+                    ['Env variables','Each environment gets its own variables; on deploy we write them into your application’s environment file on the server before build commands run (many PHP frameworks use a .env file there — not sshship’s settings).'],
                     ['Deploy path',  'Different path per environment — e.g. /var/www/my-app-staging vs /var/www/my-app.'],
                 ] as [$field, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
@@ -399,13 +399,13 @@
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
                 All dashboard operations are available via REST API at
-                <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">https://app.stackpilot.dev/api/v1/*</code>.
+                <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">https://your-domain.com/api/v1/*</code>.
                 Create an API token from <strong class="text-slate-200">Settings → API Tokens</strong> and pass it as a Bearer token.
                 API tokens are available on the <strong class="text-slate-200">Starter plan</strong> and above.
             </p>
             <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 leading-7 overflow-x-auto mb-5">
                 <p><span class="text-slate-500"># Trigger a deployment from CI</span></p>
-                <p>curl -X POST https://app.stackpilot.dev/api/v1/projects/<span class="text-amber-300">{project-id}</span>/deployments \</p>
+                <p>curl -X POST https://your-domain.com/api/v1/projects/<span class="text-amber-300">{project-id}</span>/deployments \</p>
                 <p>  -H "Authorization: Bearer <span class="text-amber-300">sp_your_token_here</span>" \</p>
                 <p>  -H "Content-Type: application/json"</p>
             </div>

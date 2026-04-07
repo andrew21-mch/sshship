@@ -43,28 +43,28 @@
         box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.6);
     }
 
-    /* Global toast (window.showStackPilotToast) — classes referenced from partials/stackpilot-toast.blade.php */
-    .stackpilot-toast-host {
+    /* Global toast (window.showToast) — classes referenced from partials/stackpilot-toast.blade.php */
+    .sshship-toast-host {
         @apply fixed bottom-6 right-6 z-[100] flex max-w-[100vw] flex-col gap-2 pr-4 pointer-events-none sm:pr-0;
     }
 
-    .stackpilot-toast {
+    .sshship-toast {
         @apply pointer-events-auto max-w-md translate-y-2 rounded-xl border px-4 py-3 text-sm shadow-2xl opacity-0 transition-all duration-200 ease-out;
     }
 
-    .stackpilot-toast--visible {
+    .sshship-toast--visible {
         @apply translate-y-0 opacity-100;
     }
 
-    .stackpilot-toast--success {
+    .sshship-toast--success {
         @apply border-emerald-500/40 bg-slate-900 text-emerald-100;
     }
 
-    .stackpilot-toast--error {
+    .sshship-toast--error {
         @apply border-red-500/40 bg-slate-900 text-red-100;
     }
 
-    .stackpilot-toast--info {
+    .sshship-toast--info {
         @apply border-slate-600 bg-slate-900 text-slate-100;
     }
 }

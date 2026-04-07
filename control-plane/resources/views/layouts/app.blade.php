@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     @php
-        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'StackPilot'), ' –');
+        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'sshship'), ' –');
         $pageDescription = $description
-            ?? 'StackPilot — hosted deployment to your VPS via Git or file upload.';
+            ?? 'sshship — hosted deployment to your VPS via Git or file upload.';
         $canonical = $canonical ?? url()->current();
     @endphp
 

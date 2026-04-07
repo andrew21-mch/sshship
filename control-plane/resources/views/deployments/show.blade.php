@@ -164,10 +164,10 @@ async function triggerRollback(deploymentId) {
     btn.textContent = '↩ Rollback to this';
 
     if (res.ok) {
-        window.showStackPilotToast('Rollback queued as deployment #' + data.id + '.', { variant: 'success' });
+        window.showToast('Rollback queued as deployment #' + data.id + '.', { variant: 'success' });
         setTimeout(() => { window.location.href = data.view_url; }, 800);
     } else {
-        window.showStackPilotToast(data.error || 'Rollback failed.', { variant: 'error' });
+        window.showToast(data.error || 'Rollback failed.', { variant: 'error' });
     }
 }
 

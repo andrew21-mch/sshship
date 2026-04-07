@@ -10,7 +10,9 @@ use App\Services\DeploymentService;
 use App\Services\Executor\ExecutorClient;
 use App\Services\LogSanitizer;
 use App\Services\NotificationService;
+use App\Services\Openclaw\OpenclawClient;
 use App\Services\PlanLimits;
+use App\Support\Openclaw;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
@@ -33,6 +35,7 @@ class ExecuteDeploymentJob implements ShouldQueue
         DeploymentService $deployments,
         ExecutorClient $executor,
         NotificationService $notifications,
+        OpenclawClient $openclaw,
     ): void {
         $deployment = Deployment::query()->with('project')->find($this->deploymentId);
         if (! $deployment) {
@@ -71,6 +74,19 @@ class ExecuteDeploymentJob implements ShouldQueue
             'project' => $deployment->project?->name,
         ]);
 
+        if (Openclaw::enabled()) {
+            try {
+                $openclaw->sendEvent('deployment.started', [
+                    'deployment_id' => $deployment->id,
+                    'project_id' => $deployment->project_id,
+                    'project_name' => $deployment->project?->name,
+                    'status' => $deployment->status,
+                ]);
+            } catch (\Throwable $e) {
+                // Non-fatal integration
+            }
+        }
+
         try {
             $payload = $deployments->buildPayload($deployment, $this->createDeployPathIfMissing);
             $result  = $executor->deploy($payload);
@@ -100,6 +116,20 @@ class ExecuteDeploymentJob implements ShouldQueue
                 $deployment,
                 ['sha' => $sha, 'duration' => $deployment->duration()],
             );
+
+            if (Openclaw::enabled()) {
+                try {
+                    $openclaw->sendEvent($status === 'success' ? 'deployment.succeeded' : 'deployment.failed', [
+                        'deployment_id' => $deployment->id,
+                        'project_id' => $deployment->project_id,
+                        'project_name' => $deployment->project?->name,
+                        'status' => $deployment->status,
+                        'error_message' => $deployment->error_message,
+                    ]);
+                } catch (\Throwable $e) {
+                    // Non-fatal integration
+                }
+            }
 
             if ($status === 'success') {
                 $this->runHealthCheck($deployment->project);
@@ -142,6 +172,20 @@ class ExecuteDeploymentJob implements ShouldQueue
             $deployment->refresh();
             AuditLog::record('deploy.failed', $deployment, ['error' => $e->getMessage()]);
             $notifications->notifyDeployment($deployment);
+
+            if (Openclaw::enabled()) {
+                try {
+                    $openclaw->sendEvent('deployment.failed', [
+                        'deployment_id' => $deployment->id,
+                        'project_id' => $deployment->project_id,
+                        'project_name' => $deployment->project?->name,
+                        'status' => $deployment->status,
+                        'error_message' => $deployment->error_message,
+                    ]);
+                } catch (\Throwable $e) {
+                    // Non-fatal integration
+                }
+            }
 
             throw $e;
         }

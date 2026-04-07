@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
 @section('title', 'Privacy Policy')
-@section('description', 'Privacy Policy for StackPilot (Stack Pilot).')
+@section('description', 'Privacy Policy for sshship.')
 
 @section('content')
 <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-14">
@@ -12,8 +12,8 @@
 
     <div class="prose prose-invert prose-slate mt-8 max-w-none">
         <p>
-            This Privacy Policy explains how <strong>Stack Pilot</strong> (“we”, “us”, “our”) collects, uses, and shares information when you use
-            StackPilot (the “Service”).
+            This Privacy Policy explains how <strong>sshship</strong> (“we”, “us”, “our”) collects, uses, and shares information when you use
+            sshship (the “Service”).
         </p>
 
         <h2>1. Information we collect</h2>
@@ -48,7 +48,7 @@
 
         <h2>3. How deployments work (important)</h2>
         <p>
-            StackPilot is designed so your workloads run on your infrastructure. The Service connects to your servers over SSH using the
+            sshship is designed so your workloads run on your infrastructure. The Service connects to your servers over SSH using the
             credentials you provide and runs your configured deployment steps. Outputs from those commands may be shown in the dashboard
             and stored as deployment logs. You should avoid printing secrets in logs.
         </p>
@@ -87,7 +87,7 @@
 
         <h2>9. Contact</h2>
         <p>
-            For privacy questions or requests, contact <a href="mailto:support@stackpilot.dev">support@stackpilot.dev</a>.
+            For privacy questions or requests, contact <a href="mailto:support@sshship.cloud">support@sshship.cloud</a>.
         </p>
     </div>
 </div>

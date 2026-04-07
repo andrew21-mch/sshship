@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
 @section('title', 'Terms of Service')
-@section('description', 'Terms of Service for StackPilot (Stack Pilot).')
+@section('description', 'Terms of Service for sshship.')
 
 @section('content')
 <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-14">
@@ -12,28 +12,28 @@
 
     <div class="prose prose-invert prose-slate mt-8 max-w-none">
         <p>
-            These Terms of Service (“Terms”) govern your access to and use of StackPilot (the “Service”),
-            operated by <strong>Stack Pilot</strong> (“we”, “us”, “our”).
+            These Terms of Service (“Terms”) govern your access to and use of sshship (the “Service”),
+            operated by <strong>sshship</strong> (“we”, “us”, “our”).
             By creating an account or using the Service, you agree to these Terms.
         </p>
 
         <h2>1. The Service</h2>
         <p>
-            StackPilot is a control plane that helps you deploy and manage applications on servers you control.
+            sshship is a control plane that helps you deploy and manage applications on servers you control.
             The Service can connect to your VPS/servers over SSH using credentials you provide and execute deployment
             steps (for example: pulling source code, building, and restarting services) on your infrastructure.
         </p>
 
         <h2>2. Your responsibilities</h2>
         <ul>
-            <li><strong>Server ownership and authorization</strong>: You must own or have permission to administer any server you connect to StackPilot.</li>
+            <li><strong>Server ownership and authorization</strong>: You must own or have permission to administer any server you connect to sshship.</li>
             <li><strong>Security</strong>: You are responsible for maintaining the security of your account and your servers (SSH keys, firewalling, OS patching, least privilege).</li>
             <li><strong>Commands</strong>: You control the commands and configuration executed on your servers. You are responsible for reviewing them and ensuring they are safe and lawful.</li>
         </ul>
 
         <h2>3. Credentials and access</h2>
         <p>
-            You may store SSH private keys and other secrets in StackPilot so the Service can connect to your servers.
+            You may store SSH private keys and other secrets in sshship so the Service can connect to your servers.
             We encrypt stored secrets at rest within the application, but no system is perfectly secure. You agree to
             use unique, least-privilege keys where possible and rotate credentials if you suspect compromise.
         </p>
@@ -62,7 +62,7 @@
 
         <h2>7. Service availability</h2>
         <p>
-            We strive to keep StackPilot available, but the Service is provided on an “as is” and “as available” basis.
+            We strive to keep sshship available, but the Service is provided on an “as is” and “as available” basis.
             Deployments may fail due to factors outside our control, including your server configuration, network connectivity,
             third-party providers, or upstream outages.
         </p>
@@ -81,7 +81,7 @@
 
         <h2>10. Limitation of liability</h2>
         <p>
-            To the maximum extent permitted by law, Stack Pilot will not be liable for indirect, incidental, special, consequential,
+            To the maximum extent permitted by law, sshship will not be liable for indirect, incidental, special, consequential,
             or punitive damages, or any loss of profits, revenue, data, or goodwill arising from or related to your use of the Service.
         </p>
 
@@ -92,7 +92,7 @@
 
         <h2>12. Contact</h2>
         <p>
-            Questions about these Terms can be sent to <a href="mailto:support@stackpilot.dev">support@stackpilot.dev</a>.
+            Questions about these Terms can be sent to <a href="mailto:support@sshship.cloud">support@sshship.cloud</a>.
         </p>
     </div>
 </div>

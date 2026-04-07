@@ -182,10 +182,10 @@ async function deployEnv(envId) {
         if (data.view_url) {
             window.location.href = data.view_url;
         } else {
-            window.showStackPilotToast(data.error || 'Deploy failed.', { variant: 'error' });
+            window.showToast(data.error || 'Deploy failed.', { variant: 'error' });
         }
     } catch (e) {
-        window.showStackPilotToast('Request error: ' + e.message, { variant: 'error' });
+        window.showToast('Request error: ' + e.message, { variant: 'error' });
     }
 }
 </script>

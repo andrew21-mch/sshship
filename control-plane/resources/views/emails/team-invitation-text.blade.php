@@ -1,4 +1,4 @@
-You have been invited to join the workspace "{{ $team->name }}" on StackPilot as {{ $roleLabel }}.
+You have been invited to join the workspace "{{ $team->name }}" on sshship as {{ $roleLabel }}.
 
 Accept the invitation here:
 {{ url(route('teams.invite', ['token' => $member->invite_token], false)) }}

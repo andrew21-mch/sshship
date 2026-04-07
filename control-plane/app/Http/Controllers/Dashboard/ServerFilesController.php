@@ -21,7 +21,7 @@ class ServerFilesController extends Controller
         if ($roots === []) {
             return redirect()
                 ->route('servers.show', $server)
-                ->with('error', 'Remote file browsing is not enabled on this StackPilot instance. Ask your administrator.');
+                ->with('error', 'Remote file browsing is not enabled on this sshship instance. Ask your administrator.');
         }
 
         $default = ServerRemoteFilesystem::normalizePathString($roots[0] ?? '/');
@@ -308,7 +308,7 @@ class ServerFilesController extends Controller
     private function assertUnderConfiguredRoots(string $path, array $roots): void
     {
         if ($roots === []) {
-            throw new RuntimeException('Remote file browsing is not enabled on this StackPilot instance.');
+            throw new RuntimeException('Remote file browsing is not enabled on this sshship instance.');
         }
         foreach ($roots as $root) {
             if (ServerRemoteFilesystem::pathMatchesAllowedRoot($path, $root)) {

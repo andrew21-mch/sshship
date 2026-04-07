@@ -136,8 +136,8 @@ function copyToken() {
     const val = document.getElementById('new-token-val')?.textContent?.trim();
     if (!val) return;
     navigator.clipboard.writeText(val).then(
-        () => window.showStackPilotToast('Token copied to clipboard.', { variant: 'success' }),
-        () => window.showStackPilotToast('Could not copy token.', { variant: 'error' })
+        () => window.showToast('Token copied to clipboard.', { variant: 'success' }),
+        () => window.showToast('Could not copy token.', { variant: 'error' })
     );
 }
 </script>

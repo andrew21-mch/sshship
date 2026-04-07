@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
-@section('title', 'Get a VPS for StackPilot')
-@section('description', 'Compare VPS plans and pricing from Contabo, Hetzner Cloud, and more. StackPilot works with any Linux server you SSH into.')
+@section('title', 'Get a VPS for sshship')
+@section('description', 'Compare VPS plans and pricing from Contabo, Hetzner Cloud, and more. sshship works with any Linux server you SSH into.')
 
 @section('content')
 
@@ -13,7 +13,7 @@
             Where to buy a VPS
         </h1>
         <p class="mt-4 text-lg text-slate-400 max-w-2xl leading-relaxed">
-            StackPilot does not sell infrastructure — you rent a Linux VPS, add our SSH key, and deploy.
+            sshship does not sell infrastructure — you rent a Linux VPS, add our SSH key, and deploy.
             Below are <strong class="text-slate-300">example plans and prices</strong> grouped by provider so you can compare RAM, vCPU, and monthly cost.
         </p>
         <p class="mt-4 text-sm text-slate-500 max-w-2xl">
@@ -53,10 +53,33 @@
                     @endif
                 </div>
                 <div class="flex flex-wrap gap-3 text-xs">
-                    <a href="{{ $p['signup_url'] }}" target="_blank" rel="noopener noreferrer"
-                       class="inline-flex items-center rounded-lg bg-emerald-500 px-3 py-2 font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
-                        Order / pricing →
-                    </a>
+                    @php
+                        $isContabo = isset($p['name']) && is_string($p['name']) && str_contains(strtolower($p['name']), 'contabo');
+                        $reseller = \App\Support\VpsReseller::enabled();
+                    @endphp
+
+                    @if($reseller && $isContabo)
+                        @auth
+                            <a href="{{ route('vps-orders.create') }}"
+                               class="inline-flex items-center rounded-lg bg-emerald-500 px-3 py-2 font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                                Buy via sshship →
+                            </a>
+                        @else
+                            <a href="{{ route('login') }}"
+                               class="inline-flex items-center rounded-lg bg-emerald-500 px-3 py-2 font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                                Sign in to buy →
+                            </a>
+                        @endauth
+                        <a href="{{ $p['signup_url'] }}" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex items-center rounded-lg border border-slate-700 px-3 py-2 font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+                            Contabo site →
+                        </a>
+                    @else
+                        <a href="{{ $p['signup_url'] }}" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex items-center rounded-lg bg-emerald-500 px-3 py-2 font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                            Order / pricing →
+                        </a>
+                    @endif
                     <a href="{{ $p['api_docs_url'] }}" target="_blank" rel="noopener noreferrer"
                        class="inline-flex items-center rounded-lg border border-slate-600 px-3 py-2 font-medium text-slate-300 hover:bg-slate-800 transition-colors">
                         API docs →
@@ -135,14 +158,14 @@
     </div>
 
     <div class="max-w-3xl space-y-4 text-sm text-slate-400">
-        <h2 class="text-base font-semibold text-slate-200">What you need for StackPilot</h2>
+        <h2 class="text-base font-semibold text-slate-200">What you need for sshship</h2>
         <ul class="list-disc list-inside space-y-2">
             <li>A <strong class="text-slate-300">64-bit Linux</strong> server (Ubuntu and Debian are common).</li>
             <li><strong class="text-slate-300">SSH key</strong> access — we do not support password-only login.</li>
-            <li>Outbound internet from the VPS for Git, package managers, and (for upload deploys) reaching StackPilot signed URLs.</li>
+            <li>Outbound internet from the VPS for Git, package managers, and (for upload deploys) reaching sshship signed URLs.</li>
         </ul>
         <p>
-            After you have an IP and user, add the server in StackPilot and paste your private key.
+            After you have an IP and user, add the server in sshship and paste your private key.
             See the <a href="{{ route('docs') }}#ssh-key" class="text-emerald-400 hover:text-emerald-300">docs → SSH key setup</a>.
         </p>
     </div>

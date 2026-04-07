@@ -2,8 +2,8 @@ import '../css/app.css';
 import './bootstrap';
 
 function toast(message, variant = 'info') {
-    if (typeof window.showStackPilotToast === 'function') {
-        window.showStackPilotToast(message, { variant });
+    if (typeof window.showToast === 'function') {
+        window.showToast(message, { variant });
     } else {
         // Fallback if layout omitted the partial (should not happen in app UI)
         console.warn(message);

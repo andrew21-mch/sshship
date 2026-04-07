@@ -635,7 +635,7 @@ jobs:
         if (res.ok) {
             window.location.href = data.view_url;
         } else {
-            window.showStackPilotToast(data.error || 'Rollback failed.', { variant: 'error' });
+            window.showToast(data.error || 'Rollback failed.', { variant: 'error' });
         }
     }
     window.rollbackTo = rollbackTo;
@@ -655,7 +655,7 @@ jobs:
             input.classList.add('border-emerald-500');
             setTimeout(() => input.classList.remove('border-emerald-500'), 1200);
         } catch (e) {
-            window.showStackPilotToast(e.response?.data?.message || 'Save failed.', { variant: 'error' });
+            window.showToast(e.response?.data?.message || 'Save failed.', { variant: 'error' });
         }
     }
     window.saveEnvVar = saveEnvVar;
@@ -671,7 +671,7 @@ jobs:
                 if (empty) empty.classList.remove('hidden');
             }
         } catch (e) {
-            window.showStackPilotToast(e.response?.data?.message || 'Delete failed.', { variant: 'error' });
+            window.showToast(e.response?.data?.message || 'Delete failed.', { variant: 'error' });
         }
     }
     window.deleteEnvVar = deleteEnvVar;
