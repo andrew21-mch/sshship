@@ -54,7 +54,7 @@
                         <span class="text-slate-400 text-sm">/mo</span>
                     </div>
                     <p class="mt-1 text-xs text-slate-500 h-4">Forever free</p>
-                    <p class="mt-4 text-sm text-slate-400">Try it out. Deploy your first project. No card needed.</p>
+                    <p class="mt-4 text-sm text-slate-400">Deploy your first project. No card needed.</p>
                 </div>
 
                 <ul class="mt-6 space-y-2 text-sm text-slate-300 flex-1">
@@ -73,6 +73,10 @@
                     </li>
                     @endforeach
                 </ul>
+
+                <p class="mt-4 text-xs text-slate-500">
+                    Monitoring (metrics, alerts, Docker/systemd) is available on paid plans.
+                </p>
 
                 <a href="{{ route('register') }}"
                    class="mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
