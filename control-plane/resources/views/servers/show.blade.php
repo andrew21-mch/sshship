@@ -290,6 +290,27 @@
     </div>
     @endif
 
+    {{-- I/O history --}}
+    @if ($latestMetric)
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <p class="text-xs font-medium text-slate-400">I/O (last hour)</p>
+                <p class="text-[10px] text-slate-600 mt-0.5">
+                    <span class="text-fuchsia-400">— Net RX/TX</span>
+                    <span class="ml-2 text-cyan-400">— Disk R/W</span>
+                    <span class="ml-2 text-slate-500">IOwait {{ $latestMetric->cpu_iowait_percent !== null ? round($latestMetric->cpu_iowait_percent,1) : '—' }}%</span>
+                    <span class="ml-2 text-slate-500">Steal {{ $latestMetric->cpu_steal_percent !== null ? round($latestMetric->cpu_steal_percent,1) : '—' }}%</span>
+                </p>
+            </div>
+        </div>
+        <div class="relative h-28 w-full">
+            <canvas id="iochart" class="w-full h-full"></canvas>
+        </div>
+        <p class="mt-1 text-[10px] text-slate-600 text-right">Auto-refreshes every 60s</p>
+    </div>
+    @endif
+
     {{-- Projects on this server --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5">
@@ -1361,6 +1382,13 @@ async function runServerQuickCommand(action) {
 @endphp
 (function() {
     let currentData = {!! json_encode($sparkData) !!};
+    let currentIoData = currentData.map(d => ({
+        ts: d.ts,
+        net_rx: 0,
+        net_tx: 0,
+        disk_read: 0,
+        disk_write: 0,
+    }));
 
     // Convert data series → {x,y} pixel coordinates, auto-scaled to data range
     function toPoints(data, key, w, h, pad) {
@@ -1477,8 +1505,60 @@ async function runServerQuickCommand(action) {
         }
     }
 
+    function drawIoChart(data) {
+        const canvas = document.getElementById('iochart');
+        if (!canvas) return;
+        const dpr  = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width  = rect.width  * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const W   = rect.width, H = rect.height;
+        const pad = { top: 8, right: 4, bottom: 4, left: 4 };
+        const w   = W - pad.left - pad.right;
+        const h   = H - pad.top  - pad.bottom;
+        if (!data.length) return;
+
+        // Grid
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth   = 1;
+        [0.25, 0.5, 0.75].forEach(frac => {
+            const y = pad.top + h * frac;
+            ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + w, y); ctx.stroke();
+        });
+
+        function drawSeries(key, strokeColor, fillColor) {
+            const pts = toPoints(data, key, w, h, pad);
+            if (!pts.length) return;
+            const bottom = pad.top + h;
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.lineTo(pts[pts.length - 1].x, bottom);
+            ctx.lineTo(pts[0].x, bottom);
+            ctx.closePath();
+            ctx.fillStyle = fillColor;
+            ctx.fill();
+
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth   = 2;
+            ctx.lineJoin    = 'round';
+            ctx.lineCap     = 'round';
+            ctx.stroke();
+        }
+
+        // Net rx/tx and disk r/w (KB/s)
+        drawSeries('disk_write', '#06b6d4', 'rgba(6,182,212,0.06)');
+        drawSeries('disk_read',  '#22d3ee', 'rgba(34,211,238,0.08)');
+        drawSeries('net_tx',     '#a855f7', 'rgba(168,85,247,0.06)');
+        drawSeries('net_rx',     '#d946ef', 'rgba(217,70,239,0.08)');
+    }
+
     drawChart(currentData);
-    window.addEventListener('resize', () => drawChart(currentData));
+    drawIoChart(currentIoData);
+    window.addEventListener('resize', () => { drawChart(currentData); drawIoChart(currentIoData); });
 
     // Live gauge + chart auto-refresh every 60 s
     async function refreshMetrics() {
@@ -1488,6 +1568,13 @@ async function runServerQuickCommand(action) {
             if (!data.length) return;
             currentData = data; // keep in sync for resize redraws
             const latest = data[data.length - 1];
+            currentIoData = data.map(d => ({
+                ts: (d.ts || '').toString().slice(11,16),
+                net_rx: parseFloat(d.net_rx_kbps || 0),
+                net_tx: parseFloat(d.net_tx_kbps || 0),
+                disk_read: parseFloat(d.disk_read_kbps || 0),
+                disk_write: parseFloat(d.disk_write_kbps || 0),
+            }));
 
             function bar(id, pct) {
                 const el = document.getElementById(id);
@@ -1516,6 +1603,7 @@ async function runServerQuickCommand(action) {
             if (countEl) countEl.textContent = data.length + ' reading' + (data.length !== 1 ? 's' : '');
 
             drawChart(data);
+            drawIoChart(currentIoData);
         } catch {}
         setTimeout(refreshMetrics, 60_000);
     }
