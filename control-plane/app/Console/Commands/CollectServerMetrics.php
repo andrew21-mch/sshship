@@ -310,6 +310,9 @@ BASH;
         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
         $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
 
+        $containerNotify = [];
+        $serviceNotify = [];
+
         // Containers: restarting/exited
         try {
             $script = <<<'BASH'
@@ -338,20 +341,11 @@ BASH;
                         ], $server->user);
 
                         if ($shouldNotify) {
-                            $title = "Docker container unhealthy on {$server->name}";
-                            $body = "Container `{$name}` is **{$state}**.\n\n{$status}";
-                            if ($owner) {
-                                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
-                            }
-                            if ($ownerEmail) {
-                                try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
-                            }
-                            if ($slackUrl) {
-                                try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
-                            }
-                            if ($discordUrl) {
-                                try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
-                            }
+                            $containerNotify[] = [
+                                'name' => (string) $name,
+                                'state' => (string) $state,
+                                'status' => (string) $status,
+                            ];
                         }
                     }
                 }
@@ -382,24 +376,56 @@ BASH;
                     ], $server->user);
 
                     if ($shouldNotify) {
-                        $title = "systemd service failed on {$server->name}";
-                        $body = "Service `{$unit}` is in **failed** state.";
-                        if ($owner) {
-                            InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
-                        }
-                        if ($ownerEmail) {
-                            try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
-                        }
-                        if ($slackUrl) {
-                            try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
-                        }
-                        if ($discordUrl) {
-                            try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
-                        }
+                        $serviceNotify[] = (string) $unit;
                     }
                 }
             }
         } catch (\Throwable) {}
+
+        // Group notifications to avoid email spam
+        if (!empty($containerNotify)) {
+            $title = "Docker containers unhealthy on {$server->name}";
+            $lines = array_map(function (array $c): string {
+                $status = trim($c['status'] ?? '');
+                $suffix = $status !== '' ? " — {$status}" : '';
+                return "- `{$c['name']}`: **{$c['state']}**{$suffix}";
+            }, $containerNotify);
+            $body = "The following containers look unhealthy:\n\n".implode("\n", $lines);
+
+            if ($owner) {
+                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+            }
+            if ($ownerEmail) {
+                try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
+            }
+            if ($slackUrl) {
+                try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+            }
+            if ($discordUrl) {
+                try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+            }
+        }
+
+        if (!empty($serviceNotify)) {
+            $title = "systemd services failed on {$server->name}";
+            $serviceNotify = array_values(array_unique($serviceNotify));
+            sort($serviceNotify);
+            $lines = array_map(fn (string $u) => "- `{$u}`: **failed**", $serviceNotify);
+            $body = "The following services are in failed state:\n\n".implode("\n", $lines);
+
+            if ($owner) {
+                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+            }
+            if ($ownerEmail) {
+                try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
+            }
+            if ($slackUrl) {
+                try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+            }
+            if ($discordUrl) {
+                try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+            }
+        }
     }
 
     /**
