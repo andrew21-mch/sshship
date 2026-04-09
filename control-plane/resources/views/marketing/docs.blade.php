@@ -401,8 +401,8 @@
                 <h2 class="text-xl font-bold text-slate-50">Monitoring</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
-                sshship includes server monitoring features that run over SSH using the execution layer.
-                You can view metrics, debug infra issues (Docker/systemd), and get alerts when something breaks.
+                Monitoring features (metrics, alerts, Docker/systemd) are available on the <strong class="text-slate-200">Starter plan</strong> and above.
+                Free plan is focused on deployments.
             </p>
 
             <div class="space-y-2">
