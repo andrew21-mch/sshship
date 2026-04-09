@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="pt-20 pb-16">
-    <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-8">
+    <div class="w-full px-4 sm:px-6 lg:px-8 space-y-8">
         <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
             <div class="flex items-start justify-between gap-4">
                 <div>
