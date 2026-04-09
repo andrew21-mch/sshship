@@ -39,6 +39,9 @@
                         '#build-cmds'    => 'Build commands',
                         '#webhooks'      => 'Webhooks',
                         '#environments'  => 'Environments',
+                        '#monitoring'    => 'Monitoring',
+                        '#uptime'        => 'Uptime checks',
+                        '#status-pages'  => 'Status pages',
                         '#api'           => 'REST API',
                         '#plans'         => 'Plan limits',
                     ];
@@ -391,10 +394,94 @@
 
         <div class="border-t border-slate-800/60"></div>
 
+        {{-- Monitoring --}}
+        <section id="monitoring" class="scroll-mt-20">
+            <div class="flex items-center gap-3 mb-5">
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold">10</span>
+                <h2 class="text-xl font-bold text-slate-50">Monitoring</h2>
+            </div>
+            <p class="leading-relaxed text-slate-400 mb-5">
+                sshship includes server monitoring features that run over SSH using the execution layer.
+                You can view metrics, debug infra issues (Docker/systemd), and get alerts when something breaks.
+            </p>
+
+            <div class="space-y-2">
+                @foreach([
+                    ['Server metrics', 'CPU, RAM, disk, swap, load, plus I/O metrics (network RX/TX, disk read/write, CPU iowait/steal).'],
+                    ['Alerts', 'Threshold and windowed alert rules. Alerts can notify via in-app + email + Slack/Discord.'],
+                    ['Docker', 'List containers, view quick stats, and view logs (snapshot + live stream).'],
+                    ['systemd', 'List services and view journal output (snapshot + live stream).'],
+                    ['Infra health notifications', 'Docker + systemd failures are detected and notifications are grouped per server to avoid email spam.'],
+                ] as [$label, $desc])
+                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                    <code class="flex-shrink-0 text-xs text-emerald-300 w-44 mt-0.5">{{ $label }}</code>
+                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                </div>
+                @endforeach
+            </div>
+        </section>
+
+        <div class="border-t border-slate-800/60"></div>
+
+        {{-- Uptime --}}
+        <section id="uptime" class="scroll-mt-20">
+            <div class="flex items-center gap-3 mb-5">
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 text-xs font-bold">11</span>
+                <h2 class="text-xl font-bold text-slate-50">Uptime checks</h2>
+            </div>
+            <p class="leading-relaxed text-slate-400 mb-5">
+                Uptime checks continuously test your endpoints (HTTP) or ports (TCP) and record results over time.
+                Incidents are opened when checks fail and resolved when they recover.
+            </p>
+
+            <div class="space-y-2">
+                @foreach([
+                    ['Create checks', 'Dashboard → Uptime → Create. Choose HTTP (URL + expected status) or TCP (host + port).'],
+                    ['History + incidents', 'Each check has an incident list and a recent checks table.'],
+                    ['Graphs', 'The check detail page includes a 24-hour status history bar and an average latency chart.'],
+                    ['Pagination', 'The results table on /uptime/{id} is paginated so you can browse older results.'],
+                ] as [$label, $desc])
+                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                    <code class="flex-shrink-0 text-xs text-sky-300 w-44 mt-0.5">{{ $label }}</code>
+                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                </div>
+                @endforeach
+            </div>
+        </section>
+
+        <div class="border-t border-slate-800/60"></div>
+
+        {{-- Status pages --}}
+        <section id="status-pages" class="scroll-mt-20">
+            <div class="flex items-center gap-3 mb-5">
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 text-xs font-bold">12</span>
+                <h2 class="text-xl font-bold text-slate-50">Status pages <span class="ml-2 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5">Pro</span></h2>
+            </div>
+            <p class="leading-relaxed text-slate-400 mb-5">
+                Status pages let you publish selected uptime checks on a clean, shareable page.
+                Creating and managing status pages is available on the <strong class="text-slate-200">Pro plan</strong> and above.
+            </p>
+
+            <div class="space-y-2">
+                @foreach([
+                    ['Manage pages', 'Dashboard → Status pages. Create a page, select uptime checks, and choose public/private visibility.'],
+                    ['Public URL', 'Public pages are available at /status/{slug}. Private pages require a token query parameter.'],
+                    ['What users see', 'Overall status, per-service status, SLO (7/30/90 days), recent incidents, and a 24h history sparkline per service.'],
+                ] as [$label, $desc])
+                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                    <code class="flex-shrink-0 text-xs text-violet-300 w-44 mt-0.5">{{ $label }}</code>
+                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                </div>
+                @endforeach
+            </div>
+        </section>
+
+        <div class="border-t border-slate-800/60"></div>
+
         {{-- REST API --}}
         <section id="api" class="scroll-mt-20">
             <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-pink-500/15 text-pink-400 text-xs font-bold">10</span>
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-pink-500/15 text-pink-400 text-xs font-bold">13</span>
                 <h2 class="text-xl font-bold text-slate-50">REST API</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
@@ -446,7 +533,7 @@
         {{-- Plan limits --}}
         <section id="plans" class="scroll-mt-20">
             <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-700 text-slate-300 text-xs font-bold">11</span>
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-700 text-slate-300 text-xs font-bold">14</span>
                 <h2 class="text-xl font-bold text-slate-50">Plan limits</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
@@ -479,6 +566,7 @@
                             ['Cron job manager',        false,   true,    true,    true],
                             ['Teams & roles',           false,   false,   true,    true],
                             ['Multi-server deploy',     false,   false,   true,    true],
+                            ['Status pages',            false,   false,   true,    true],
                             ['NGINX load balancing',    false,   false,   true,    true],
                             ['Environments',            false,   false,   true,    true],
                             ['Database backups',        false,   false,   true,    true],
