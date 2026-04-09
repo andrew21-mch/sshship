@@ -2,7 +2,7 @@
 @section('title', 'New status page')
 
 @section('content')
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="w-full space-y-6">
     <div>
         <h1 class="text-xl font-semibold text-slate-50">New status page</h1>
         <p class="text-sm text-slate-500 mt-1">Choose which uptime checks to publish.</p>

@@ -2,7 +2,7 @@
 @section('title', 'Edit status page')
 
 @section('content')
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="w-full space-y-6">
     <div class="flex items-start justify-between gap-4">
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Edit status page</h1>
