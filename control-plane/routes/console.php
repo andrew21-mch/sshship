@@ -11,6 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('projects:health-check')->everyFiveMinutes();
 Schedule::command('uptime:check')->everyMinute();
 Schedule::command('servers:collect-metrics')->everyMinute();
+Schedule::command('logs:scan-alerts')->everyFiveMinutes();
 Schedule::command('servers:metrics-rollup')->hourly();
 Schedule::command('reports:weekly')->weeklyOn(1, '08:00');
 Schedule::command('cron-jobs:run')->everyMinute();

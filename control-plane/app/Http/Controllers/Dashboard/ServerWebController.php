@@ -11,6 +11,7 @@ use App\Models\Server;
 use App\Models\ServerMetric;
 use App\Models\UptimeCheck;
 use App\Services\PlanLimits;
+use App\Services\Executor\ExecutorClient;
 use App\Services\ServerQuickCommandService;
 use App\Services\ServerResetService;
 use App\Services\ServerService;
@@ -19,6 +20,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ServerWebController extends Controller
 {
@@ -26,6 +29,7 @@ class ServerWebController extends Controller
         private readonly ServerService $servers,
         private readonly ServerQuickCommandService $quickCommands,
         private readonly ServerResetService $resetService,
+        private readonly ExecutorClient $executor,
     ) {}
 
     public function index(Request $request)
@@ -58,6 +62,8 @@ class ServerWebController extends Controller
         $latestMetric = $metrics->last();
 
         $timeline = $this->buildServerTimeline($server, $metrics);
+
+        $server->loadMissing(['logAlertRules' => fn ($q) => $q->latest('id')]);
 
         return view('servers.show', [
             'title'             => $server->name,
@@ -286,6 +292,284 @@ BASH;
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
         }
+    }
+
+    public function dockerContainersJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then
+  echo "NO_DOCKER=1"
+  exit 0
+fi
+docker ps -a --no-trunc --format '{{json .}}'
+BASH;
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (!($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $lines = array_values(array_filter(array_map('trim', explode("\n", (string) ($res['output'] ?? '')))));
+        if (in_array('NO_DOCKER=1', $lines, true)) {
+            return response()->json(['ok' => true, 'docker' => false, 'items' => []]);
+        }
+
+        $items = [];
+        foreach ($lines as $line) {
+            $row = json_decode($line, true);
+            if (!is_array($row)) {
+                continue;
+            }
+            $items[] = [
+                'id' => $row['ID'] ?? null,
+                'name' => $row['Names'] ?? null,
+                'image' => $row['Image'] ?? null,
+                'status' => $row['Status'] ?? null,
+                'state' => $row['State'] ?? null,
+                'created_at' => $row['CreatedAt'] ?? null,
+                'ports' => $row['Ports'] ?? null,
+            ];
+        }
+
+        return response()->json(['ok' => true, 'docker' => true, 'items' => $items]);
+    }
+
+    public function dockerLogsJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'container' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+        ]);
+
+        $container = $data['container'];
+        $lines = (int) ($data['lines'] ?? 200);
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v docker >/dev/null 2>&1; then echo 'NO_DOCKER=1'; exit 0; fi\n".
+            "docker logs --tail ".((int) $lines)." ".escapeshellarg($container)." 2>&1 || true\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (!($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        if (str_contains($out, 'NO_DOCKER=1')) {
+            return response()->json(['ok' => true, 'docker' => false, 'logs' => 'Docker not installed on server.']);
+        }
+
+        return response()->json(['ok' => true, 'docker' => true, 'logs' => $out]);
+    }
+
+    public function dockerStatsJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then
+  echo "NO_DOCKER=1"
+  exit 0
+fi
+docker stats --no-stream --format '{{json .}}' || true
+BASH;
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (!($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $lines = array_values(array_filter(array_map('trim', explode("\n", (string) ($res['output'] ?? '')))));
+        if (in_array('NO_DOCKER=1', $lines, true)) {
+            return response()->json(['ok' => true, 'docker' => false, 'items' => []]);
+        }
+
+        $items = [];
+        foreach ($lines as $line) {
+            $row = json_decode($line, true);
+            if (!is_array($row)) continue;
+            $items[] = [
+                'name' => $row['Name'] ?? null,
+                'cpu' => $row['CPUPerc'] ?? null,
+                'mem' => $row['MemPerc'] ?? null,
+                'mem_usage' => $row['MemUsage'] ?? null,
+                'net_io' => $row['NetIO'] ?? null,
+                'block_io' => $row['BlockIO'] ?? null,
+                'pids' => $row['PIDs'] ?? null,
+            ];
+        }
+
+        return response()->json(['ok' => true, 'docker' => true, 'items' => $items]);
+    }
+
+    public function systemdServicesJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v systemctl >/dev/null 2>&1; then
+  echo "NO_SYSTEMD=1"
+  exit 0
+fi
+systemctl list-units --type=service --all --no-pager --plain --no-legend
+BASH;
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (!($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        if (str_contains($out, 'NO_SYSTEMD=1')) {
+            return response()->json(['ok' => true, 'systemd' => false, 'items' => []]);
+        }
+
+        $items = [];
+        foreach (preg_split("/\r?\n/", trim($out)) as $line) {
+            $line = trim((string) $line);
+            if ($line === '') continue;
+            // UNIT LOAD ACTIVE SUB DESCRIPTION
+            $parts = preg_split('/\s+/', $line, 5);
+            if (!is_array($parts) || count($parts) < 5) continue;
+            [$unit, $load, $active, $sub, $desc] = $parts;
+            $items[] = [
+                'unit' => $unit,
+                'load' => $load,
+                'active' => $active,
+                'sub' => $sub,
+                'desc' => $desc,
+            ];
+        }
+
+        return response()->json(['ok' => true, 'systemd' => true, 'items' => $items]);
+    }
+
+    public function systemdJournalJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'unit' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:2000'],
+        ]);
+
+        $unit = $data['unit'];
+        $lines = (int) ($data['lines'] ?? 200);
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v journalctl >/dev/null 2>&1; then echo 'NO_JOURNAL=1'; exit 0; fi\n".
+            "journalctl -u ".escapeshellarg($unit)." --no-pager -n ".((int) $lines)." 2>&1 || true\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (!($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        if (str_contains($out, 'NO_JOURNAL=1')) {
+            return response()->json(['ok' => true, 'journal' => false, 'logs' => 'journalctl not available.']);
+        }
+
+        return response()->json(['ok' => true, 'journal' => true, 'logs' => $out]);
+    }
+
+    public function dockerLogsStream(Request $request, Server $server): StreamedResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'container' => ['required', 'string', 'max:200'],
+            'tail' => ['nullable', 'integer', 'min:10', 'max:5000'],
+        ]);
+
+        $container = $data['container'];
+        $tail = (int) ($data['tail'] ?? 200);
+
+        $execBase = rtrim($this->executor->baseUrl(), '/');
+        $secret = $this->executor->secret();
+        $url = $execBase.'/stream/docker?container='.urlencode($container).'&tail='.$tail;
+
+        $payload = $server->executorSshPayload();
+
+        return response()->stream(function () use ($url, $secret, $payload) {
+            @ini_set('output_buffering', 'off');
+            @ini_set('zlib.output_compression', '0');
+
+            $res = Http::withHeaders([
+                'Authorization' => 'Bearer '.$secret,
+                'Accept' => 'text/event-stream',
+                'Content-Type' => 'application/json',
+            ])->withOptions([
+                'stream' => true,
+                'read_timeout' => 0,
+            ])->post($url, $payload);
+
+            $body = $res->toPsrResponse()->getBody();
+            while (! $body->eof()) {
+                echo $body->read(8192);
+                if (function_exists('fastcgi_finish_request')) {
+                    // don't terminate; just hint flush when possible
+                }
+                @ob_flush();
+                @flush();
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    public function systemdJournalStream(Request $request, Server $server): StreamedResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'unit' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:2000'],
+        ]);
+
+        $unit = $data['unit'];
+        $lines = (int) ($data['lines'] ?? 200);
+
+        $execBase = rtrim($this->executor->baseUrl(), '/');
+        $secret = $this->executor->secret();
+        $url = $execBase.'/stream/journal?unit='.urlencode($unit).'&lines='.$lines;
+
+        $payload = $server->executorSshPayload();
+
+        return response()->stream(function () use ($url, $secret, $payload) {
+            @ini_set('output_buffering', 'off');
+            @ini_set('zlib.output_compression', '0');
+
+            $res = Http::withHeaders([
+                'Authorization' => 'Bearer '.$secret,
+                'Accept' => 'text/event-stream',
+                'Content-Type' => 'application/json',
+            ])->withOptions([
+                'stream' => true,
+                'read_timeout' => 0,
+            ])->post($url, $payload);
+
+            $body = $res->toPsrResponse()->getBody();
+            while (! $body->eof()) {
+                echo $body->read(8192);
+                @ob_flush();
+                @flush();
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+        ]);
     }
 
     public function create(Request $request)

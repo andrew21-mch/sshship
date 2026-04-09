@@ -60,6 +60,11 @@ class Server extends Model
         return $this->hasMany(ServerAlertRule::class);
     }
 
+    public function logAlertRules(): HasMany
+    {
+        return $this->hasMany(LogAlertRule::class);
+    }
+
     /**
      * Fields for executor SSH endpoints (/deploy, /exec, /ssh-test) and terminal exchange.
      *

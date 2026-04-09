@@ -337,6 +337,256 @@
         @endif
     </div>
 
+    {{-- Docker (via executor / SSH) --}}
+    @if($limits->can('ssh_terminal'))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Docker</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Containers + quick logs (collected live via executor).</p>
+            </div>
+            <button type="button" onclick="dockerRefresh()"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors">
+                Refresh
+            </button>
+        </div>
+
+        <div class="px-5 py-4 space-y-3">
+            <div id="docker-msg" class="hidden text-xs"></div>
+
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Container</label>
+                    <select id="docker-container" class="min-w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="">Loading…</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Lines</label>
+                    <input id="docker-lines" type="number" min="10" max="5000" value="200"
+                           class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <button type="button" onclick="dockerLoadLogs()"
+                        class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    View logs
+                </button>
+                <button type="button" onclick="dockerToggleStream()"
+                        class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
+                    Live stream
+                </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-lg border border-slate-800">
+                <table class="w-full text-xs">
+                    <thead class="bg-slate-800/40 border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Name</th>
+                            <th class="px-3 py-2 text-left hidden md:table-cell">Image</th>
+                            <th class="px-3 py-2 text-left">State</th>
+                            <th class="px-3 py-2 text-left hidden lg:table-cell">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="docker-table" class="divide-y divide-slate-800/50">
+                        <tr><td class="px-3 py-3 text-slate-500" colspan="4">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="rounded-lg border border-slate-800 bg-slate-950/40 px-4 py-3">
+                <p class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Quick stats</p>
+                <div id="docker-stats" class="text-xs text-slate-500">Loading…</div>
+            </div>
+
+            <pre id="docker-logs" class="hidden max-h-80 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-words"></pre>
+        </div>
+    </div>
+    @endif
+
+    {{-- systemd / journal (via executor / SSH) --}}
+    @if($limits->can('ssh_terminal'))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">systemd</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Service status + journal logs (live via executor).</p>
+            </div>
+            <button type="button" onclick="systemdRefresh()"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors">
+                Refresh
+            </button>
+        </div>
+
+        <div class="px-5 py-4 space-y-3">
+            <div id="systemd-msg" class="hidden text-xs"></div>
+
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Unit</label>
+                    <select id="systemd-unit" class="min-w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="">Loading…</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Lines</label>
+                    <input id="systemd-lines" type="number" min="10" max="2000" value="200"
+                           class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <button type="button" onclick="systemdLoadJournal()"
+                        class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    View journal
+                </button>
+                <button type="button" onclick="systemdToggleStream()"
+                        class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
+                    Live stream
+                </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-lg border border-slate-800">
+                <table class="w-full text-xs">
+                    <thead class="bg-slate-800/40 border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Unit</th>
+                            <th class="px-3 py-2 text-left hidden md:table-cell">Load</th>
+                            <th class="px-3 py-2 text-left">Active</th>
+                            <th class="px-3 py-2 text-left hidden lg:table-cell">Sub</th>
+                            <th class="px-3 py-2 text-left hidden lg:table-cell">Description</th>
+                        </tr>
+                    </thead>
+                    <tbody id="systemd-table" class="divide-y divide-slate-800/50">
+                        <tr><td class="px-3 py-3 text-slate-500" colspan="5">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <pre id="systemd-journal" class="hidden max-h-80 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-words"></pre>
+        </div>
+    </div>
+    @endif
+
+    {{-- Log pattern alerts (Docker logs / systemd journal) --}}
+    @if($limits->can('ssh_terminal'))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Log alerts</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Alert on patterns in Docker logs or systemd journal.</p>
+            </div>
+            <button onclick="document.getElementById('new-log-alert-form').classList.toggle('hidden')"
+                    class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                + Add rule
+            </button>
+        </div>
+
+        <div id="new-log-alert-form" class="hidden border-b border-slate-800 px-5 py-4 bg-slate-950/30">
+            <form method="POST" action="{{ route('log-alerts.store', $server) }}" class="flex flex-wrap items-end gap-3">
+                @csrf
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Source</label>
+                    <select name="source" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="docker">Docker</option>
+                        <option value="systemd">systemd</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Target</label>
+                    <input name="target" placeholder="container name or unit (e.g. app, nginx.service)" required
+                           class="w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Pattern</label>
+                    <input name="pattern" placeholder="e.g. error, panic, OOM" required
+                           class="w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Window (min)</label>
+                    <input name="window_minutes" type="number" min="1" max="60" value="5"
+                           class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Threshold</label>
+                    <input name="threshold_count" type="number" min="1" max="5000" value="1"
+                           class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Cooldown (min)</label>
+                    <input name="cooldown_minutes" type="number" min="5" max="1440" value="30"
+                           class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Notify via</label>
+                    <div class="flex items-center gap-3 py-2">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="notify_email" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Email
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="notify_slack" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Slack
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="notify_discord" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Discord
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    Save
+                </button>
+            </form>
+        </div>
+
+        @php $logRules = $server->logAlertRules ?? collect(); @endphp
+        @if ($logRules->isEmpty())
+            <div class="px-5 py-8 text-center text-sm text-slate-500">No log alert rules yet.</div>
+        @else
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-xs text-slate-500 uppercase tracking-wider border-b border-slate-800 bg-slate-800/40">
+                        <th class="px-5 py-3 text-left">Rule</th>
+                        <th class="px-5 py-3 text-left hidden md:table-cell">Notify</th>
+                        <th class="px-5 py-3 text-left hidden lg:table-cell">Cooldown</th>
+                        <th class="px-5 py-3 text-left hidden lg:table-cell">Last alert</th>
+                        <th class="px-5 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/40">
+                    @foreach ($logRules as $rule)
+                    <tr class="hover:bg-slate-800/20">
+                        <td class="px-5 py-3">
+                            <span class="inline-flex items-center gap-2">
+                                <span class="h-2 w-2 rounded-full {{ $rule->enabled ? 'bg-emerald-400' : 'bg-slate-600' }}"></span>
+                                <code class="text-sm font-medium text-slate-200">
+                                    {{ strtoupper($rule->source) }} {{ $rule->target }} :: "{{ $rule->pattern }}" ({{ $rule->threshold_count }}/{{ $rule->window_minutes }}m)
+                                </code>
+                            </span>
+                        </td>
+                        <td class="px-5 py-3 hidden md:table-cell text-xs text-slate-400">
+                            {{ collect(['email' => $rule->notify_email, 'slack' => $rule->notify_slack, 'discord' => $rule->notify_discord])->filter()->keys()->join(', ') ?: '—' }}
+                        </td>
+                        <td class="px-5 py-3 hidden lg:table-cell text-xs text-slate-500">{{ $rule->cooldown_minutes }}m</td>
+                        <td class="px-5 py-3 hidden lg:table-cell text-xs text-slate-500">{{ $rule->last_alerted_at?->diffForHumans() ?? '—' }}</td>
+                        <td class="px-5 py-3 text-right">
+                            <div class="flex items-center justify-end gap-2">
+                                <form method="POST" action="{{ route('log-alerts.toggle', [$server, $rule]) }}" class="inline">
+                                    @csrf @method('PUT')
+                                    <button type="submit" class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] text-slate-400 hover:text-slate-200 transition-colors">
+                                        {{ $rule->enabled ? 'Pause' : 'Enable' }}
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('log-alerts.destroy', [$server, $rule]) }}"
+                                      onsubmit="return confirm('Delete this log alert rule?')" class="inline">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-red-400 transition-colors">
+                                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </div>
+    @endif
+
     {{-- Alert rules — starter+ --}}
     @if($limits->cannot('alerts'))
         @include('partials.plan-gate', [
@@ -574,6 +824,323 @@
 
 <script>
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+// ── Docker UI (executor / SSH) ────────────────────────────────────────────────
+let dockerContainers = [];
+let dockerStream = null;
+
+function dockerSetMsg(text, kind = 'info') {
+    const el = document.getElementById('docker-msg');
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.className = 'text-xs ' + (kind === 'error' ? 'text-red-300' : kind === 'ok' ? 'text-emerald-300' : 'text-slate-400');
+    el.textContent = text;
+}
+
+function dockerRender() {
+    const sel = document.getElementById('docker-container');
+    const tbody = document.getElementById('docker-table');
+    if (!sel || !tbody) return;
+
+    sel.innerHTML = '';
+    if (!dockerContainers.length) {
+        sel.innerHTML = '<option value="">No containers</option>';
+    } else {
+        dockerContainers.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.name || c.id || '';
+            opt.textContent = (c.name || c.id || 'container') + (c.state ? ` — ${c.state}` : '');
+            sel.appendChild(opt);
+        });
+    }
+
+    tbody.innerHTML = '';
+    if (!dockerContainers.length) {
+        tbody.innerHTML = '<tr><td class="px-3 py-3 text-slate-500" colspan="4">No containers found.</td></tr>';
+        return;
+    }
+
+    dockerContainers.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/20';
+        tr.innerHTML = `
+            <td class="px-3 py-2 text-slate-200 font-mono">${(c.name || '—')}</td>
+            <td class="px-3 py-2 text-slate-500 hidden md:table-cell">${(c.image || '—')}</td>
+            <td class="px-3 py-2 text-slate-400">${(c.state || '—')}</td>
+            <td class="px-3 py-2 text-slate-500 hidden lg:table-cell">${(c.status || '—')}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function dockerRefresh() {
+    dockerSetMsg('Loading containers…');
+    try {
+        const res = await fetch('{{ route('servers.docker.containers', $server) }}', { headers: { 'Accept': 'application/json' }});
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            dockerSetMsg(data.message || 'Failed to load containers.', 'error');
+            return;
+        }
+        if (data.docker === false) {
+            dockerContainers = [];
+            dockerRender();
+            dockerSetMsg('Docker is not installed on this server.', 'error');
+            return;
+        }
+        dockerContainers = data.items || [];
+        dockerRender();
+        dockerSetMsg(`Loaded ${dockerContainers.length} container(s).`, 'ok');
+        dockerRefreshStats();
+    } catch (e) {
+        dockerSetMsg('Failed to load containers.', 'error');
+    }
+}
+
+async function dockerRefreshStats() {
+    const el = document.getElementById('docker-stats');
+    if (!el) return;
+    el.textContent = 'Loading…';
+    try {
+        const res = await fetch('{{ route('servers.docker.stats', $server) }}', { headers: { 'Accept': 'application/json' }});
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            el.textContent = data.message || 'Failed to load stats.';
+            return;
+        }
+        if (data.docker === false) {
+            el.textContent = 'Docker not installed.';
+            return;
+        }
+        const items = data.items || [];
+        if (!items.length) {
+            el.textContent = 'No running containers.';
+            return;
+        }
+        el.innerHTML = items.slice(0, 8).map(i =>
+            `<div class="flex flex-wrap gap-x-3 gap-y-1">
+                <span class="font-mono text-slate-300">${i.name || '—'}</span>
+                <span>cpu ${i.cpu || '—'}</span>
+                <span>mem ${i.mem || '—'}</span>
+                <span class="hidden md:inline">mem ${i.mem_usage || '—'}</span>
+                <span class="hidden lg:inline">net ${i.net_io || '—'}</span>
+                <span class="hidden lg:inline">blk ${i.block_io || '—'}</span>
+            </div>`
+        ).join('');
+    } catch {
+        el.textContent = 'Failed to load stats.';
+    }
+}
+
+async function dockerLoadLogs() {
+    const sel = document.getElementById('docker-container');
+    const lines = document.getElementById('docker-lines');
+    const out = document.getElementById('docker-logs');
+    if (!sel || !lines || !out) return;
+    if (!sel.value) {
+        dockerSetMsg('Pick a container first.', 'error');
+        return;
+    }
+    out.classList.remove('hidden');
+    out.textContent = 'Loading logs…';
+    try {
+        const url = new URL('{{ route('servers.docker.logs', $server) }}', window.location.origin);
+        url.searchParams.set('container', sel.value);
+        url.searchParams.set('lines', lines.value || '200');
+        const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            out.textContent = data.message || 'Failed to load logs.';
+            return;
+        }
+        out.textContent = data.logs || '';
+    } catch {
+        out.textContent = 'Failed to load logs.';
+    }
+}
+
+function dockerToggleStream() {
+    const sel = document.getElementById('docker-container');
+    const lines = document.getElementById('docker-lines');
+    const out = document.getElementById('docker-logs');
+    if (!sel || !lines || !out) return;
+
+    if (dockerStream) {
+        dockerStream.close();
+        dockerStream = null;
+        dockerSetMsg('Live stream stopped.', 'info');
+        return;
+    }
+    if (!sel.value) {
+        dockerSetMsg('Pick a container first.', 'error');
+        return;
+    }
+
+    out.classList.remove('hidden');
+    out.textContent = '';
+    dockerSetMsg('Starting live stream…');
+
+    const url = new URL('{{ route('servers.docker.logs.stream', $server) }}', window.location.origin);
+    url.searchParams.set('container', sel.value);
+    url.searchParams.set('tail', lines.value || '200');
+    dockerStream = new EventSource(url.toString());
+
+    dockerStream.addEventListener('info', (e) => {
+        dockerSetMsg(e.data || 'Streaming…', 'ok');
+    });
+    dockerStream.addEventListener('data', (e) => {
+        out.textContent += (e.data ?? '') + "\n";
+        out.scrollTop = out.scrollHeight;
+    });
+    dockerStream.addEventListener('error', () => {
+        dockerSetMsg('Live stream error (check executor).', 'error');
+        dockerStream?.close();
+        dockerStream = null;
+    });
+}
+
+setTimeout(() => dockerRefresh(), 300);
+
+// ── systemd UI (executor / SSH) ───────────────────────────────────────────────
+let systemdUnits = [];
+let systemdStream = null;
+function systemdSetMsg(text, kind = 'info') {
+    const el = document.getElementById('systemd-msg');
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.className = 'text-xs ' + (kind === 'error' ? 'text-red-300' : kind === 'ok' ? 'text-emerald-300' : 'text-slate-400');
+    el.textContent = text;
+}
+
+function systemdRender() {
+    const sel = document.getElementById('systemd-unit');
+    const tbody = document.getElementById('systemd-table');
+    if (!sel || !tbody) return;
+
+    sel.innerHTML = '';
+    if (!systemdUnits.length) {
+        sel.innerHTML = '<option value="">No units</option>';
+    } else {
+        systemdUnits.forEach(u => {
+            const opt = document.createElement('option');
+            opt.value = u.unit || '';
+            opt.textContent = u.unit || 'unit';
+            sel.appendChild(opt);
+        });
+    }
+
+    tbody.innerHTML = '';
+    if (!systemdUnits.length) {
+        tbody.innerHTML = '<tr><td class="px-3 py-3 text-slate-500" colspan="5">No services found.</td></tr>';
+        return;
+    }
+
+    systemdUnits.slice(0, 80).forEach(u => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/20';
+        const activeColor = (u.active === 'active') ? 'text-emerald-300' : (u.active === 'failed' ? 'text-red-300' : 'text-slate-400');
+        tr.innerHTML = `
+            <td class="px-3 py-2 text-slate-200 font-mono">${u.unit || '—'}</td>
+            <td class="px-3 py-2 text-slate-500 hidden md:table-cell">${u.load || '—'}</td>
+            <td class="px-3 py-2 ${activeColor}">${u.active || '—'}</td>
+            <td class="px-3 py-2 text-slate-500 hidden lg:table-cell">${u.sub || '—'}</td>
+            <td class="px-3 py-2 text-slate-500 hidden lg:table-cell">${u.desc || '—'}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function systemdRefresh() {
+    systemdSetMsg('Loading services…');
+    try {
+        const res = await fetch('{{ route('servers.systemd.services', $server) }}', { headers: { 'Accept': 'application/json' }});
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            systemdSetMsg(data.message || 'Failed to load services.', 'error');
+            return;
+        }
+        if (data.systemd === false) {
+            systemdUnits = [];
+            systemdRender();
+            systemdSetMsg('systemd is not available on this server.', 'error');
+            return;
+        }
+        systemdUnits = data.items || [];
+        systemdRender();
+        systemdSetMsg(`Loaded ${systemdUnits.length} services.`, 'ok');
+    } catch {
+        systemdSetMsg('Failed to load services.', 'error');
+    }
+}
+
+async function systemdLoadJournal() {
+    const sel = document.getElementById('systemd-unit');
+    const lines = document.getElementById('systemd-lines');
+    const out = document.getElementById('systemd-journal');
+    if (!sel || !lines || !out) return;
+    if (!sel.value) {
+        systemdSetMsg('Pick a unit first.', 'error');
+        return;
+    }
+    out.classList.remove('hidden');
+    out.textContent = 'Loading journal…';
+    try {
+        const url = new URL('{{ route('servers.systemd.journal', $server) }}', window.location.origin);
+        url.searchParams.set('unit', sel.value);
+        url.searchParams.set('lines', lines.value || '200');
+        const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            out.textContent = data.message || 'Failed to load journal.';
+            return;
+        }
+        out.textContent = data.logs || '';
+    } catch {
+        out.textContent = 'Failed to load journal.';
+    }
+}
+
+function systemdToggleStream() {
+    const sel = document.getElementById('systemd-unit');
+    const lines = document.getElementById('systemd-lines');
+    const out = document.getElementById('systemd-journal');
+    if (!sel || !lines || !out) return;
+
+    if (systemdStream) {
+        systemdStream.close();
+        systemdStream = null;
+        systemdSetMsg('Live stream stopped.', 'info');
+        return;
+    }
+    if (!sel.value) {
+        systemdSetMsg('Pick a unit first.', 'error');
+        return;
+    }
+
+    out.classList.remove('hidden');
+    out.textContent = '';
+    systemdSetMsg('Starting live stream…');
+
+    const url = new URL('{{ route('servers.systemd.journal.stream', $server) }}', window.location.origin);
+    url.searchParams.set('unit', sel.value);
+    url.searchParams.set('lines', lines.value || '200');
+    systemdStream = new EventSource(url.toString());
+
+    systemdStream.addEventListener('info', (e) => {
+        systemdSetMsg(e.data || 'Streaming…', 'ok');
+    });
+    systemdStream.addEventListener('data', (e) => {
+        out.textContent += (e.data ?? '') + "\n";
+        out.scrollTop = out.scrollHeight;
+    });
+    systemdStream.addEventListener('error', () => {
+        systemdSetMsg('Live stream error (check executor).', 'error');
+        systemdStream?.close();
+        systemdStream = null;
+    });
+}
+
+setTimeout(() => systemdRefresh(), 400);
 
 // ── Collect metrics on demand ────────────────────────────────────────────────
 async function collectNow() {
