@@ -245,11 +245,15 @@
                     <tr class="border-b border-slate-800 bg-slate-800/50">
                         <th class="px-2 py-1 text-left text-slate-400">Time</th>
                         <th class="px-2 py-1 text-right text-emerald-400">CPU %</th>
+                        <th class="px-2 py-1 text-right text-slate-400">IOwait</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Steal</th>
                         <th class="px-2 py-1 text-right text-sky-400">RAM %</th>
                         <th class="px-2 py-1 text-right text-amber-400">Disk %</th>
                         <th class="px-2 py-1 text-right text-slate-400">RAM MB</th>
                         <th class="px-2 py-1 text-right text-slate-400">Disk GB</th>
                         <th class="px-2 py-1 text-right text-slate-400">Load</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Net KB/s</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Disk KB/s</th>
                     </tr>
                 </thead>
                 <tbody id="raw-readings-body">
@@ -257,16 +261,53 @@
                     <tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
                         <td class="px-2 py-1 text-slate-500">{{ $m->recorded_at->format('H:i:s') }}</td>
                         <td class="px-2 py-1 text-right {{ $m->cpu_percent >= 85 ? 'text-red-400' : 'text-emerald-400' }}">{{ round($m->cpu_percent, 1) }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ $m->cpu_iowait_percent !== null ? round($m->cpu_iowait_percent, 1) : '—' }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ $m->cpu_steal_percent !== null ? round($m->cpu_steal_percent, 1) : '—' }}</td>
                         <td class="px-2 py-1 text-right {{ $m->ramPercent() >= 85 ? 'text-red-400' : 'text-sky-400' }}">{{ round($m->ramPercent(), 1) }}</td>
                         <td class="px-2 py-1 text-right {{ $m->diskPercent() >= 85 ? 'text-red-400' : 'text-amber-400' }}">{{ round($m->diskPercent(), 1) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ round($m->ram_used_mb) }} / {{ round($m->ram_total_mb) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ round($m->disk_used_gb, 1) }} / {{ round($m->disk_total_gb, 1) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ $m->load_avg }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">
+                            @if($m->net_rx_kbps !== null || $m->net_tx_kbps !== null)
+                                {{ round((float) ($m->net_rx_kbps ?? 0), 1) }}↓ / {{ round((float) ($m->net_tx_kbps ?? 0), 1) }}↑
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td class="px-2 py-1 text-right text-slate-400">
+                            @if($m->disk_read_kbps !== null || $m->disk_write_kbps !== null)
+                                {{ round((float) ($m->disk_read_kbps ?? 0), 1) }}R / {{ round((float) ($m->disk_write_kbps ?? 0), 1) }}W
+                            @else
+                                —
+                            @endif
+                        </td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
+    </div>
+    @endif
+
+    {{-- I/O history --}}
+    @if ($latestMetric)
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <p class="text-xs font-medium text-slate-400">I/O (last hour)</p>
+                <p class="text-[10px] text-slate-600 mt-0.5">
+                    <span class="text-fuchsia-400">— Net RX/TX</span>
+                    <span class="ml-2 text-cyan-400">— Disk R/W</span>
+                    <span class="ml-2 text-slate-500">IOwait {{ $latestMetric->cpu_iowait_percent !== null ? round($latestMetric->cpu_iowait_percent,1) : '—' }}%</span>
+                    <span class="ml-2 text-slate-500">Steal {{ $latestMetric->cpu_steal_percent !== null ? round($latestMetric->cpu_steal_percent,1) : '—' }}%</span>
+                </p>
+            </div>
+        </div>
+        <div class="relative h-28 w-full">
+            <canvas id="iochart" class="w-full h-full"></canvas>
+        </div>
+        <p class="mt-1 text-[10px] text-slate-600 text-right">Auto-refreshes every 60s</p>
     </div>
     @endif
 
@@ -366,6 +407,16 @@
                     <input id="docker-lines" type="number" min="10" max="5000" value="200"
                            class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Since (min)</label>
+                    <input id="docker-since" type="number" min="1" max="1440" value="60"
+                           class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Filter</label>
+                    <input id="docker-filter" placeholder="optional"
+                           class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
                 <button type="button" onclick="dockerLoadLogs()"
                         class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                     View logs
@@ -374,6 +425,10 @@
                         class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Live stream
                 </button>
+                <a id="docker-download" href="#"
+                   class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
+                    Download
+                </a>
             </div>
 
             <div class="overflow-x-auto rounded-lg border border-slate-800">
@@ -431,6 +486,16 @@
                     <input id="systemd-lines" type="number" min="10" max="2000" value="200"
                            class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Since (min)</label>
+                    <input id="systemd-since" type="number" min="1" max="10080" value="240"
+                           class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Filter</label>
+                    <input id="systemd-filter" placeholder="optional"
+                           class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
                 <button type="button" onclick="systemdLoadJournal()"
                         class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                     View journal
@@ -439,6 +504,10 @@
                         class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Live stream
                 </button>
+                <a id="systemd-download" href="#"
+                   class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
+                    Download
+                </a>
             </div>
 
             <div class="overflow-x-auto rounded-lg border border-slate-800">
@@ -624,6 +693,12 @@
                         <option value="cpu">CPU</option>
                         <option value="ram">RAM</option>
                         <option value="disk">Disk</option>
+                        <option value="cpu_iowait">CPU IOwait</option>
+                        <option value="cpu_steal">CPU Steal</option>
+                        <option value="net_rx">Net RX (KB/s)</option>
+                        <option value="net_tx">Net TX (KB/s)</option>
+                        <option value="disk_read">Disk Read (KB/s)</option>
+                        <option value="disk_write">Disk Write (KB/s)</option>
                     </select>
                 </div>
                 <div class="space-y-1">
@@ -636,6 +711,11 @@
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Threshold %</label>
                     <input name="threshold" type="number" min="1" max="99" value="80" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Threshold value</label>
+                    <input name="threshold_value" type="number" min="0" step="0.1" value="" placeholder="(optional)"
+                           class="w-28 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Window (min)</label>
@@ -935,6 +1015,9 @@ async function dockerRefreshStats() {
 async function dockerLoadLogs() {
     const sel = document.getElementById('docker-container');
     const lines = document.getElementById('docker-lines');
+    const since = document.getElementById('docker-since');
+    const filter = document.getElementById('docker-filter');
+    const dl = document.getElementById('docker-download');
     const out = document.getElementById('docker-logs');
     if (!sel || !lines || !out) return;
     if (!sel.value) {
@@ -947,6 +1030,8 @@ async function dockerLoadLogs() {
         const url = new URL('{{ route('servers.docker.logs', $server) }}', window.location.origin);
         url.searchParams.set('container', sel.value);
         url.searchParams.set('lines', lines.value || '200');
+        if (since && since.value) url.searchParams.set('since_minutes', since.value);
+        if (filter && filter.value) url.searchParams.set('filter', filter.value);
         const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -954,6 +1039,14 @@ async function dockerLoadLogs() {
             return;
         }
         out.textContent = data.logs || '';
+        if (dl) {
+            const dlUrl = new URL('{{ route('servers.docker.logs.download', $server) }}', window.location.origin);
+            dlUrl.searchParams.set('container', sel.value);
+            dlUrl.searchParams.set('lines', lines.value || '500');
+            if (since && since.value) dlUrl.searchParams.set('since_minutes', since.value);
+            if (filter && filter.value) dlUrl.searchParams.set('filter', filter.value);
+            dl.href = dlUrl.toString();
+        }
     } catch {
         out.textContent = 'Failed to load logs.';
     }
@@ -1076,6 +1169,9 @@ async function systemdRefresh() {
 async function systemdLoadJournal() {
     const sel = document.getElementById('systemd-unit');
     const lines = document.getElementById('systemd-lines');
+    const since = document.getElementById('systemd-since');
+    const filter = document.getElementById('systemd-filter');
+    const dl = document.getElementById('systemd-download');
     const out = document.getElementById('systemd-journal');
     if (!sel || !lines || !out) return;
     if (!sel.value) {
@@ -1088,6 +1184,8 @@ async function systemdLoadJournal() {
         const url = new URL('{{ route('servers.systemd.journal', $server) }}', window.location.origin);
         url.searchParams.set('unit', sel.value);
         url.searchParams.set('lines', lines.value || '200');
+        if (since && since.value) url.searchParams.set('since_minutes', since.value);
+        if (filter && filter.value) url.searchParams.set('filter', filter.value);
         const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -1095,6 +1193,14 @@ async function systemdLoadJournal() {
             return;
         }
         out.textContent = data.logs || '';
+        if (dl) {
+            const dlUrl = new URL('{{ route('servers.systemd.journal.download', $server) }}', window.location.origin);
+            dlUrl.searchParams.set('unit', sel.value);
+            dlUrl.searchParams.set('lines', lines.value || '500');
+            if (since && since.value) dlUrl.searchParams.set('since_minutes', since.value);
+            if (filter && filter.value) dlUrl.searchParams.set('filter', filter.value);
+            dl.href = dlUrl.toString();
+        }
     } catch {
         out.textContent = 'Failed to load journal.';
     }
@@ -1276,6 +1382,13 @@ async function runServerQuickCommand(action) {
 @endphp
 (function() {
     let currentData = {!! json_encode($sparkData) !!};
+    let currentIoData = currentData.map(d => ({
+        ts: d.ts,
+        net_rx: 0,
+        net_tx: 0,
+        disk_read: 0,
+        disk_write: 0,
+    }));
 
     // Convert data series → {x,y} pixel coordinates, auto-scaled to data range
     function toPoints(data, key, w, h, pad) {
@@ -1392,8 +1505,60 @@ async function runServerQuickCommand(action) {
         }
     }
 
+    function drawIoChart(data) {
+        const canvas = document.getElementById('iochart');
+        if (!canvas) return;
+        const dpr  = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width  = rect.width  * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const W   = rect.width, H = rect.height;
+        const pad = { top: 8, right: 4, bottom: 4, left: 4 };
+        const w   = W - pad.left - pad.right;
+        const h   = H - pad.top  - pad.bottom;
+        if (!data.length) return;
+
+        // Grid
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth   = 1;
+        [0.25, 0.5, 0.75].forEach(frac => {
+            const y = pad.top + h * frac;
+            ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + w, y); ctx.stroke();
+        });
+
+        function drawSeries(key, strokeColor, fillColor) {
+            const pts = toPoints(data, key, w, h, pad);
+            if (!pts.length) return;
+            const bottom = pad.top + h;
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.lineTo(pts[pts.length - 1].x, bottom);
+            ctx.lineTo(pts[0].x, bottom);
+            ctx.closePath();
+            ctx.fillStyle = fillColor;
+            ctx.fill();
+
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth   = 2;
+            ctx.lineJoin    = 'round';
+            ctx.lineCap     = 'round';
+            ctx.stroke();
+        }
+
+        // Net rx/tx and disk r/w (KB/s)
+        drawSeries('disk_write', '#06b6d4', 'rgba(6,182,212,0.06)');
+        drawSeries('disk_read',  '#22d3ee', 'rgba(34,211,238,0.08)');
+        drawSeries('net_tx',     '#a855f7', 'rgba(168,85,247,0.06)');
+        drawSeries('net_rx',     '#d946ef', 'rgba(217,70,239,0.08)');
+    }
+
     drawChart(currentData);
-    window.addEventListener('resize', () => drawChart(currentData));
+    drawIoChart(currentIoData);
+    window.addEventListener('resize', () => { drawChart(currentData); drawIoChart(currentIoData); });
 
     // Live gauge + chart auto-refresh every 60 s
     async function refreshMetrics() {
@@ -1403,6 +1568,13 @@ async function runServerQuickCommand(action) {
             if (!data.length) return;
             currentData = data; // keep in sync for resize redraws
             const latest = data[data.length - 1];
+            currentIoData = data.map(d => ({
+                ts: (d.ts || '').toString().slice(11,16),
+                net_rx: parseFloat(d.net_rx_kbps || 0),
+                net_tx: parseFloat(d.net_tx_kbps || 0),
+                disk_read: parseFloat(d.disk_read_kbps || 0),
+                disk_write: parseFloat(d.disk_write_kbps || 0),
+            }));
 
             function bar(id, pct) {
                 const el = document.getElementById(id);
@@ -1431,6 +1603,7 @@ async function runServerQuickCommand(action) {
             if (countEl) countEl.textContent = data.length + ' reading' + (data.length !== 1 ? 's' : '');
 
             drawChart(data);
+            drawIoChart(currentIoData);
         } catch {}
         setTimeout(refreshMetrics, 60_000);
     }

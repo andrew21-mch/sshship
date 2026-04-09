@@ -215,6 +215,8 @@ class ServerWebController extends Controller
             ->map(fn ($m) => [
                 'ts'            => $m->recorded_at->toIso8601String(),
                 'cpu'           => round($m->cpu_percent ?? 0, 1),
+                'cpu_iowait'    => round($m->cpu_iowait_percent ?? 0, 1),
+                'cpu_steal'     => round($m->cpu_steal_percent ?? 0, 1),
                 'ram_pct'       => $m->ramPercent(),
                 'disk_pct'      => $m->diskPercent(),
                 'ram_used_mb'   => $m->ram_used_mb,
@@ -225,6 +227,10 @@ class ServerWebController extends Controller
                 'disk_total_gb' => $m->disk_total_gb,
                 'inode_pct'     => $m->inode_used_percent,
                 'load'          => $m->load_avg,
+                'net_rx_kbps'   => $m->net_rx_kbps,
+                'net_tx_kbps'   => $m->net_tx_kbps,
+                'disk_read_kbps'  => $m->disk_read_kbps,
+                'disk_write_kbps' => $m->disk_write_kbps,
             ]);
 
         return response()->json($metrics);
@@ -344,14 +350,21 @@ BASH;
         $data = $request->validate([
             'container' => ['required', 'string', 'max:200'],
             'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'filter' => ['nullable', 'string', 'max:200'],
         ]);
 
         $container = $data['container'];
         $lines = (int) ($data['lines'] ?? 200);
+        $since = (int) ($data['since_minutes'] ?? 0);
+        $filter = trim((string) ($data['filter'] ?? ''));
+
+        $sinceArg = $since > 0 ? ' --since '.escapeshellarg("{$since}m") : '';
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
 
         $script = "set -euo pipefail\n".
             "if ! command -v docker >/dev/null 2>&1; then echo 'NO_DOCKER=1'; exit 0; fi\n".
-            "docker logs --tail ".((int) $lines)." ".escapeshellarg($container)." 2>&1 || true\n";
+            "docker logs{$sinceArg} --tail ".((int) $lines)." ".escapeshellarg($container)." 2>&1{$pipe}\n";
 
         $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
         if (!($res['ok'] ?? false)) {
@@ -364,6 +377,40 @@ BASH;
         }
 
         return response()->json(['ok' => true, 'docker' => true, 'logs' => $out]);
+    }
+
+    public function dockerLogsDownload(Request $request, Server $server): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'container' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $container = $data['container'];
+        $lines = (int) ($data['lines'] ?? 500);
+        $since = (int) ($data['since_minutes'] ?? 0);
+        $filter = trim((string) ($data['filter'] ?? ''));
+
+        $sinceArg = $since > 0 ? ' --since '.escapeshellarg("{$since}m") : '';
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v docker >/dev/null 2>&1; then echo 'Docker not installed.'; exit 0; fi\n".
+            "docker logs{$sinceArg} --tail ".((int) $lines)." ".escapeshellarg($container)." 2>&1{$pipe}\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 60);
+        $content = (string) ($res['output'] ?? '');
+
+        $filename = 'docker-'.$container.'-logs.txt';
+        $filename = preg_replace('/[^a-zA-Z0-9._-]+/', '_', $filename) ?: 'docker-logs.txt';
+
+        return response()->streamDownload(function () use ($content) {
+            echo $content;
+        }, $filename, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     public function dockerStatsJson(Request $request, Server $server): JsonResponse
@@ -457,14 +504,21 @@ BASH;
         $data = $request->validate([
             'unit' => ['required', 'string', 'max:200'],
             'lines' => ['nullable', 'integer', 'min:10', 'max:2000'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:10080'],
+            'filter' => ['nullable', 'string', 'max:200'],
         ]);
 
         $unit = $data['unit'];
         $lines = (int) ($data['lines'] ?? 200);
+        $since = (int) ($data['since_minutes'] ?? 0);
+        $filter = trim((string) ($data['filter'] ?? ''));
+
+        $sinceArg = $since > 0 ? ' --since '.escapeshellarg("{$since} minutes ago") : '';
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
 
         $script = "set -euo pipefail\n".
             "if ! command -v journalctl >/dev/null 2>&1; then echo 'NO_JOURNAL=1'; exit 0; fi\n".
-            "journalctl -u ".escapeshellarg($unit)." --no-pager -n ".((int) $lines)." 2>&1 || true\n";
+            "journalctl -u ".escapeshellarg($unit)." --no-pager -n ".((int) $lines).$sinceArg." 2>&1{$pipe}\n";
 
         $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
         if (!($res['ok'] ?? false)) {
@@ -477,6 +531,40 @@ BASH;
         }
 
         return response()->json(['ok' => true, 'journal' => true, 'logs' => $out]);
+    }
+
+    public function systemdJournalDownload(Request $request, Server $server): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'unit' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:10080'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $unit = $data['unit'];
+        $lines = (int) ($data['lines'] ?? 500);
+        $since = (int) ($data['since_minutes'] ?? 0);
+        $filter = trim((string) ($data['filter'] ?? ''));
+
+        $sinceArg = $since > 0 ? ' --since '.escapeshellarg("{$since} minutes ago") : '';
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v journalctl >/dev/null 2>&1; then echo 'journalctl not available.'; exit 0; fi\n".
+            "journalctl -u ".escapeshellarg($unit)." --no-pager -n ".((int) $lines).$sinceArg." 2>&1{$pipe}\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 60);
+        $content = (string) ($res['output'] ?? '');
+
+        $filename = 'journal-'.$unit.'.txt';
+        $filename = preg_replace('/[^a-zA-Z0-9._-]+/', '_', $filename) ?: 'journal.txt';
+
+        return response()->streamDownload(function () use ($content) {
+            echo $content;
+        }, $filename, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     public function dockerLogsStream(Request $request, Server $server): StreamedResponse

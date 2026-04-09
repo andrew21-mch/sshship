@@ -11,8 +11,10 @@ class ServerMetric extends Model
 
     protected $fillable = [
         'server_id', 'cpu_percent', 'ram_used_mb', 'ram_total_mb',
+        'cpu_iowait_percent', 'cpu_steal_percent',
         'swap_used_mb', 'swap_total_mb',
         'disk_used_gb', 'disk_total_gb', 'load_avg', 'recorded_at',
+        'net_rx_kbps', 'net_tx_kbps', 'disk_read_kbps', 'disk_write_kbps',
         'inode_used_percent',
         'filesystems', 'top_processes', 'failed_services',
     ];

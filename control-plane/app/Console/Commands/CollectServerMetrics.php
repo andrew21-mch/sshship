@@ -22,18 +22,26 @@ class CollectServerMetrics extends Command
     private const SCRIPT = <<<'BASH'
 set -euo pipefail
 
-# CPU — delta between two /proc/stat samples 1 second apart (actual current usage)
+# CPU — delta between two /proc/stat samples 1 second apart (actual current usage + iowait + steal)
 get_cpu_stat() { awk '/^cpu /{print $2" "$3" "$4" "$5" "$6" "$7" "$8; exit}' /proc/stat; }
 S1=$(get_cpu_stat)
 sleep 1
 S2=$(get_cpu_stat)
-CPU=$(awk -v s1="$S1" -v s2="$S2" 'BEGIN{
+CPU_OUT=$(awk -v s1="$S1" -v s2="$S2" 'BEGIN{
     n=split(s1,a," "); split(s2,b," ")
     dt=0; for(i=1;i<=n;i++) dt+=(b[i]-a[i])
-    di=b[4]-a[4]
+    di=b[4]-a[4]   # idle
+    dw=b[5]-a[5]   # iowait
+    ds=b[7]-a[7]   # steal
     if(dt<=0) { printf "0.0"; exit }
-    printf "%.1f", (1-(di/dt))*100
+    cpu=(1-(di/dt))*100
+    iw=(dw/dt)*100
+    st=(ds/dt)*100
+    printf "%.1f %.1f %.1f", cpu, iw, st
 }')
+CPU=$(echo "$CPU_OUT" | awk '{print $1}')
+CPU_IOWAIT=$(echo "$CPU_OUT" | awk '{print $2}')
+CPU_STEAL=$(echo "$CPU_OUT" | awk '{print $3}')
 
 # RAM — "used" = total - free - buffers - cache (actual application usage)
 RAM_USED=$(free -m | awk '/^Mem:/{print $3}')
@@ -53,7 +61,45 @@ INODE_USED_PCT=$(df -i / | awk 'NR==2{gsub("%","",$5); print $5}')
 # Load averages
 LOAD=$(awk '{print $1" "$2" "$3}' /proc/loadavg)
 
+# Network rx/tx KB/s (all non-loopback interfaces combined)
+NET_RX_BYTES=$(awk -F'[: ]+' 'NR>2 && $1 !~ /^lo$/ && $1 != "" {rx+=$3} END{print rx+0}' /proc/net/dev)
+NET_TX_BYTES=$(awk -F'[: ]+' 'NR>2 && $1 !~ /^lo$/ && $1 != "" {tx+=$11} END{print tx+0}' /proc/net/dev)
+
+# Disk read/write KB/s (all physical devices)
+DISK_READ_SECT=$(awk '($3 ~ /^(sd|vd|xvd|nvme)[a-z0-9]+$/){r+=$6; w+=$10} END{print r+0" "w+0}' /proc/diskstats)
+DISK_R_SECT=$(echo "$DISK_READ_SECT" | awk '{print $1}')
+DISK_W_SECT=$(echo "$DISK_READ_SECT" | awk '{print $2}')
+
+PREV=/tmp/sshship-metrics-prev
+NOW=$(date +%s)
+if [ -f "$PREV" ]; then
+  . "$PREV" || true
+fi
+
+DT=1
+if [ -n "${TS:-}" ]; then
+  DT=$((NOW-TS))
+  if [ "$DT" -le 0 ]; then DT=1; fi
+fi
+
+NET_RX_KBPS=$(awk -v cur="$NET_RX_BYTES" -v prev="${NET_RX_BYTES_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/1024}')
+NET_TX_KBPS=$(awk -v cur="$NET_TX_BYTES" -v prev="${NET_TX_BYTES_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/1024}')
+
+# sectors are typically 512 bytes → KB/s = sectors*512/dt/1024 = sectors/2/dt
+DISK_READ_KBPS=$(awk -v cur="$DISK_R_SECT" -v prev="${DISK_R_SECT_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/2}')
+DISK_WRITE_KBPS=$(awk -v cur="$DISK_W_SECT" -v prev="${DISK_W_SECT_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/2}')
+
+cat > "$PREV" <<EOF
+TS=$NOW
+NET_RX_BYTES_PREV=$NET_RX_BYTES
+NET_TX_BYTES_PREV=$NET_TX_BYTES
+DISK_R_SECT_PREV=$DISK_R_SECT
+DISK_W_SECT_PREV=$DISK_W_SECT
+EOF
+
 echo "CPU=$CPU"
+echo "CPU_IOWAIT=$CPU_IOWAIT"
+echo "CPU_STEAL=$CPU_STEAL"
 echo "RAM_USED=$RAM_USED"
 echo "RAM_TOTAL=$RAM_TOTAL"
 echo "SWAP_USED=$SWAP_USED"
@@ -62,6 +108,10 @@ echo "DISK_USED=$DISK_USED"
 echo "DISK_TOTAL=$DISK_TOTAL"
 echo "INODE_USED_PCT=$INODE_USED_PCT"
 echo "LOAD=$LOAD"
+echo "NET_RX_KBPS=$NET_RX_KBPS"
+echo "NET_TX_KBPS=$NET_TX_KBPS"
+echo "DISK_READ_KBPS=$DISK_READ_KBPS"
+echo "DISK_WRITE_KBPS=$DISK_WRITE_KBPS"
 
 # Structured extras (base64 so we can keep them single-line)
 FS_B64=$(df -P -BG -x tmpfs -x devtmpfs | tail -n +2 | base64 -w0 || true)
@@ -123,6 +173,8 @@ BASH;
             ServerMetric::create([
                 'server_id'     => $server->id,
                 'cpu_percent'   => is_numeric($data['CPU']        ?? null) ? (float) $data['CPU']        : null,
+                'cpu_iowait_percent' => is_numeric($data['CPU_IOWAIT'] ?? null) ? (float) $data['CPU_IOWAIT'] : null,
+                'cpu_steal_percent'  => is_numeric($data['CPU_STEAL']  ?? null) ? (float) $data['CPU_STEAL']  : null,
                 'ram_used_mb'   => is_numeric($data['RAM_USED']   ?? null) ? (float) $data['RAM_USED']   : null,
                 'ram_total_mb'  => is_numeric($data['RAM_TOTAL']  ?? null) ? (float) $data['RAM_TOTAL']  : null,
                 'swap_used_mb'  => is_numeric($data['SWAP_USED']  ?? null) ? (float) $data['SWAP_USED']  : null,
@@ -131,19 +183,31 @@ BASH;
                 'disk_total_gb' => is_numeric($data['DISK_TOTAL'] ?? null) ? (float) $data['DISK_TOTAL'] : null,
                 'inode_used_percent' => is_numeric($data['INODE_USED_PCT'] ?? null) ? (float) $data['INODE_USED_PCT'] : null,
                 'load_avg'      => $data['LOAD'] ?? null,
+                'net_rx_kbps'   => is_numeric($data['NET_RX_KBPS'] ?? null) ? (float) $data['NET_RX_KBPS'] : null,
+                'net_tx_kbps'   => is_numeric($data['NET_TX_KBPS'] ?? null) ? (float) $data['NET_TX_KBPS'] : null,
+                'disk_read_kbps'  => is_numeric($data['DISK_READ_KBPS'] ?? null) ? (float) $data['DISK_READ_KBPS'] : null,
+                'disk_write_kbps' => is_numeric($data['DISK_WRITE_KBPS'] ?? null) ? (float) $data['DISK_WRITE_KBPS'] : null,
                 'filesystems'   => $this->parseFilesystemsB64($data['FS_B64'] ?? null),
                 'top_processes' => $this->parseTopB64($data['TOP_B64'] ?? null),
                 'failed_services' => $this->parseFailedServicesB64($data['FAILED_B64'] ?? null),
                 'recorded_at'   => now(),
             ]);
 
+            $created = ServerMetric::query()->where('server_id', $server->id)->latest('id')->first();
+
             $this->line("  [ok] #{$server->id} {$server->name}  — CPU: ".($data['CPU'] ?? '?').'%  RAM: '.($data['RAM_USED'] ?? '?').'MB');
 
             // Check alert rules
             $metricValues = [
                 'cpu'  => is_numeric($data['CPU'] ?? null) ? (float) $data['CPU'] : null,
-                'ram'  => ($metric = ServerMetric::latest('recorded_at')->where('server_id', $server->id)->first()) ? $metric->ramPercent() : null,
-                'disk' => $metric ? $metric->diskPercent() : null,
+                'ram'  => $created ? $created->ramPercent() : null,
+                'disk' => $created ? $created->diskPercent() : null,
+                'cpu_iowait' => $created?->cpu_iowait_percent,
+                'cpu_steal' => $created?->cpu_steal_percent,
+                'net_rx' => $created?->net_rx_kbps,
+                'net_tx' => $created?->net_tx_kbps,
+                'disk_read' => $created?->disk_read_kbps,
+                'disk_write' => $created?->disk_write_kbps,
             ];
             $this->checkAlerts($server, $metricValues, $notifications);
         } catch (\Throwable $e) {

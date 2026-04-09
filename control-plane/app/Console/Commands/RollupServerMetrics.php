@@ -63,6 +63,13 @@ class RollupServerMetrics extends Command
         $inodeVals = $samples->pluck('inode_used_percent')->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
         $inodeAvg = $inodeVals->isNotEmpty() ? (float) round($inodeVals->avg(), 2) : null;
 
+        $netRxVals = $samples->pluck('net_rx_kbps')->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+        $netTxVals = $samples->pluck('net_tx_kbps')->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+        $diskReadVals = $samples->pluck('disk_read_kbps')->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+        $diskWriteVals = $samples->pluck('disk_write_kbps')->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+        $iowaitVals = $samples->pluck('cpu_iowait_percent')->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+        $stealVals = $samples->pluck('cpu_steal_percent')->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+
         ServerMetricRollup::updateOrCreate(
             [
                 'server_id' => $serverId,
@@ -76,6 +83,16 @@ class RollupServerMetrics extends Command
                 'disk_avg' => $diskAvg,
                 'swap_avg' => $swapAvg,
                 'inode_avg' => $inodeAvg,
+                'net_rx_avg' => $netRxVals->isNotEmpty() ? (float) round($netRxVals->avg(), 2) : null,
+                'net_tx_avg' => $netTxVals->isNotEmpty() ? (float) round($netTxVals->avg(), 2) : null,
+                'disk_read_avg' => $diskReadVals->isNotEmpty() ? (float) round($diskReadVals->avg(), 2) : null,
+                'disk_write_avg' => $diskWriteVals->isNotEmpty() ? (float) round($diskWriteVals->avg(), 2) : null,
+                'iowait_avg' => $iowaitVals->isNotEmpty() ? (float) round($iowaitVals->avg(), 2) : null,
+                'steal_avg' => $stealVals->isNotEmpty() ? (float) round($stealVals->avg(), 2) : null,
+                'net_rx_max' => $netRxVals->isNotEmpty() ? (float) round($netRxVals->max(), 2) : null,
+                'net_tx_max' => $netTxVals->isNotEmpty() ? (float) round($netTxVals->max(), 2) : null,
+                'disk_read_max' => $diskReadVals->isNotEmpty() ? (float) round($diskReadVals->max(), 2) : null,
+                'disk_write_max' => $diskWriteVals->isNotEmpty() ? (float) round($diskWriteVals->max(), 2) : null,
                 'samples' => $samples->count(),
             ]
         );
