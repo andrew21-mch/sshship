@@ -38,6 +38,7 @@
 <body class="h-full min-w-0 overflow-x-hidden bg-slate-950 text-slate-50 antialiased">
 @include('partials.stackpilot-toast')
 @include('partials.env-banner')
+@include('partials.global-loader')
 
     {{-- Marketing navbar --}}
     <header class="fixed inset-x-0 top-0 z-50 border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-md">
