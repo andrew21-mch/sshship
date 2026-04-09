@@ -81,11 +81,15 @@
                                 <p class="mt-1 text-[10px] text-slate-600">24h history</p>
                             @endif
                         </div>
-                        @php $down = $c->openIncident !== null; @endphp
+                        @php
+                            $latest = ($latestByCheckId ?? collect())->get($c->id);
+                            $isDown = $c->openIncident !== null || ($latest && $latest->status === 'down');
+                            $isUnknown = ! $latest;
+                        @endphp
                         <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold
-                            {{ $down ? 'bg-red-500/10 text-red-200 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/20' }}">
-                            <span class="h-2 w-2 rounded-full {{ $down ? 'bg-red-400' : 'bg-emerald-400' }}"></span>
-                            {{ $down ? 'Down' : 'Up' }}
+                            {{ $isUnknown ? 'bg-slate-800 text-slate-300 border border-slate-700' : ($isDown ? 'bg-red-500/10 text-red-200 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/20') }}">
+                            <span class="h-2 w-2 rounded-full {{ $isUnknown ? 'bg-slate-500' : ($isDown ? 'bg-red-400' : 'bg-emerald-400') }}"></span>
+                            {{ $isUnknown ? 'Unknown' : ($isDown ? 'Down' : 'Up') }}
                         </span>
                     </div>
                 @endforeach

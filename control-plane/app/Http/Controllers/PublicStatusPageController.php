@@ -27,6 +27,14 @@ class PublicStatusPageController extends Controller
             ->filter()
             ->values();
 
+        $checkIds = $checks->pluck('id')->all();
+        $latestByCheckId = UptimeCheckResult::query()
+            ->whereIn('uptime_check_id', $checkIds)
+            ->orderByDesc('checked_at')
+            ->get(['uptime_check_id', 'status', 'checked_at'])
+            ->unique('uptime_check_id')
+            ->keyBy('uptime_check_id');
+
         $slo = $this->computeSlo($checks, [7, 30, 90]);
         $history24h = $this->historyBuckets($checks, hours: 24, bucketMinutes: 30);
 
@@ -46,6 +54,7 @@ class PublicStatusPageController extends Controller
             'overallDown' => $overallDown,
             'slo' => $slo,
             'history24h' => $history24h,
+            'latestByCheckId' => $latestByCheckId,
             'recentIncidents' => $recentIncidents,
         ]);
     }
@@ -150,11 +159,8 @@ class PublicStatusPageController extends Controller
                 ->get(['status', 'checked_at']);
 
             foreach ($results as $r) {
-                $minsAgo = $r->checked_at->diffInMinutes(now());
-                $minsFromStart = ($hours * 60) - $minsAgo;
-                if ($minsFromStart < 0) {
-                    continue;
-                }
+                $minsFromStart = $since->diffInMinutes($r->checked_at, false);
+                if ($minsFromStart < 0) continue;
                 $idx = (int) floor($minsFromStart / $bucketMinutes);
                 if ($idx < 0 || $idx >= $bucketCount) {
                     continue;
