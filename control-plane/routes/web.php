@@ -27,6 +27,7 @@ use App\Http\Controllers\Dashboard\ServerFilesController;
 use App\Http\Controllers\Dashboard\VpsOrdersController;
 use App\Http\Controllers\Dashboard\ExportsController;
 use App\Http\Controllers\Dashboard\LogAlertRuleController;
+use App\Http\Controllers\Dashboard\StatusPagesController;
 use App\Http\Controllers\Dashboard\UptimeChecksController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\ExecutorSettingsController;
@@ -36,6 +37,7 @@ use App\Http\Controllers\Admin\OpenclawController;
 use App\Http\Controllers\Admin\VpsResellerController;
 use App\Http\Controllers\InternalArtifactController;
 use App\Http\Controllers\MarketingVpsController;
+use App\Http\Controllers\PublicStatusPageController;
 use Illuminate\Support\Facades\Route;
 
 // ── Marketing ────────────────────────────────────────────────────────────────
@@ -46,6 +48,10 @@ Route::view('/pricing', 'marketing.pricing')->name('pricing');
 Route::get('/vps', [MarketingVpsController::class, 'show'])->name('vps');
 Route::view('/terms', 'marketing.terms')->name('terms');
 Route::view('/privacy', 'marketing.privacy')->name('privacy');
+
+// ── Public status pages (no auth) ────────────────────────────────────────────
+Route::get('/status/{slug}', [PublicStatusPageController::class, 'show'])->name('status.show');
+Route::get('/status/{slug}.csv', [PublicStatusPageController::class, 'exportCsv'])->name('status.export');
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {
@@ -117,6 +123,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('servers/{server}/collect-metrics', [ServerWebController::class, 'collectMetrics'])->name('servers.collect-metrics')->middleware('plan:metrics');
     Route::get('servers/{server}/metrics.json',     [ServerWebController::class, 'metricsJson'])->name('servers.metrics-json')->middleware('plan:metrics');
     Route::resource('servers', ServerWebController::class);
+
+    // Status pages (monitoring)
+    Route::get('status-pages', [StatusPagesController::class, 'index'])->name('status-pages.index');
+    Route::get('status-pages/create', [StatusPagesController::class, 'create'])->name('status-pages.create');
+    Route::post('status-pages', [StatusPagesController::class, 'store'])->name('status-pages.store');
+    Route::get('status-pages/{status_page}/edit', [StatusPagesController::class, 'edit'])->name('status-pages.edit');
+    Route::put('status-pages/{status_page}', [StatusPagesController::class, 'update'])->name('status-pages.update');
 
     // Projects
     Route::get('projects',              [ProjectWebController::class, 'index'])->name('projects.index');
