@@ -366,6 +366,16 @@
                     <input id="docker-lines" type="number" min="10" max="5000" value="200"
                            class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Since (min)</label>
+                    <input id="docker-since" type="number" min="1" max="1440" value="60"
+                           class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Filter</label>
+                    <input id="docker-filter" placeholder="optional"
+                           class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
                 <button type="button" onclick="dockerLoadLogs()"
                         class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                     View logs
@@ -374,6 +384,10 @@
                         class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Live stream
                 </button>
+                <a id="docker-download" href="#"
+                   class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
+                    Download
+                </a>
             </div>
 
             <div class="overflow-x-auto rounded-lg border border-slate-800">
@@ -431,6 +445,16 @@
                     <input id="systemd-lines" type="number" min="10" max="2000" value="200"
                            class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Since (min)</label>
+                    <input id="systemd-since" type="number" min="1" max="10080" value="240"
+                           class="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Filter</label>
+                    <input id="systemd-filter" placeholder="optional"
+                           class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
                 <button type="button" onclick="systemdLoadJournal()"
                         class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                     View journal
@@ -439,6 +463,10 @@
                         class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Live stream
                 </button>
+                <a id="systemd-download" href="#"
+                   class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
+                    Download
+                </a>
             </div>
 
             <div class="overflow-x-auto rounded-lg border border-slate-800">
@@ -935,6 +963,9 @@ async function dockerRefreshStats() {
 async function dockerLoadLogs() {
     const sel = document.getElementById('docker-container');
     const lines = document.getElementById('docker-lines');
+    const since = document.getElementById('docker-since');
+    const filter = document.getElementById('docker-filter');
+    const dl = document.getElementById('docker-download');
     const out = document.getElementById('docker-logs');
     if (!sel || !lines || !out) return;
     if (!sel.value) {
@@ -947,6 +978,8 @@ async function dockerLoadLogs() {
         const url = new URL('{{ route('servers.docker.logs', $server) }}', window.location.origin);
         url.searchParams.set('container', sel.value);
         url.searchParams.set('lines', lines.value || '200');
+        if (since && since.value) url.searchParams.set('since_minutes', since.value);
+        if (filter && filter.value) url.searchParams.set('filter', filter.value);
         const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -954,6 +987,14 @@ async function dockerLoadLogs() {
             return;
         }
         out.textContent = data.logs || '';
+        if (dl) {
+            const dlUrl = new URL('{{ route('servers.docker.logs.download', $server) }}', window.location.origin);
+            dlUrl.searchParams.set('container', sel.value);
+            dlUrl.searchParams.set('lines', lines.value || '500');
+            if (since && since.value) dlUrl.searchParams.set('since_minutes', since.value);
+            if (filter && filter.value) dlUrl.searchParams.set('filter', filter.value);
+            dl.href = dlUrl.toString();
+        }
     } catch {
         out.textContent = 'Failed to load logs.';
     }
@@ -1076,6 +1117,9 @@ async function systemdRefresh() {
 async function systemdLoadJournal() {
     const sel = document.getElementById('systemd-unit');
     const lines = document.getElementById('systemd-lines');
+    const since = document.getElementById('systemd-since');
+    const filter = document.getElementById('systemd-filter');
+    const dl = document.getElementById('systemd-download');
     const out = document.getElementById('systemd-journal');
     if (!sel || !lines || !out) return;
     if (!sel.value) {
@@ -1088,6 +1132,8 @@ async function systemdLoadJournal() {
         const url = new URL('{{ route('servers.systemd.journal', $server) }}', window.location.origin);
         url.searchParams.set('unit', sel.value);
         url.searchParams.set('lines', lines.value || '200');
+        if (since && since.value) url.searchParams.set('since_minutes', since.value);
+        if (filter && filter.value) url.searchParams.set('filter', filter.value);
         const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -1095,6 +1141,14 @@ async function systemdLoadJournal() {
             return;
         }
         out.textContent = data.logs || '';
+        if (dl) {
+            const dlUrl = new URL('{{ route('servers.systemd.journal.download', $server) }}', window.location.origin);
+            dlUrl.searchParams.set('unit', sel.value);
+            dlUrl.searchParams.set('lines', lines.value || '500');
+            if (since && since.value) dlUrl.searchParams.set('since_minutes', since.value);
+            if (filter && filter.value) dlUrl.searchParams.set('filter', filter.value);
+            dl.href = dlUrl.toString();
+        }
     } catch {
         out.textContent = 'Failed to load journal.';
     }
