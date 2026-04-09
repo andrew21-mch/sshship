@@ -25,6 +25,7 @@ class PlanLimits
         'server_files'   => [false, false, true, true],
         'metrics'        => [false, true, true, true],
         'alerts'         => [false, true, true, true],
+        'status_pages'   => [false, false, true, true],
         'rollback'       => [false, true, true, true],
         'log_viewer'     => [false, true, true, true],
         'cron_jobs'      => [false, true, true, true],

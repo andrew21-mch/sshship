@@ -125,11 +125,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('servers', ServerWebController::class);
 
     // Status pages (monitoring)
-    Route::get('status-pages', [StatusPagesController::class, 'index'])->name('status-pages.index');
-    Route::get('status-pages/create', [StatusPagesController::class, 'create'])->name('status-pages.create');
-    Route::post('status-pages', [StatusPagesController::class, 'store'])->name('status-pages.store');
-    Route::get('status-pages/{status_page}/edit', [StatusPagesController::class, 'edit'])->name('status-pages.edit');
-    Route::put('status-pages/{status_page}', [StatusPagesController::class, 'update'])->name('status-pages.update');
+    Route::middleware('plan:status_pages')->group(function () {
+        Route::get('status-pages', [StatusPagesController::class, 'index'])->name('status-pages.index');
+        Route::get('status-pages/create', [StatusPagesController::class, 'create'])->name('status-pages.create');
+        Route::post('status-pages', [StatusPagesController::class, 'store'])->name('status-pages.store');
+        Route::get('status-pages/{status_page}/edit', [StatusPagesController::class, 'edit'])->name('status-pages.edit');
+        Route::put('status-pages/{status_page}', [StatusPagesController::class, 'update'])->name('status-pages.update');
+    });
 
     // Projects
     Route::get('projects',              [ProjectWebController::class, 'index'])->name('projects.index');
