@@ -36,6 +36,7 @@
                 'teams.index'   => 'teams',
                 'audit.index'   => 'audit_log',
                 'tokens.index'  => 'api_tokens',
+                'status-pages.index' => 'status_pages',
             ];
         @endphp
 
