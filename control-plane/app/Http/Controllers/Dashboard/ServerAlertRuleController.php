@@ -15,9 +15,10 @@ class ServerAlertRuleController extends Controller
 
         $data = $request->validate([
             'kind'             => ['nullable', 'in:threshold,rate_of_change'],
-            'metric'           => ['required', 'in:cpu,ram,disk'],
+            'metric'           => ['required', 'in:cpu,ram,disk,cpu_iowait,cpu_steal,net_rx,net_tx,disk_read,disk_write'],
             'operator'         => ['required', 'in:gt,lt'],
             'threshold'        => ['required', 'numeric', 'min:1', 'max:99'],
+            'threshold_value'  => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'cooldown_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'window_minutes'   => ['nullable', 'integer', 'min:1', 'max:120'],
             'breach_count'     => ['nullable', 'integer', 'min:1', 'max:120'],
@@ -36,11 +37,15 @@ class ServerAlertRuleController extends Controller
             $breaches = $window;
         }
 
+        $unit = in_array($data['metric'], ['net_rx', 'net_tx', 'disk_read', 'disk_write'], true) ? 'kbps' : '%';
+
         $server->alertRules()->create($data + [
             'enabled' => true,
             'kind' => $kind,
             'window_minutes' => $window,
             'breach_count' => $breaches,
+            'threshold_value' => $data['threshold_value'] ?? $data['threshold'],
+            'threshold_unit' => $unit,
         ]);
 
         return back()->with('status', 'Alert rule saved.');

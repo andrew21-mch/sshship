@@ -672,6 +672,12 @@
                         <option value="cpu">CPU</option>
                         <option value="ram">RAM</option>
                         <option value="disk">Disk</option>
+                        <option value="cpu_iowait">CPU IOwait</option>
+                        <option value="cpu_steal">CPU Steal</option>
+                        <option value="net_rx">Net RX (KB/s)</option>
+                        <option value="net_tx">Net TX (KB/s)</option>
+                        <option value="disk_read">Disk Read (KB/s)</option>
+                        <option value="disk_write">Disk Write (KB/s)</option>
                     </select>
                 </div>
                 <div class="space-y-1">
@@ -684,6 +690,11 @@
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Threshold %</label>
                     <input name="threshold" type="number" min="1" max="99" value="80" class="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider">Threshold value</label>
+                    <input name="threshold_value" type="number" min="0" step="0.1" value="" placeholder="(optional)"
+                           class="w-28 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Window (min)</label>

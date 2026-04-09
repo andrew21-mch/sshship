@@ -9,6 +9,7 @@ class ServerAlertRule extends Model
 {
     protected $fillable = [
         'server_id', 'metric', 'operator', 'threshold',
+        'threshold_value', 'threshold_unit',
         'notify_email', 'notify_slack', 'notify_discord',
         'enabled', 'cooldown_minutes', 'last_alerted_at',
         'kind', 'window_minutes', 'breach_count',
@@ -46,9 +47,13 @@ class ServerAlertRule extends Model
 
     public function checkValue(float $value): bool
     {
+        $thr = $this->threshold_value;
+        if (!is_numeric($thr)) {
+            $thr = $this->threshold;
+        }
         return match ($this->operator) {
-            'gt' => $value > $this->threshold,
-            'lt' => $value < $this->threshold,
+            'gt' => $value > (float) $thr,
+            'lt' => $value < (float) $thr,
             default => false,
         };
     }
@@ -56,6 +61,8 @@ class ServerAlertRule extends Model
     public function label(): string
     {
         $op = $this->operator === 'gt' ? '>' : '<';
+        $unit = $this->threshold_unit ?: '%';
+        $thr  = is_numeric($this->threshold_value) ? $this->threshold_value : $this->threshold;
         if ($this->kind === 'rate_of_change') {
             $mins = $this->roc_minutes ?: $this->window_minutes;
             $thr  = $this->roc_threshold ?? $this->threshold;
@@ -65,6 +72,6 @@ class ServerAlertRule extends Model
         $window = (int) ($this->window_minutes ?? 1);
         $need   = (int) ($this->breach_count ?? 1);
         $suffix = $window > 1 ? " ({$need}/{$window}m)" : '';
-        return strtoupper($this->metric)." {$op} {$this->threshold}%{$suffix}";
+        return strtoupper($this->metric)." {$op} {$thr}{$unit}{$suffix}";
     }
 }

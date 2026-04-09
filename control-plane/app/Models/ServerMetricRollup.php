@@ -17,6 +17,16 @@ class ServerMetricRollup extends Model
         'disk_avg',
         'swap_avg',
         'inode_avg',
+        'net_rx_avg',
+        'net_tx_avg',
+        'disk_read_avg',
+        'disk_write_avg',
+        'iowait_avg',
+        'steal_avg',
+        'net_rx_max',
+        'net_tx_max',
+        'disk_read_max',
+        'disk_write_max',
         'samples',
     ];
 

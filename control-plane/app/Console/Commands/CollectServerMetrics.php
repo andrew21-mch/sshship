@@ -193,13 +193,21 @@ BASH;
                 'recorded_at'   => now(),
             ]);
 
+            $created = ServerMetric::query()->where('server_id', $server->id)->latest('id')->first();
+
             $this->line("  [ok] #{$server->id} {$server->name}  — CPU: ".($data['CPU'] ?? '?').'%  RAM: '.($data['RAM_USED'] ?? '?').'MB');
 
             // Check alert rules
             $metricValues = [
                 'cpu'  => is_numeric($data['CPU'] ?? null) ? (float) $data['CPU'] : null,
-                'ram'  => ($metric = ServerMetric::latest('recorded_at')->where('server_id', $server->id)->first()) ? $metric->ramPercent() : null,
-                'disk' => $metric ? $metric->diskPercent() : null,
+                'ram'  => $created ? $created->ramPercent() : null,
+                'disk' => $created ? $created->diskPercent() : null,
+                'cpu_iowait' => $created?->cpu_iowait_percent,
+                'cpu_steal' => $created?->cpu_steal_percent,
+                'net_rx' => $created?->net_rx_kbps,
+                'net_tx' => $created?->net_tx_kbps,
+                'disk_read' => $created?->disk_read_kbps,
+                'disk_write' => $created?->disk_write_kbps,
             ];
             $this->checkAlerts($server, $metricValues, $notifications);
         } catch (\Throwable $e) {
