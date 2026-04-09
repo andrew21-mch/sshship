@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"bufio"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -304,6 +305,117 @@ func main() {
 		}
 		_ = c.Close()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	})
+
+	// ── POST /stream/docker ───────────────────────────────────────────────────
+	// Streams docker logs (follow) as Server-Sent Events (SSE).
+	mux.HandleFunc("POST /stream/docker", func(w http.ResponseWriter, r *http.Request) {
+		if rejectIfSourceDisallowed(w, r, cfg.AllowedSourceNets, true) {
+			return
+		}
+		if !cfg.ExecEnabled {
+			writeJSON(w, http.StatusForbidden, map[string]any{
+				"ok":      false,
+				"output":  "",
+				"message": "exec disabled on this executor (EXECUTOR_EXEC_ENABLED=false)",
+			})
+			return
+		}
+		if !checkAuth(r, cfg.SharedSecret) {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "message": "unauthorized"})
+			return
+		}
+
+		q := r.URL.Query()
+		container := strings.TrimSpace(q.Get("container"))
+		if container == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "missing container"})
+			return
+		}
+		tail := strings.TrimSpace(q.Get("tail"))
+		if tail == "" {
+			tail = "200"
+		}
+
+		var req execReq
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "invalid json"})
+			return
+		}
+		if req.Host == "" || req.SSHUser == "" || req.SSHPrivateKey == "" {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"ok": false, "message": "missing fields"})
+			return
+		}
+		if req.Port <= 0 {
+			req.Port = 22
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.DeployTimeoutS)*time.Second)
+		defer cancel()
+		c, err := sshclient.Dial(ctx, req.Host, req.Port, req.SSHUser, req.SSHPrivateKey, req.SSHKnownHosts, cfg.SSHRetries)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
+			return
+		}
+		defer c.Close()
+
+		cmd := fmt.Sprintf("docker logs --follow --tail %s %s 2>&1", tail, shellQuote(container))
+		streamSSE(w, r, c, cmd)
+	})
+
+	// ── POST /stream/journal ──────────────────────────────────────────────────
+	mux.HandleFunc("POST /stream/journal", func(w http.ResponseWriter, r *http.Request) {
+		if rejectIfSourceDisallowed(w, r, cfg.AllowedSourceNets, true) {
+			return
+		}
+		if !cfg.ExecEnabled {
+			writeJSON(w, http.StatusForbidden, map[string]any{
+				"ok":      false,
+				"output":  "",
+				"message": "exec disabled on this executor (EXECUTOR_EXEC_ENABLED=false)",
+			})
+			return
+		}
+		if !checkAuth(r, cfg.SharedSecret) {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "message": "unauthorized"})
+			return
+		}
+
+		q := r.URL.Query()
+		unit := strings.TrimSpace(q.Get("unit"))
+		if unit == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "missing unit"})
+			return
+		}
+		lines := strings.TrimSpace(q.Get("lines"))
+		if lines == "" {
+			lines = "200"
+		}
+
+		var req execReq
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "invalid json"})
+			return
+		}
+		if req.Host == "" || req.SSHUser == "" || req.SSHPrivateKey == "" {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"ok": false, "message": "missing fields"})
+			return
+		}
+		if req.Port <= 0 {
+			req.Port = 22
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.DeployTimeoutS)*time.Second)
+		defer cancel()
+		c, err := sshclient.Dial(ctx, req.Host, req.Port, req.SSHUser, req.SSHPrivateKey, req.SSHKnownHosts, cfg.SSHRetries)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
+			return
+		}
+		defer c.Close()
+
+		cmd := fmt.Sprintf("journalctl -u %s -f -n %s --no-pager 2>&1", shellQuote(unit), lines)
+		streamSSE(w, r, c, cmd)
 	})
 
 	// ── GET /ws/terminal ─────────────────────────────────────────────────────
@@ -609,6 +721,81 @@ func checkAuth(r *http.Request, secret string) bool {
 		return true
 	}
 	return r.Header.Get("X-Executor-Secret") == secret
+}
+
+func shellQuote(s string) string {
+	// single-quote escape for sh/bash
+	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
+}
+
+func streamSSE(w http.ResponseWriter, r *http.Request, c *ssh.Client, cmd string) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	s, err := c.NewSession()
+	if err != nil {
+		writeSSE(w, "error", "ssh session failed: "+err.Error())
+		fl.Flush()
+		return
+	}
+	defer s.Close()
+
+	stdout, err := s.StdoutPipe()
+	if err != nil {
+		writeSSE(w, "error", "stdout pipe: "+err.Error())
+		fl.Flush()
+		return
+	}
+	stderr, err := s.StderrPipe()
+	if err != nil {
+		writeSSE(w, "error", "stderr pipe: "+err.Error())
+		fl.Flush()
+		return
+	}
+
+	if err := s.Start(cmd); err != nil {
+		writeSSE(w, "error", "start failed: "+err.Error())
+		fl.Flush()
+		return
+	}
+
+	writeSSE(w, "info", "stream started")
+	fl.Flush()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		sc := bufio.NewScanner(io.MultiReader(stdout, stderr))
+		buf := make([]byte, 0, 64*1024)
+		sc.Buffer(buf, 1024*1024)
+		for sc.Scan() {
+			writeSSE(w, "data", sc.Text())
+			fl.Flush()
+		}
+	}()
+
+	select {
+	case <-r.Context().Done():
+		_ = s.Signal(ssh.Signal("KILL"))
+		_ = s.Close()
+	case <-done:
+	}
+}
+
+func writeSSE(w http.ResponseWriter, event string, data string) {
+	// SSE format: "event: x" + "data: y" lines
+	_, _ = io.WriteString(w, "event: "+event+"\n")
+	for _, line := range strings.Split(data, "\n") {
+		_, _ = io.WriteString(w, "data: "+line+"\n")
+	}
+	_, _ = io.WriteString(w, "\n")
 }
 
 func withLogging(next http.Handler) http.Handler {

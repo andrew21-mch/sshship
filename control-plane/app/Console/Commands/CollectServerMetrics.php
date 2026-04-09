@@ -5,9 +5,13 @@ namespace App\Console\Commands;
 use App\Models\Server;
 use App\Models\ServerAlertRule;
 use App\Models\ServerMetric;
+use App\Models\InAppNotification;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 
 class CollectServerMetrics extends Command
@@ -154,6 +158,9 @@ BASH;
             return;
         }
 
+        // Infrastructure health checks (container restarts / failed services)
+        $this->checkInfraHealth($server);
+
         foreach ($server->alertRules->where('enabled', true) as $rule) {
             if ($rule->snoozed_until && $rule->snoozed_until->isFuture()) {
                 continue;
@@ -230,6 +237,105 @@ BASH;
             ]);
             $this->warn("  [ALERT] {$rule->label()} on {$server->name} (value: ".round((float) $evaluation['last_value'], 1)."%)");
         }
+    }
+
+    private function checkInfraHealth(Server $server): void
+    {
+        $owner = $server->user;
+        $ownerEmail = $owner?->email;
+        $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
+        $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
+
+        // Containers: restarting/exited
+        try {
+            $script = <<<'BASH'
+set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then exit 0; fi
+docker ps -a --format '{{.Names}}|{{.State}}|{{.Status}}'
+BASH;
+            $res = app(\App\Services\Executor\ExecutorClient::class)->exec($server->executorSshPayload(), $script, 20);
+            if (($res['ok'] ?? false) && is_string($res['output'] ?? null)) {
+                foreach (preg_split("/\r?\n/", trim($res['output'])) as $line) {
+                    $line = trim((string) $line);
+                    if ($line === '') continue;
+                    [$name, $state, $status] = array_pad(explode('|', $line, 3), 3, '');
+                    if (in_array($state, ['restarting', 'exited', 'dead'], true)) {
+                        $cooldownKey = "infra:container:{$server->id}:{$name}:{$state}";
+                        $shouldNotify = ! Cache::has($cooldownKey);
+                        if ($shouldNotify) {
+                            Cache::put($cooldownKey, true, now()->addMinutes(30));
+                        }
+
+                        \App\Models\AuditLog::record('server.container_unhealthy', $server, [
+                            'container' => $name,
+                            'state' => $state,
+                            'status' => $status,
+                            'notified' => $shouldNotify,
+                        ], $server->user);
+
+                        if ($shouldNotify) {
+                            $title = "Docker container unhealthy on {$server->name}";
+                            $body = "Container `{$name}` is **{$state}**.\n\n{$status}";
+                            if ($owner) {
+                                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+                            }
+                            if ($ownerEmail) {
+                                try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
+                            }
+                            if ($slackUrl) {
+                                try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+                            }
+                            if ($discordUrl) {
+                                try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {}
+
+        // systemd: failed services
+        try {
+            $script = <<<'BASH'
+set -euo pipefail
+if ! command -v systemctl >/dev/null 2>&1; then exit 0; fi
+systemctl --no-pager --plain --state=failed --type=service | awk 'NF{print $1}' | grep '\.service$' || true
+BASH;
+            $res = app(\App\Services\Executor\ExecutorClient::class)->exec($server->executorSshPayload(), $script, 20);
+            if (($res['ok'] ?? false) && is_string($res['output'] ?? null)) {
+                foreach (preg_split("/\r?\n/", trim($res['output'])) as $unit) {
+                    $unit = trim((string) $unit);
+                    if ($unit === '') continue;
+                    $cooldownKey = "infra:service_failed:{$server->id}:{$unit}";
+                    $shouldNotify = ! Cache::has($cooldownKey);
+                    if ($shouldNotify) {
+                        Cache::put($cooldownKey, true, now()->addMinutes(60));
+                    }
+
+                    \App\Models\AuditLog::record('server.service_failed', $server, [
+                        'unit' => $unit,
+                        'notified' => $shouldNotify,
+                    ], $server->user);
+
+                    if ($shouldNotify) {
+                        $title = "systemd service failed on {$server->name}";
+                        $body = "Service `{$unit}` is in **failed** state.";
+                        if ($owner) {
+                            InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+                        }
+                        if ($ownerEmail) {
+                            try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
+                        }
+                        if ($slackUrl) {
+                            try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+                        }
+                        if ($discordUrl) {
+                            try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {}
     }
 
     /**

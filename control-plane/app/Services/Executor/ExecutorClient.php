@@ -25,6 +25,16 @@ class ExecutorClient
         return rtrim((string) config('executor.url'), '/');
     }
 
+    public function baseUrl(): string
+    {
+        return $this->executorUrl();
+    }
+
+    public function secret(): string
+    {
+        return $this->sharedSecret();
+    }
+
     private function sharedSecret(): string
     {
         $fromDb = $this->settings->getString('executor.shared_secret', null);
