@@ -19,6 +19,13 @@ class CollectServerMetrics extends Command
     protected $signature   = 'servers:collect-metrics {--server= : Collect for a specific server ID only}';
     protected $description = 'SSH into every server via the executor and collect CPU, RAM, disk metrics.';
 
+    /**
+     * Accumulates infra alerts (docker/systemd) for one email per account.
+     *
+     * @var array<int, array{email:string, items: array<int, array{server:string, kind:string, lines: array<int, string>}>}>
+     */
+    private array $infraEmailDigestByUserId = [];
+
     private const SCRIPT = <<<'BASH'
 set -euo pipefail
 
@@ -128,6 +135,8 @@ BASH;
 
     public function handle(ExecutorClient $client, NotificationService $notifications): int
     {
+        $this->infraEmailDigestByUserId = [];
+
         $query = Server::query()->with('alertRules');
         if ($id = $this->option('server')) {
             $query->where('id', $id);
@@ -144,6 +153,8 @@ BASH;
         foreach ($servers as $server) {
             $this->collectFor($server, $client, $notifications);
         }
+
+        $this->flushInfraEmailDigests();
 
         // Keep only 24 h of raw 1-min samples (rollups keep longer history)
         ServerMetric::where('recorded_at', '<', now()->subDay())->delete();
@@ -395,8 +406,8 @@ BASH;
             if ($owner) {
                 InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
             }
-            if ($ownerEmail) {
-                try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
+            if ($owner && $ownerEmail) {
+                $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'docker', $lines);
             }
             if ($slackUrl) {
                 try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
@@ -416,8 +427,8 @@ BASH;
             if ($owner) {
                 InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
             }
-            if ($ownerEmail) {
-                try { Mail::raw(strip_tags(str_replace(['**', '`'], '', $body)), fn ($m) => $m->to($ownerEmail)->subject("⚠ {$title}")); } catch (\Throwable) {}
+            if ($owner && $ownerEmail) {
+                $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'systemd', $lines);
             }
             if ($slackUrl) {
                 try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
@@ -426,6 +437,66 @@ BASH;
                 try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
             }
         }
+    }
+
+    private function queueInfraEmailLineItems(int $userId, string $email, string $serverName, string $kind, array $lines): void
+    {
+        if ($lines === []) {
+            return;
+        }
+
+        if (! isset($this->infraEmailDigestByUserId[$userId])) {
+            $this->infraEmailDigestByUserId[$userId] = [
+                'email' => $email,
+                'items' => [],
+            ];
+        }
+
+        $this->infraEmailDigestByUserId[$userId]['items'][] = [
+            'server' => $serverName,
+            'kind' => $kind,
+            'lines' => array_values($lines),
+        ];
+    }
+
+    private function flushInfraEmailDigests(): void
+    {
+        foreach ($this->infraEmailDigestByUserId as $userId => $payload) {
+            $email = (string) ($payload['email'] ?? '');
+            $items = $payload['items'] ?? [];
+            if ($email === '' || $items === []) {
+                continue;
+            }
+
+            $out = [];
+            $out[] = "sshship infra alerts summary";
+            $out[] = "Generated: " . now()->toDateTimeString();
+            $out[] = '';
+
+            foreach ($items as $item) {
+                $server = (string) ($item['server'] ?? 'Server');
+                $kind = (string) ($item['kind'] ?? 'infra');
+                $lines = $item['lines'] ?? [];
+
+                $out[] = strtoupper($kind) . " — {$server}";
+                foreach ($lines as $ln) {
+                    // strip markdown for email plaintext
+                    $out[] = '  ' . trim(str_replace(['**', '`'], '', (string) $ln));
+                }
+                $out[] = '';
+            }
+
+            $body = trim(implode("\n", $out)) . "\n";
+            $subject = '⚠ sshship infra alerts summary';
+
+            try {
+                Mail::raw($body, fn ($m) => $m->to($email)->subject($subject));
+            } catch (\Throwable $e) {
+                Log::warning('infra digest email failed', ['user_id' => $userId, 'email' => $email, 'error' => $e->getMessage()]);
+            }
+        }
+
+        $this->infraEmailDigestByUserId = [];
     }
 
     /**
