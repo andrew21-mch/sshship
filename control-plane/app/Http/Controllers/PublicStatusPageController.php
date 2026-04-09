@@ -32,8 +32,8 @@ class PublicStatusPageController extends Controller
             ->whereIn('uptime_check_id', $checkIds)
             ->orderByDesc('checked_at')
             ->get(['uptime_check_id', 'status', 'checked_at'])
-            ->unique('uptime_check_id')
-            ->keyBy('uptime_check_id');
+            ->groupBy('uptime_check_id')
+            ->map(fn ($rows) => $rows->first());
 
         $slo = $this->computeSlo($checks, [7, 30, 90]);
         $history24h = $this->historyBuckets($checks, hours: 24, bucketMinutes: 30);

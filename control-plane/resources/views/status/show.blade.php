@@ -82,7 +82,7 @@
                             @endif
                         </div>
                         @php
-                            $latest = ($latestByCheckId ?? collect())->get($c->id);
+                            $latest = ($latestByCheckId ?? collect())->get((int) $c->id);
                             $isDown = $c->openIncident !== null || ($latest && $latest->status === 'down');
                             $isUnknown = ! $latest;
                         @endphp
@@ -91,6 +91,9 @@
                             <span class="h-2 w-2 rounded-full {{ $isUnknown ? 'bg-slate-500' : ($isDown ? 'bg-red-400' : 'bg-emerald-400') }}"></span>
                             {{ $isUnknown ? 'Unknown' : ($isDown ? 'Down' : 'Up') }}
                         </span>
+                        @if($latest)
+                            <span class="ml-2 text-[10px] text-slate-600">{{ $latest->checked_at->diffForHumans() }}</span>
+                        @endif
                     </div>
                 @endforeach
             </div>
