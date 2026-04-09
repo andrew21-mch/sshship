@@ -28,6 +28,28 @@
     <div class="grid lg:grid-cols-3 gap-4">
         <div class="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
             <p class="text-xs font-medium text-slate-400 mb-4">Recent checks</p>
+
+            <div class="mb-4">
+                <div class="flex items-center justify-between gap-3">
+                    <p class="text-[11px] text-slate-500">Last 24h</p>
+                    <p class="text-[11px] text-slate-600 font-mono">
+                        {{ \Illuminate\Support\Carbon::parse($history24h['since'] ?? now()->subDay())->diffForHumans() }} → now
+                    </p>
+                </div>
+                <div class="mt-2 flex gap-[2px] overflow-hidden rounded-md border border-slate-800 bg-slate-950/40 p-2">
+                    @foreach(($history24h['buckets'] ?? []) as $b)
+                        <span class="h-3 w-[6px] rounded-[2px]
+                            {{ $b === 'down' ? 'bg-red-500/70' : ($b === 'up' ? 'bg-emerald-500/70' : 'bg-slate-700') }}"
+                            title="{{ $b }}"></span>
+                    @endforeach
+                </div>
+                <div class="mt-2 flex items-center gap-3 text-[11px] text-slate-500">
+                    <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-emerald-500/70"></span> up</span>
+                    <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-red-500/70"></span> down</span>
+                    <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-slate-700"></span> unknown</span>
+                </div>
+            </div>
+
             <div class="overflow-x-auto">
                 <table class="min-w-full text-sm">
                     <thead class="text-left text-slate-500">
@@ -42,7 +64,7 @@
                     <tbody class="divide-y divide-slate-800/70">
                         @foreach($results as $r)
                             <tr>
-                                <td class="py-2 pr-4 text-slate-400 text-xs font-mono">{{ $r->checked_at?->format('H:i:s') }}</td>
+                                <td class="py-2 pr-4 text-slate-400 text-xs font-mono">{{ $r->checked_at?->format('Y-m-d H:i:s') }}</td>
                                 <td class="py-2 pr-4">
                                     @if($r->status === 'up')
                                         <span class="text-emerald-300 font-semibold">up</span>
@@ -57,6 +79,10 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            <div class="mt-4">
+                {{ $results->links() }}
             </div>
         </div>
 

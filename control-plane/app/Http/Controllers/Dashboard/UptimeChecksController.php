@@ -7,6 +7,7 @@ use App\Models\Server;
 use App\Models\UptimeCheck;
 use App\Models\UptimeIncident;
 use App\Models\UptimeCheckResult;
+use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
 
 class UptimeChecksController extends Controller
@@ -108,10 +109,10 @@ class UptimeChecksController extends Controller
         $results = UptimeCheckResult::query()
             ->where('uptime_check_id', $check->id)
             ->orderByDesc('checked_at')
-            ->limit(120)
-            ->get()
-            ->reverse()
-            ->values();
+            ->paginate(50)
+            ->withQueryString();
+
+        $history24h = $this->historyBucketsForCheck($check->id, 24, 30);
 
         $incidents = UptimeIncident::query()
             ->where('uptime_check_id', $check->id)
@@ -122,8 +123,47 @@ class UptimeChecksController extends Controller
         return view('uptime.show', [
             'check' => $check->load(['server:id,name,host,port', 'project:id,name', 'openIncident']),
             'results' => $results,
+            'history24h' => $history24h,
             'incidents' => $incidents,
         ]);
+    }
+
+    private function historyBucketsForCheck(int $checkId, int $hours, int $bucketMinutes): array
+    {
+        $since = now()->subHours($hours);
+        $bucketCount = (int) ceil(($hours * 60) / $bucketMinutes);
+
+        $buckets = array_fill(0, $bucketCount, 'unknown'); // up | down | unknown
+
+        $results = UptimeCheckResult::query()
+            ->where('uptime_check_id', $checkId)
+            ->where('checked_at', '>=', $since)
+            ->orderBy('checked_at')
+            ->get(['status', 'checked_at']);
+
+        foreach ($results as $r) {
+            $minsFromStart = $since->diffInMinutes($r->checked_at, false);
+            if ($minsFromStart < 0) {
+                continue;
+            }
+            $idx = (int) floor($minsFromStart / $bucketMinutes);
+            if ($idx < 0 || $idx >= $bucketCount) {
+                continue;
+            }
+
+            // down dominates
+            if ($r->status === 'down') {
+                $buckets[$idx] = 'down';
+            } elseif ($buckets[$idx] !== 'down') {
+                $buckets[$idx] = 'up';
+            }
+        }
+
+        return [
+            'since' => $since->toIso8601String(),
+            'bucket_minutes' => $bucketMinutes,
+            'buckets' => $buckets,
+        ];
     }
 }
 
