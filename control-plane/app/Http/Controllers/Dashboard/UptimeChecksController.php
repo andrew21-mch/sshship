@@ -7,7 +7,6 @@ use App\Models\Server;
 use App\Models\UptimeCheck;
 use App\Models\UptimeIncident;
 use App\Models\UptimeCheckResult;
-use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
 
 class UptimeChecksController extends Controller
@@ -113,6 +112,7 @@ class UptimeChecksController extends Controller
             ->withQueryString();
 
         $history24h = $this->historyBucketsForCheck($check->id, 24, 30);
+        $latency24h = $this->latencyBucketsForCheck($check->id, 24, 30);
 
         $incidents = UptimeIncident::query()
             ->where('uptime_check_id', $check->id)
@@ -124,6 +124,7 @@ class UptimeChecksController extends Controller
             'check' => $check->load(['server:id,name,host,port', 'project:id,name', 'openIncident']),
             'results' => $results,
             'history24h' => $history24h,
+            'latency24h' => $latency24h,
             'incidents' => $incidents,
         ]);
     }
@@ -157,6 +158,52 @@ class UptimeChecksController extends Controller
             } elseif ($buckets[$idx] !== 'down') {
                 $buckets[$idx] = 'up';
             }
+        }
+
+        return [
+            'since' => $since->toIso8601String(),
+            'bucket_minutes' => $bucketMinutes,
+            'buckets' => $buckets,
+        ];
+    }
+
+    private function latencyBucketsForCheck(int $checkId, int $hours, int $bucketMinutes): array
+    {
+        $since = now()->subHours($hours);
+        $bucketCount = (int) ceil(($hours * 60) / $bucketMinutes);
+
+        // null means unknown/no data in that bucket
+        $sum = array_fill(0, $bucketCount, 0.0);
+        $cnt = array_fill(0, $bucketCount, 0);
+
+        $results = UptimeCheckResult::query()
+            ->where('uptime_check_id', $checkId)
+            ->where('checked_at', '>=', $since)
+            ->whereNotNull('latency_ms')
+            ->orderBy('checked_at')
+            ->get(['status', 'latency_ms', 'checked_at']);
+
+        foreach ($results as $r) {
+            // Only chart latency for successful checks (otherwise it’s misleading)
+            if (($r->status ?? null) !== 'up') {
+                continue;
+            }
+            $minsFromStart = $since->diffInMinutes($r->checked_at, false);
+            if ($minsFromStart < 0) {
+                continue;
+            }
+            $idx = (int) floor($minsFromStart / $bucketMinutes);
+            if ($idx < 0 || $idx >= $bucketCount) {
+                continue;
+            }
+
+            $sum[$idx] += (float) $r->latency_ms;
+            $cnt[$idx] += 1;
+        }
+
+        $buckets = [];
+        for ($i = 0; $i < $bucketCount; $i++) {
+            $buckets[] = $cnt[$i] > 0 ? round($sum[$i] / $cnt[$i], 1) : null;
         }
 
         return [
