@@ -245,11 +245,15 @@
                     <tr class="border-b border-slate-800 bg-slate-800/50">
                         <th class="px-2 py-1 text-left text-slate-400">Time</th>
                         <th class="px-2 py-1 text-right text-emerald-400">CPU %</th>
+                        <th class="px-2 py-1 text-right text-slate-400">IOwait</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Steal</th>
                         <th class="px-2 py-1 text-right text-sky-400">RAM %</th>
                         <th class="px-2 py-1 text-right text-amber-400">Disk %</th>
                         <th class="px-2 py-1 text-right text-slate-400">RAM MB</th>
                         <th class="px-2 py-1 text-right text-slate-400">Disk GB</th>
                         <th class="px-2 py-1 text-right text-slate-400">Load</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Net KB/s</th>
+                        <th class="px-2 py-1 text-right text-slate-400">Disk KB/s</th>
                     </tr>
                 </thead>
                 <tbody id="raw-readings-body">
@@ -257,11 +261,27 @@
                     <tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
                         <td class="px-2 py-1 text-slate-500">{{ $m->recorded_at->format('H:i:s') }}</td>
                         <td class="px-2 py-1 text-right {{ $m->cpu_percent >= 85 ? 'text-red-400' : 'text-emerald-400' }}">{{ round($m->cpu_percent, 1) }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ $m->cpu_iowait_percent !== null ? round($m->cpu_iowait_percent, 1) : '—' }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ $m->cpu_steal_percent !== null ? round($m->cpu_steal_percent, 1) : '—' }}</td>
                         <td class="px-2 py-1 text-right {{ $m->ramPercent() >= 85 ? 'text-red-400' : 'text-sky-400' }}">{{ round($m->ramPercent(), 1) }}</td>
                         <td class="px-2 py-1 text-right {{ $m->diskPercent() >= 85 ? 'text-red-400' : 'text-amber-400' }}">{{ round($m->diskPercent(), 1) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ round($m->ram_used_mb) }} / {{ round($m->ram_total_mb) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ round($m->disk_used_gb, 1) }} / {{ round($m->disk_total_gb, 1) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ $m->load_avg }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">
+                            @if($m->net_rx_kbps !== null || $m->net_tx_kbps !== null)
+                                {{ round((float) ($m->net_rx_kbps ?? 0), 1) }}↓ / {{ round((float) ($m->net_tx_kbps ?? 0), 1) }}↑
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td class="px-2 py-1 text-right text-slate-400">
+                            @if($m->disk_read_kbps !== null || $m->disk_write_kbps !== null)
+                                {{ round((float) ($m->disk_read_kbps ?? 0), 1) }}R / {{ round((float) ($m->disk_write_kbps ?? 0), 1) }}W
+                            @else
+                                —
+                            @endif
+                        </td>
                     </tr>
                     @endforeach
                 </tbody>

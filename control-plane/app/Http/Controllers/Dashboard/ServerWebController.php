@@ -215,6 +215,8 @@ class ServerWebController extends Controller
             ->map(fn ($m) => [
                 'ts'            => $m->recorded_at->toIso8601String(),
                 'cpu'           => round($m->cpu_percent ?? 0, 1),
+                'cpu_iowait'    => round($m->cpu_iowait_percent ?? 0, 1),
+                'cpu_steal'     => round($m->cpu_steal_percent ?? 0, 1),
                 'ram_pct'       => $m->ramPercent(),
                 'disk_pct'      => $m->diskPercent(),
                 'ram_used_mb'   => $m->ram_used_mb,
@@ -225,6 +227,10 @@ class ServerWebController extends Controller
                 'disk_total_gb' => $m->disk_total_gb,
                 'inode_pct'     => $m->inode_used_percent,
                 'load'          => $m->load_avg,
+                'net_rx_kbps'   => $m->net_rx_kbps,
+                'net_tx_kbps'   => $m->net_tx_kbps,
+                'disk_read_kbps'  => $m->disk_read_kbps,
+                'disk_write_kbps' => $m->disk_write_kbps,
             ]);
 
         return response()->json($metrics);
