@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
 @section('title', 'Features – sshship')
-@section('description', 'Explore sshship features: SSH key deployments, Git and .zip support, build pipelines, webhooks, and a Go execution engine behind the hosted dashboard.')
+@section('description', 'Explore sshship: VPS monitoring and alerts, SSH deploys from Git or .zip, build pipelines, webhooks, Docker, status pages, and a hosted dashboard with full history.')
 
 @section('content')
 
@@ -10,12 +10,12 @@
     <div class="absolute inset-0 grid-bg opacity-40"></div>
     <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
         <h1 class="text-3xl sm:text-5xl font-bold text-slate-50 tracking-tight">
-            Everything you need to deploy<br>
-            <span class="text-emerald-400">with confidence</span>
+            Monitor your servers and deploy<br>
+            <span class="text-emerald-400">from one product</span>
         </h1>
         <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto">
-            sshship is the product: dashboard, API, billing, and automation. You bring the VPS;
-            we run deploys and SSH actions on your behalf — full history and logs in one place.
+            sshship is the control plane: metrics, alerts, logs, API, billing, and deploy automation.
+            You bring the VPS; we collect health data and run pipelines over SSH — full history in one place.
         </p>
     </div>
 </section>
@@ -24,6 +24,16 @@
 <section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20">
     <div class="grid md:grid-cols-2 gap-8">
         @php $sections = [
+            [
+                'heading' => 'Monitoring & alerts',
+                'color'   => 'indigo',
+                'items'   => [
+                    'Scheduled metrics collection over SSH (CPU, memory, disk — plan-dependent)',
+                    'Threshold and windowed alert rules; optional log-pattern alerts (Pro+)',
+                    'Notifications via email, Slack, and Discord webhook URLs',
+                    'Docker/systemd-aware views on supported plans; status pages for public uptime',
+                ],
+            ],
             [
                 'heading' => 'Server management',
                 'color'   => 'emerald',
@@ -95,6 +105,7 @@
                     @elseif($section['color']==='violet') bg-violet-400
                     @elseif($section['color']==='amber') bg-amber-400
                     @elseif($section['color']==='rose')  bg-rose-400
+                    @elseif($section['color']==='indigo') bg-indigo-400
                     @else bg-cyan-400 @endif"></span>
                 {{ $section['heading'] }}
             </h2>
@@ -114,7 +125,7 @@
 {{-- CTA --}}
 <section class="border-t border-slate-800 bg-slate-900/30">
     <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-20 text-center">
-        <h2 class="text-2xl font-bold text-slate-50">Ready to deploy faster?</h2>
+        <h2 class="text-2xl font-bold text-slate-50">Ready to monitor and deploy?</h2>
         <div class="mt-6 flex items-center justify-center gap-4">
             <a href="{{ route('register') }}"
                class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">

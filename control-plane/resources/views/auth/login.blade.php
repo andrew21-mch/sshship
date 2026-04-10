@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 
 @section('title', 'Sign in')
-@section('description', 'Sign in to sshship to manage servers, projects, and deployments.')
+@section('description', 'Sign in to sshship to monitor servers, manage projects, and run deployments.')
 
 @section('content')
 

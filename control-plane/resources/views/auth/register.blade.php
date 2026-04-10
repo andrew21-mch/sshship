@@ -1,13 +1,13 @@
 @extends('layouts.auth')
 
 @section('title', 'Create account')
-@section('description', 'Create a free sshship account to manage your VPS servers and deploy applications from Git or .zip uploads.')
+@section('description', 'Create a free sshship account to monitor your VPS, get alerts, and deploy from Git or .zip uploads.')
 
 @section('content')
 
 <div class="space-y-2 mb-8">
     <h1 class="text-2xl font-bold text-slate-50">Create your account</h1>
-    <p class="text-sm text-slate-400">Start deploying to your own VPS in minutes.</p>
+    <p class="text-sm text-slate-400">Start monitoring and deploying to your own VPS in minutes.</p>
 </div>
 
 <form method="POST" action="{{ route('register') }}" class="space-y-5" novalidate>
