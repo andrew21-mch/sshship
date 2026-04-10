@@ -36,28 +36,18 @@
         @endforeach
     </div>
 
-    @php
-        $billingTeam = isset($primaryTeam) ? $primaryTeam : null;
-        $effectivePlan = $billingTeam
-            ? ($billingTeam->plan ?? 'free')
-            : ($user->plan ?? 'free');
-        $planExpiresAt = $billingTeam
-            ? $billingTeam->plan_expires_at
-            : $user->plan_expires_at;
-    @endphp
-
-    {{-- Plan management (writes the user’s primary team plan — same source as PlanLimits when they use that team) --}}
+    {{-- Plan management: same effective plan as PlanLimits (current team when set); updatePlan syncs team + users.plan --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
         <div>
             <h2 class="text-sm font-semibold text-slate-200">Plan</h2>
             <p class="text-[11px] text-slate-500 mt-1">
-                Effective access follows <strong class="text-slate-400">PlanLimits</strong> (team plan when billing is on a team).
-                This form updates the <strong class="text-slate-400">primary owned team</strong> for this user.
+                Effective access follows <strong class="text-slate-400">PlanLimits</strong> (team plan for <code class="text-slate-500">current_team_id</code> when set).
+                Saving updates the owned workspace that matches (current team if you own it, else first owned team) and syncs <strong class="text-slate-400">users.plan</strong>.
             </p>
         </div>
-        @if(!$billingTeam)
+        @if(!$primaryTeam)
             <p class="text-xs text-amber-300/90 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-                This user has no primary owned team yet — the plan form only applies once a team exists for this account.
+                This user has no owned team yet — only the <strong class="text-slate-300">users.plan</strong> column will be updated.
             </p>
         @endif
         <form method="POST" action="{{ route('admin.users.plan', $user) }}" class="space-y-3">

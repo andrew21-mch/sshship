@@ -87,7 +87,9 @@
             </svg>
             <span class="flex-1 flex items-center justify-between gap-2">
                 Billing
-                @php $plan = auth()->user()?->plan ?? 'free'; @endphp
+                @php
+                    $plan = isset($limits) ? $limits->plan() : (auth()->user()->plan ?? 'free');
+                @endphp
                 @if($plan !== 'free')
                     <span class="text-[9px] font-bold uppercase tracking-wider
                         {{ $plan === 'starter' ? 'text-blue-400' : ($plan === 'pro' ? 'text-emerald-400' : 'text-purple-400') }}">
