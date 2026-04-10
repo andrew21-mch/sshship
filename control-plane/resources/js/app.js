@@ -183,4 +183,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     }
+
+    if (document.querySelector('[data-home-hero-terminal]')) {
+        import('./home-hero-terminal.js');
+    }
 });

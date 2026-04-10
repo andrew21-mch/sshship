@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
 @section('title', 'Pricing – sshship')
-@section('description', 'Start free. Upgrade when you need more. Prices automatically adjust to your local currency and purchasing power at checkout.')
+@section('description', 'Start free with monitoring and deploys. Upgrade when you need more. Prices adjust to your currency at checkout.')
 
 @section('content')
 
@@ -24,7 +24,7 @@
                 <span class="text-emerald-400">Grow when you're ready.</span>
             </h1>
             <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto">
-                Every plan includes unlimited deployments to your own VPS.
+                Deploy to your own VPS on every plan; <strong class="text-slate-300 font-medium">metrics and alerts from Starter up</strong>.
                 You only pay for your servers — not ours.
             </p>
 

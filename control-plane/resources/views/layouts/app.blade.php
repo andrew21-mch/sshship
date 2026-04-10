@@ -7,7 +7,7 @@
     @php
         $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'sshship'), ' –');
         $pageDescription = $description
-            ?? 'sshship — hosted deployment to your VPS via Git or file upload.';
+            ?? 'sshship — monitor your VPS and deploy from Git, Docker Compose, or uploads.';
         $canonical = $canonical ?? url()->current();
     @endphp
 

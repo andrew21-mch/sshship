@@ -6,7 +6,7 @@
 
     @php
         $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'sshship'), ' –');
-        $pageDescription = $description ?? 'sshship — hosted deployment platform. Sign in to connect your VPS and ship from Git or upload.';
+        $pageDescription = $description ?? 'sshship — monitor servers and deploy to your VPS. Sign in for metrics, alerts, and pipelines.';
         $canonical = $canonical ?? url()->current();
     @endphp
 
@@ -83,16 +83,16 @@
 
         <div class="relative space-y-6">
             <blockquote class="text-slate-300 text-lg font-medium leading-relaxed">
-                "Ship from Git to your VPS — clear pipelines,<br>
-                without running a container fleet yourself."
+                "Watch your VPS and ship from Git — metrics, alerts,<br>
+                and deploys in one dashboard."
             </blockquote>
 
             <div class="space-y-3">
                 @foreach([
+                    ['Metrics, alerts, and logs for servers you connect', 'emerald'],
                     ['SSH keys to your servers only — no passwords stored', 'emerald'],
                     ['Credentials encrypted at rest in sshship', 'emerald'],
-                    ['Deploys run from sshship to your VPS over SSH', 'emerald'],
-                    ['Webhook + manual deploys from Git or .zip', 'emerald'],
+                    ['Deploy from Git, Docker Compose, or .zip over SSH', 'emerald'],
                 ] as [$point, $color])
                 <div class="flex items-start gap-2.5 text-sm text-slate-300">
                     <span class="mt-0.5 h-4 w-4 flex-shrink-0 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px]">✓</span>
@@ -103,7 +103,7 @@
         </div>
 
         <p class="relative text-xs text-slate-500">
-            &copy; {{ date('Y') }} sshship.cloud. Hosted deployment platform.
+            &copy; {{ date('Y') }} sshship.cloud · Monitor and deploy to the servers you control.
         </p>
     </div>
 

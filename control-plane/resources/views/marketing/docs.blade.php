@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
 @section('title', 'Documentation – sshship')
-@section('description', 'sshship documentation: connect your VPS, deploy from Git or .zip, set up webhooks, manage environments, and automate your deployment pipeline.')
+@section('description', 'sshship documentation: connect your VPS, monitoring and alerts, deploy from Git or .zip, webhooks, environments, and automation.')
 
 @section('content')
 
@@ -10,10 +10,10 @@
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
         <p class="text-xs font-semibold text-emerald-400 uppercase tracking-widest mb-3">Documentation</p>
         <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
-            Deploy in minutes
+            Monitor and deploy in minutes
         </h1>
         <p class="mt-3 text-slate-400 max-w-xl">
-            Connect your VPS, point sshship at your Git repo or upload a
+            Connect your VPS for metrics and alerts, point sshship at your Git repo or upload a
             <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">.zip</code>,
             and deploy with one click — or automatically on every push.
         </p>

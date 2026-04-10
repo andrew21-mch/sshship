@@ -7,7 +7,7 @@
     @php
         $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'sshship'), ' –');
         $pageDescription = $description
-            ?? 'sshship is your deployment platform: sign in, connect your VPS, and ship from Git, Docker Compose, or uploads — we run the app; your workloads stay on your servers.';
+            ?? 'sshship monitors your VPS and runs your deploys: metrics, alerts, logs, and Git or .zip pipelines — connect over SSH; your workloads stay on your servers.';
         $canonical = $canonical ?? url()->current();
     @endphp
 
@@ -117,7 +117,7 @@
             <div class="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
                 <div class="flex items-center gap-2">
                     <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-5 w-5">
-                    <span>sshship<span class="text-slate-400">.cloud</span> — ship via SSH</span>
+                    <span>sshship<span class="text-slate-400">.cloud</span> — monitor &amp; deploy over SSH</span>
                 </div>
                 <nav class="flex gap-4">
                     <a href="{{ route('features') }}" class="hover:text-slate-300 transition-colors">Features</a>
