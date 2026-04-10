@@ -378,8 +378,8 @@
         @endif
     </div>
 
-    {{-- Docker (via executor / SSH) --}}
-    @if($limits->can('ssh_terminal'))
+    {{-- Docker / systemd / log-pattern alerts: Pro+. Starter = ship + basic health; show teaser below. --}}
+    @if($limits->can('docker_monitoring'))
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
             <div>
@@ -455,10 +455,8 @@
             <pre id="docker-logs" class="hidden max-h-80 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-words"></pre>
         </div>
     </div>
-    @endif
 
     {{-- systemd / journal (via executor / SSH) --}}
-    @if($limits->can('ssh_terminal'))
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
             <div>
@@ -530,10 +528,8 @@
             <pre id="systemd-journal" class="hidden max-h-80 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-words"></pre>
         </div>
     </div>
-    @endif
 
     {{-- Log pattern alerts (Docker logs / systemd journal) --}}
-    @if($limits->can('ssh_terminal'))
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
             <div>
@@ -654,6 +650,14 @@
             </table>
         @endif
     </div>
+    @elseif($limits->can('ssh_terminal'))
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden p-5">
+            @include('partials.plan-gate', [
+                'feature' => 'docker_monitoring',
+                'label' => 'Docker & systemd monitoring',
+                'description' => 'Starter is for shipping code and basic health (metrics, threshold alerts, web terminal). Upgrade to Pro for Docker and systemd views, log streaming, and log-pattern alerts.',
+            ])
+        </div>
     @endif
 
     {{-- Alert rules — starter+ --}}
@@ -905,6 +909,7 @@
 <script>
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
+@if($limits->can('docker_monitoring'))
 // ── Docker UI (executor / SSH) ────────────────────────────────────────────────
 let dockerContainers = [];
 let dockerStream = null;
@@ -1247,6 +1252,7 @@ function systemdToggleStream() {
 }
 
 setTimeout(() => systemdRefresh(), 400);
+@endif
 
 // ── Collect metrics on demand ────────────────────────────────────────────────
 async function collectNow() {

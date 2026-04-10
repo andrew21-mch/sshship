@@ -148,5 +148,17 @@ class StatusPagesController extends Controller
 
         return back()->with('status', 'Saved.');
     }
+
+    public function destroy(Request $request, StatusPage $status_page)
+    {
+        abort_if($status_page->user_id !== $request->user()->id, 404);
+
+        $name = $status_page->name;
+        $status_page->delete();
+
+        return redirect()
+            ->route('status-pages.index')
+            ->with('status', "Status page “{$name}” deleted.");
+    }
 }
 

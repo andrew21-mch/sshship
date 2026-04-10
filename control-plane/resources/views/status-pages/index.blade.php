@@ -51,6 +51,15 @@
                                        class="rounded border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700 transition-colors">
                                         Edit
                                     </a>
+                                    <form method="POST" action="{{ route('status-pages.destroy', $p) }}" class="inline"
+                                          onsubmit="return confirm('Delete this status page? This cannot be undone.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="rounded border border-red-900/50 bg-red-950/40 px-3 py-1.5 text-xs text-red-300 hover:bg-red-950/70 transition-colors">
+                                            Delete
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

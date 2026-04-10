@@ -54,6 +54,7 @@
                     <a href="{{ route('docs') }}" class="hover:text-slate-50 transition-colors">Docs</a>
                     <a href="{{ route('pricing') }}" class="hover:text-slate-50 transition-colors">Pricing</a>
                     <a href="{{ route('vps') }}" class="hover:text-slate-50 transition-colors">Get a VPS</a>
+                    <a href="{{ route('contact') }}" class="hover:text-slate-50 transition-colors">Contact</a>
                 </nav>
 
                 <div class="flex items-center gap-3 text-sm">
@@ -87,6 +88,7 @@
                     <a href="{{ route('docs') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Docs</a>
                     <a href="{{ route('pricing') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Pricing</a>
                     <a href="{{ route('vps') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Get a VPS</a>
+                    <a href="{{ route('contact') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Contact</a>
                     <div class="pt-2 border-t border-slate-800/60 flex gap-2">
                         @auth
                             <a href="{{ route('dashboard') }}" class="flex-1 text-center rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">

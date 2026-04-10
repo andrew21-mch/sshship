@@ -14,6 +14,7 @@ class Server extends Model
         'user_id', 'team_id',
         'name', 'host', 'port', 'ssh_user', 'ssh_private_key', 'ssh_known_hosts',
         'maintenance_until',
+        'infra_health_ignore',
     ];
 
     /** @var list<string> */
@@ -27,6 +28,7 @@ class Server extends Model
             'port'            => 'integer',
             'ssh_private_key' => SecretsEncrypted::class,
             'maintenance_until' => 'datetime',
+            'infra_health_ignore' => 'array',
         ];
     }
 
@@ -84,5 +86,55 @@ class Server extends Model
         }
 
         return $p;
+    }
+
+    /**
+     * Docker container names to skip for infra health alerts (exact match).
+     *
+     * @return list<string>
+     */
+    public function infraIgnoreDockerNames(): array
+    {
+        $raw = $this->infra_health_ignore ?? [];
+        if (! is_array($raw)) {
+            return [];
+        }
+        $list = $raw['docker'] ?? [];
+        if (! is_array($list)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map(static fn ($v) => is_string($v) ? trim($v) : '', $list))));
+    }
+
+    /**
+     * systemd unit names (with .service suffix) to skip for failed-unit alerts.
+     *
+     * @return list<string>
+     */
+    public function infraIgnoreSystemdUnits(): array
+    {
+        $raw = $this->infra_health_ignore ?? [];
+        if (! is_array($raw)) {
+            return [];
+        }
+        $list = $raw['systemd'] ?? [];
+        if (! is_array($list)) {
+            return [];
+        }
+        $out = [];
+        foreach ($list as $v) {
+            if (! is_string($v)) {
+                continue;
+            }
+            $t = trim($v);
+            if ($t === '') {
+                continue;
+            }
+            $t = str_ends_with($t, '.service') ? $t : $t.'.service';
+            $out[] = $t;
+        }
+
+        return array_values(array_unique($out));
     }
 }

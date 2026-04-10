@@ -36,9 +36,30 @@
         @endforeach
     </div>
 
-    {{-- Plan management --}}
+    @php
+        $billingTeam = isset($primaryTeam) ? $primaryTeam : null;
+        $effectivePlan = $billingTeam
+            ? ($billingTeam->plan ?? 'free')
+            : ($user->plan ?? 'free');
+        $planExpiresAt = $billingTeam
+            ? $billingTeam->plan_expires_at
+            : $user->plan_expires_at;
+    @endphp
+
+    {{-- Plan management (writes the user’s primary team plan — same source as PlanLimits when they use that team) --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
-        <h2 class="text-sm font-semibold text-slate-200">Plan</h2>
+        <div>
+            <h2 class="text-sm font-semibold text-slate-200">Plan</h2>
+            <p class="text-[11px] text-slate-500 mt-1">
+                Effective access follows <strong class="text-slate-400">PlanLimits</strong> (team plan when billing is on a team).
+                This form updates the <strong class="text-slate-400">primary owned team</strong> for this user.
+            </p>
+        </div>
+        @if(!$billingTeam)
+            <p class="text-xs text-amber-300/90 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+                This user has no primary owned team yet — the plan form only applies once a team exists for this account.
+            </p>
+        @endif
         <form method="POST" action="{{ route('admin.users.plan', $user) }}" class="space-y-3">
             @csrf
             <div class="grid sm:grid-cols-2 gap-3">
@@ -46,14 +67,14 @@
                     <label class="block text-xs text-slate-400 mb-1">Plan</label>
                     <select name="plan" class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-emerald-500 focus:outline-none">
                         @foreach(['free','starter','pro','business'] as $p)
-                            <option value="{{ $p }}" @selected($user->plan === $p)>{{ ucfirst($p) }}</option>
+                            <option value="{{ $p }}" @selected($effectivePlan === $p)>{{ ucfirst($p) }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
                     <label class="block text-xs text-slate-400 mb-1">Expires at <span class="text-slate-600">(leave blank for no expiry)</span></label>
                     <input type="date" name="plan_expires_at"
-                           value="{{ $user->plan_expires_at?->format('Y-m-d') }}"
+                           value="{{ $planExpiresAt?->format('Y-m-d') }}"
                            class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-emerald-500 focus:outline-none">
                 </div>
             </div>
@@ -62,6 +83,14 @@
                 Update plan
             </button>
         </form>
+        <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2.5 text-[11px] text-slate-500 leading-relaxed">
+            <p class="font-medium text-slate-400 mb-1">Feature cheat sheet (high level)</p>
+            <ul class="list-disc list-inside space-y-0.5">
+                <li><span class="text-slate-400">Free</span> — deploy-focused limits; no server metrics/alerts.</li>
+                <li><span class="text-slate-400">Starter</span> — metrics, threshold alerts, web SSH, log viewer, API tokens.</li>
+                <li><span class="text-slate-400">Pro+</span> — Docker &amp; systemd monitoring (UI, streams, log-pattern alerts), status pages, remote files, teams, etc.</li>
+            </ul>
+        </div>
     </div>
 
     {{-- Admin toggle --}}

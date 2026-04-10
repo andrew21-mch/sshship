@@ -75,7 +75,7 @@
                 </ul>
 
                 <p class="mt-4 text-xs text-slate-500">
-                    Monitoring (metrics, alerts, Docker/systemd) is available on paid plans.
+                    Metrics &amp; threshold alerts on Starter+. Docker/systemd &amp; log-pattern alerts on Pro+.
                 </p>
 
                 <a href="{{ route('register') }}"
@@ -149,6 +149,7 @@
                         'Unlimited servers',
                         'Unlimited projects',
                         'Everything in Starter',
+                        'Docker & systemd monitoring (UI, streams, log alerts)',
                         'Status pages',
                         'Remote file browser',
                         'Teams & roles',
@@ -264,6 +265,7 @@
                         ['Remote file browser',    false,    false,     true,   true],
                         ['Server metrics',         false,    true,      true,   true],
                         ['Monitoring alerts',      false,    true,      true,   true],
+                        ['Docker & systemd monitoring', false, false, true,   true],
                         ['Status pages',           false,    false,     true,   true],
                         ['Deployment rollback',    false,    true,      true,   true],
                         ['Teams & roles',          false,    false,     true,   true],

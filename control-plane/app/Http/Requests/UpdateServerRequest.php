@@ -23,6 +23,8 @@ class UpdateServerRequest extends FormRequest
             'ssh_user' => ['sometimes', 'string', 'max:255'],
             'ssh_private_key' => ['sometimes', 'nullable', 'string'],
             'ssh_known_hosts' => ['sometimes', 'nullable', 'string', 'max:65535'],
+            'infra_ignore_docker' => ['sometimes', 'nullable', 'string', 'max:65535'],
+            'infra_ignore_systemd' => ['sometimes', 'nullable', 'string', 'max:65535'],
         ];
     }
 }

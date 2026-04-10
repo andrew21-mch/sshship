@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Deployment;
 use App\Models\Project;
 use App\Models\Server;
+use App\Models\SupportTicket;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\PlanLimits;
@@ -23,6 +24,7 @@ class AdminController extends Controller
             'projects'      => Project::count(),
             'deployments'   => Deployment::count(),
             'deploys_today' => Deployment::whereDate('created_at', today())->count(),
+            'support_open'  => SupportTicket::where('status', SupportTicket::STATUS_OPEN)->count(),
         ];
 
         $planBreakdown = User::selectRaw("COALESCE(plan, 'free') as plan, COUNT(*) as total")
