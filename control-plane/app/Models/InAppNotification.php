@@ -39,6 +39,7 @@ class InAppNotification extends Model
             'deploy.success' => 'text-emerald-400',
             'deploy.failed'  => 'text-red-400',
             'alert'          => 'text-amber-400',
+            'support.reply'  => 'text-sky-400',
             default          => 'text-slate-400',
         };
     }

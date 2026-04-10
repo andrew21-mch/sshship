@@ -28,8 +28,10 @@ use App\Http\Controllers\Dashboard\VpsOrdersController;
 use App\Http\Controllers\Dashboard\ExportsController;
 use App\Http\Controllers\Dashboard\LogAlertRuleController;
 use App\Http\Controllers\Dashboard\StatusPagesController;
+use App\Http\Controllers\Dashboard\SupportTicketController;
 use App\Http\Controllers\Dashboard\UptimeChecksController;
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\ExecutorSettingsController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\SystemStatusController;
@@ -48,6 +50,7 @@ Route::view('/pricing', 'marketing.pricing')->name('pricing');
 Route::get('/vps', [MarketingVpsController::class, 'show'])->name('vps');
 Route::view('/terms', 'marketing.terms')->name('terms');
 Route::view('/privacy', 'marketing.privacy')->name('privacy');
+Route::view('/contact', 'marketing.contact')->name('contact');
 
 // ── Public status pages (no auth) ────────────────────────────────────────────
 Route::get('/status/{slug}', [PublicStatusPageController::class, 'show'])->name('status.show');
@@ -108,6 +111,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Support tickets
+    Route::get('/support', [SupportTicketController::class, 'index'])->name('support.index');
+    Route::get('/support/create', [SupportTicketController::class, 'create'])->name('support.create');
+    Route::post('/support', [SupportTicketController::class, 'store'])->name('support.store')->middleware('throttle:10,1');
+    Route::get('/support/{ticket}', [SupportTicketController::class, 'show'])->name('support.show');
+    Route::get('/support/{ticket}/attachments/{attachment}', [SupportTicketController::class, 'downloadAttachment'])->name('support.attachments.download');
+    Route::post('/support/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('support.reply')->middleware('throttle:30,1');
+
     // Notifications
     Route::get('/notifications/feed',           [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::post('/notifications/{id}/read',     [NotificationController::class, 'markRead'])->name('notifications.read');
@@ -131,6 +142,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('status-pages', [StatusPagesController::class, 'store'])->name('status-pages.store');
         Route::get('status-pages/{status_page}/edit', [StatusPagesController::class, 'edit'])->name('status-pages.edit');
         Route::put('status-pages/{status_page}', [StatusPagesController::class, 'update'])->name('status-pages.update');
+        Route::delete('status-pages/{status_page}', [StatusPagesController::class, 'destroy'])->name('status-pages.destroy');
     });
 
     // Projects
@@ -203,6 +215,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get(   'servers/{server}/terminal',                            [TerminalController::class, 'show'])->name('servers.terminal');
         Route::post(  'servers/{server}/terminal/token',                      [TerminalController::class, 'token'])->name('servers.terminal.token');
         Route::post(  'servers/{server}/quick-command',                      [ServerWebController::class, 'quickCommand'])->name('servers.quick-command');
+        Route::get(   'servers/{server}/reset',                            [ServerWebController::class, 'reset'])->name('servers.reset');
+        Route::post(  'servers/{server}/reset',                            [ServerWebController::class, 'resetRun'])->name('servers.reset.run');
+        Route::post(  'projects/{project}/clear-deploy',                  [ProjectWebController::class, 'clearDeployDirectory'])->name('projects.clear-deploy');
+    });
+
+    // Docker / systemd / log-pattern alerts (pro+)
+    Route::middleware('plan:docker_monitoring')->group(function () {
         Route::get(   'servers/{server}/docker/containers.json',               [ServerWebController::class, 'dockerContainersJson'])->name('servers.docker.containers');
         Route::get(   'servers/{server}/docker/logs.json',                     [ServerWebController::class, 'dockerLogsJson'])->name('servers.docker.logs');
         Route::get(   'servers/{server}/docker/stats.json',                    [ServerWebController::class, 'dockerStatsJson'])->name('servers.docker.stats');
@@ -215,9 +234,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post(  'servers/{server}/log-alerts',                           [LogAlertRuleController::class, 'store'])->name('log-alerts.store');
         Route::put(   'servers/{server}/log-alerts/{rule}/toggle',             [LogAlertRuleController::class, 'toggle'])->name('log-alerts.toggle');
         Route::delete('servers/{server}/log-alerts/{rule}',                    [LogAlertRuleController::class, 'destroy'])->name('log-alerts.destroy');
-        Route::get(   'servers/{server}/reset',                            [ServerWebController::class, 'reset'])->name('servers.reset');
-        Route::post(  'servers/{server}/reset',                            [ServerWebController::class, 'resetRun'])->name('servers.reset.run');
-        Route::post(  'projects/{project}/clear-deploy',                  [ProjectWebController::class, 'clearDeployDirectory'])->name('projects.clear-deploy');
     });
 
     // Remote file browser (pro+)
@@ -309,4 +325,11 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::post('/users/{user}/plan',           [AdminController::class, 'updatePlan'])->name('users.plan');
     Route::post('/users/{user}/admin-toggle',   [AdminController::class, 'toggleAdmin'])->name('users.admin-toggle');
     Route::delete('/users/{user}',              [AdminController::class, 'destroyUser'])->name('users.destroy');
+
+    Route::get('/support-tickets', [AdminSupportTicketController::class, 'index'])->name('support-tickets.index');
+    Route::get('/support-tickets/{support_ticket}', [AdminSupportTicketController::class, 'show'])->name('support-tickets.show');
+    Route::get('/support-tickets/{support_ticket}/attachments/{attachment}', [AdminSupportTicketController::class, 'downloadAttachment'])->name('support-tickets.attachments.download');
+    Route::post('/support-tickets/{support_ticket}/reply', [AdminSupportTicketController::class, 'reply'])->name('support-tickets.reply')->middleware('throttle:60,1');
+    Route::post('/support-tickets/{support_ticket}/close', [AdminSupportTicketController::class, 'close'])->name('support-tickets.close');
+    Route::post('/support-tickets/{support_ticket}/reopen', [AdminSupportTicketController::class, 'reopen'])->name('support-tickets.reopen');
 });
