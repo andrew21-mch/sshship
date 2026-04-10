@@ -8,6 +8,7 @@ use App\Models\ServerMetric;
 use App\Models\InAppNotification;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
+use App\Services\PlanLimits;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -321,6 +322,13 @@ BASH;
         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
         $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
 
+        if (! $owner || PlanLimits::for($owner)->cannot('docker_monitoring')) {
+            return;
+        }
+
+        $ignoreDocker = $server->infraIgnoreDockerNames();
+        $ignoreSystemd = $server->infraIgnoreSystemdUnits();
+
         $containerNotify = [];
         $serviceNotify = [];
 
@@ -337,6 +345,9 @@ BASH;
                     $line = trim((string) $line);
                     if ($line === '') continue;
                     [$name, $state, $status] = array_pad(explode('|', $line, 3), 3, '');
+                    if (in_array($name, $ignoreDocker, true)) {
+                        continue;
+                    }
                     if (in_array($state, ['restarting', 'exited', 'dead'], true)) {
                         $cooldownKey = "infra:container:{$server->id}:{$name}:{$state}";
                         $shouldNotify = ! Cache::has($cooldownKey);
@@ -375,6 +386,9 @@ BASH;
                 foreach (preg_split("/\r?\n/", trim($res['output'])) as $unit) {
                     $unit = trim((string) $unit);
                     if ($unit === '') continue;
+                    if (in_array($unit, $ignoreSystemd, true)) {
+                        continue;
+                    }
                     $cooldownKey = "infra:service_failed:{$server->id}:{$unit}";
                     $shouldNotify = ! Cache::has($cooldownKey);
                     if ($shouldNotify) {

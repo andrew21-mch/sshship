@@ -87,6 +87,40 @@
                 @enderror
             </div>
 
+            @if($limits->can('docker_monitoring'))
+                @php
+                    $ig = is_array($server->infra_health_ignore) ? $server->infra_health_ignore : [];
+                    $dockerDefault = old('infra_ignore_docker', implode("\n", is_array($ig['docker'] ?? null) ? $ig['docker'] : []));
+                    $systemdDefault = old('infra_ignore_systemd', implode("\n", is_array($ig['systemd'] ?? null) ? $ig['systemd'] : []));
+                @endphp
+                <div class="rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-4">
+                    <div>
+                        <h2 class="text-xs font-semibold text-slate-200">Infra alert ignore list</h2>
+                        <p class="mt-1 text-[11px] text-slate-500">
+                            Suppress Docker container and systemd failed-unit alerts for known noisy services (one name per line). Does not hide metrics — only infra health notifications.
+                        </p>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-slate-300" for="infra_ignore_docker">Docker container names</label>
+                        <textarea id="infra_ignore_docker" name="infra_ignore_docker" rows="4"
+                                  placeholder="e.g. certbot&#10;some-sidecar"
+                                  class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none">{{ $dockerDefault }}</textarea>
+                        @error('infra_ignore_docker')
+                            <p class="text-xs text-red-400">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-slate-300" for="infra_ignore_systemd">systemd units</label>
+                        <textarea id="infra_ignore_systemd" name="infra_ignore_systemd" rows="4"
+                                  placeholder="e.g. nginx.service&#10;or nginx (suffix added automatically)"
+                                  class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none">{{ $systemdDefault }}</textarea>
+                        @error('infra_ignore_systemd')
+                            <p class="text-xs text-red-400">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+            @endif
+
             <div class="flex items-center gap-3 pt-2 border-t border-slate-800">
                 <button type="submit"
                         class="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">

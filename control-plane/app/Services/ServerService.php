@@ -43,9 +43,40 @@ class ServerService
         if (array_key_exists('ssh_private_key', $data) && is_string($data['ssh_private_key']) && $data['ssh_private_key'] !== '') {
             $server->ssh_private_key = $data['ssh_private_key'];
         }
+        if (array_key_exists('ssh_known_hosts', $data)) {
+            $kh = $data['ssh_known_hosts'];
+            $server->ssh_known_hosts = is_string($kh) && trim($kh) !== '' ? trim($kh) : null;
+        }
+        if (array_key_exists('infra_ignore_docker', $data) || array_key_exists('infra_ignore_systemd', $data)) {
+            $ignore = is_array($server->infra_health_ignore) ? $server->infra_health_ignore : [];
+            if (array_key_exists('infra_ignore_docker', $data)) {
+                $ignore['docker'] = self::linesFromText(is_string($data['infra_ignore_docker'] ?? null) ? $data['infra_ignore_docker'] : '');
+            }
+            if (array_key_exists('infra_ignore_systemd', $data)) {
+                $ignore['systemd'] = self::linesFromText(is_string($data['infra_ignore_systemd'] ?? null) ? $data['infra_ignore_systemd'] : '');
+            }
+            $server->infra_health_ignore = $ignore;
+        }
         $server->save();
 
         return $server;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function linesFromText(string $text): array
+    {
+        $lines = preg_split("/\r\n|\r|\n/", $text) ?: [];
+        $out = [];
+        foreach ($lines as $line) {
+            $t = trim((string) $line);
+            if ($t !== '') {
+                $out[] = $t;
+            }
+        }
+
+        return array_values(array_unique($out));
     }
 
     /**

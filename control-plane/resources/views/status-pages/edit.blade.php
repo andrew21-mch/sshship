@@ -88,6 +88,20 @@
             <a href="{{ route('status-pages.index') }}" class="text-sm text-slate-400 hover:text-slate-200">Back</a>
         </div>
     </form>
+
+    <div class="rounded-xl border border-red-900/40 bg-red-950/20 p-5">
+        <h2 class="text-sm font-semibold text-red-200">Delete status page</h2>
+        <p class="mt-1 text-xs text-red-300/80">Removes this page and its linked checks from the status UI. Uptime checks themselves are not deleted.</p>
+        <form method="POST" action="{{ route('status-pages.destroy', $page) }}" class="mt-4"
+              onsubmit="return confirm('Delete this status page permanently?');">
+            @csrf
+            @method('DELETE')
+            <button type="submit"
+                    class="rounded-lg border border-red-800 bg-red-950/50 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-950 transition-colors">
+                Delete status page
+            </button>
+        </form>
+    </div>
 </div>
 @endsection
 
