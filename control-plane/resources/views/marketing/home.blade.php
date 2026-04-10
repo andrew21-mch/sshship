@@ -115,8 +115,8 @@
                 ],
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" />',
-                    'title' => 'Execution engine',
-                    'desc'  => 'Deploys run through sshship’s execution layer: SSH to your VPS when you trigger a run, live logs, timeouts, and monitoring on our side.',
+                    'title' => 'Remote deploy runs',
+                    'desc'  => 'When you deploy, commands run on your VPS over SSH with live logs, timeouts, and history in the dashboard — your runtime stays where you put it.',
                     'color' => 'cyan',
                 ],
                 [
@@ -148,26 +148,24 @@
     </div>
 </section>
 
-{{-- Architecture section --}}
+{{-- Trust / data boundary (high level — detail lives in docs) --}}
 <section class="relative border-t border-slate-800 bg-slate-900/30">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24">
-        <div class="lg:grid lg:grid-cols-2 lg:gap-16 items-center">
+        <div class="lg:grid lg:grid-cols-2 lg:gap-16 lg:items-center">
             <div>
                 <h2 class="text-3xl font-bold text-slate-50 tracking-tight">
-                    Clean separation of concerns
+                    Your apps stay on your servers
                 </h2>
                 <p class="mt-4 text-slate-400 leading-relaxed">
-                    <strong class="text-slate-200">sshship</strong> is the app you use: accounts, projects, billing, encrypted secrets, and the job queue.
-                    Our <strong class="text-slate-200">execution layer</strong> runs on sshship infrastructure and opens
-                    <strong class="text-slate-200">outbound SSH only to your VPS</strong> using the keys you save in your account.
-                    Your apps and data stay on your machines; we orchestrate deploys from our platform.
+                    <strong class="text-slate-200">sshship</strong> hosts the dashboard: sign-in, teams, billing, and the credentials you choose to store with us.
+                    Workloads run <strong class="text-slate-200">on the VPS you connect</strong> — we don’t host your application data or runtime on our side.
                 </p>
 
                 <dl class="mt-8 space-y-5">
                     @foreach([
-                        ['Source → Prepare → Execute', 'Unified pipeline for both Git and .zip deployments. Prepare stage runs on your VPS, then build commands execute sequentially.'],
-                        ['Queued deploys', 'Runs are queued on sshship — resilient to restarts and retry-able on failure.'],
-                        ['Logs in the dashboard', 'Every deploy’s output is captured and stored so you can audit past runs from the app.'],
+                        ['One pipeline for Git and uploads', 'Prepare on your server, then run your build commands in order — same flow whether you use Git or a .zip.'],
+                        ['Reliable deploy runs', 'Deploys are tracked end-to-end so a restart doesn’t lose your place; failed steps are visible and you can retry.'],
+                        ['Full logs in one place', 'Stdout and stderr from each run are saved so you can audit what shipped and when.'],
                     ] as [$title, $desc])
                     <div class="flex gap-3">
                         <span class="mt-0.5 flex-shrink-0 h-5 w-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px]">✓</span>
@@ -178,22 +176,36 @@
                     </div>
                     @endforeach
                 </dl>
+
+                <p class="mt-8">
+                    <a href="{{ route('docs') }}" class="text-sm font-medium text-emerald-400 hover:text-emerald-300">
+                        How SSH keys and deploys work →
+                    </a>
+                </p>
             </div>
 
-            <div class="mt-12 lg:mt-0">
-                <div class="rounded-xl border border-slate-700/60 bg-slate-900 p-6 font-mono text-xs text-slate-300 leading-7">
-                    <p class="text-slate-500 mb-4"># How it fits together</p>
-                    <p><span class="text-emerald-400">You — browser or API</span></p>
-                    <p class="pl-6 text-slate-500">│</p>
-                    <p class="pl-6"><span class="text-sky-400">sshship</span> <span class="text-slate-500">(hosted app)</span></p>
-                    <p class="pl-6 text-slate-500">│  ├─ Sign-in, teams, billing</p>
-                    <p class="pl-6 text-slate-500">│  ├─ Encrypted SSH keys & secrets</p>
-                    <p class="pl-6 text-slate-500">│  └─ Queue → deploy jobs</p>
-                    <p class="pl-12 text-slate-500">│</p>
-                    <p class="pl-12"><span class="text-violet-400">Execution layer</span> <span class="text-slate-500">(our infrastructure)</span></p>
-                    <p class="pl-12 text-slate-500">│  └─ Outbound SSH sessions</p>
-                    <p class="pl-20 text-slate-500">│</p>
-                    <p class="pl-20"><span class="text-amber-400">Your VPS</span> <span class="text-slate-500">(your SSH key in authorized_keys)</span></p>
+            <div class="mt-12 lg:mt-0" aria-hidden="true">
+                <div class="rounded-2xl border border-slate-700/60 bg-slate-900/80 p-6 sm:p-8">
+                    <p class="text-xs font-medium uppercase tracking-wider text-slate-500 mb-6">At a glance</p>
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-stretch sm:justify-between sm:gap-3">
+                        <div class="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/50 px-4 py-4 text-center">
+                            <p class="text-xs text-slate-500 mb-1">You</p>
+                            <p class="text-sm font-medium text-slate-200">Browser or API</p>
+                        </div>
+                        <div class="hidden sm:flex flex-none items-center justify-center text-slate-600 select-none" aria-hidden="true">→</div>
+                        <div class="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/50 px-4 py-4 text-center">
+                            <p class="text-xs text-slate-500 mb-1">sshship</p>
+                            <p class="text-sm font-medium text-slate-200">Dashboard &amp; orchestration</p>
+                        </div>
+                        <div class="hidden sm:flex flex-none items-center justify-center text-slate-600 select-none" aria-hidden="true">→</div>
+                        <div class="flex-1 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-4 text-center">
+                            <p class="text-xs text-emerald-500/80 mb-1">Your infrastructure</p>
+                            <p class="text-sm font-medium text-slate-200">Linux VPS</p>
+                        </div>
+                    </div>
+                    <p class="mt-6 text-xs text-slate-500 leading-relaxed">
+                        Connections to your server use the SSH keys you add in settings. That’s the same trust model as any remote admin tool — spelled out in the docs, not hidden in marketing fine print.
+                    </p>
                 </div>
             </div>
         </div>
