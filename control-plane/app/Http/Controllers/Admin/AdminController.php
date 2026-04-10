@@ -84,7 +84,11 @@ class AdminController extends Controller
             ->latest()->limit(20)->get();
         $primaryTeam = Team::where('owner_id', $user->id)->orderBy('id')->first();
 
-        return view('admin.user-show', compact('user', 'deployments', 'primaryTeam'));
+        $limitsSnapshot = PlanLimits::for($user);
+        $effectivePlan = $limitsSnapshot->plan();
+        $planExpiresAt = $limitsSnapshot->billingTeam()?->plan_expires_at ?? $user->plan_expires_at;
+
+        return view('admin.user-show', compact('user', 'deployments', 'primaryTeam', 'effectivePlan', 'planExpiresAt'));
     }
 
     public function updatePlan(Request $request, User $user)
@@ -94,15 +98,41 @@ class AdminController extends Controller
             'plan_expires_at' => ['nullable', 'date'],
         ]);
 
-        $team = Team::where('owner_id', $user->id)->orderBy('id')->first();
+        $plan = $request->plan;
+        $expires = $request->plan_expires_at ? $request->date('plan_expires_at') : null;
+
+        // Billing uses the user's current team when set (see PlanLimits::for). Prefer updating that
+        // workspace when this user owns it; otherwise the first owned team.
+        $team = null;
+        if ($user->current_team_id) {
+            $t = Team::query()->find($user->current_team_id);
+            if ($t && (int) $t->owner_id === (int) $user->id) {
+                $team = $t;
+            }
+        }
+        if ($team === null) {
+            $team = Team::query()->where('owner_id', $user->id)->orderBy('id')->first();
+        }
+
         if ($team) {
             $team->update([
-                'plan'            => $request->plan,
-                'plan_expires_at' => $request->plan_expires_at ?: null,
+                'plan'            => $plan,
+                'plan_expires_at' => $expires,
             ]);
         }
 
-        return back()->with('success', "Plan updated to {$request->plan} for {$user->name}'s primary workspace.");
+        // Keep users.plan in sync so UI that still reads the column (e.g. sidebar badge) matches team billing.
+        $user->update([
+            'plan'            => $plan,
+            'plan_expires_at' => $expires,
+        ]);
+
+        $target = $team ? $team->name : 'account';
+        $message = $team
+            ? "Plan updated to {$plan} for {$user->name} (workspace: {$target})."
+            : "Plan updated to {$plan} for {$user->name}.";
+
+        return back()->with('success', $message);
     }
 
     public function toggleAdmin(User $user)
