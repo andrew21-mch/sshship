@@ -5,18 +5,18 @@
 
 @section('content')
 
-{{-- Hero --}}
-<section class="relative isolate overflow-hidden py-14 sm:py-0 min-h-[calc(100vh-3.5rem)] w-full flex items-center">
+{{-- Hero: top-aligned so content sits under the nav instead of vertically centered --}}
+<section class="relative isolate overflow-hidden w-full flex items-start pt-10 pb-6 sm:pt-12 sm:pb-8 lg:pt-14 lg:pb-10">
     {{-- Background effects --}}
-    <div class="absolute inset-0 grid-bg opacity-50"></div>
+    <div class="absolute inset-0 grid-bg opacity-90"></div>
     <div class="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[640px] sm:h-[500px] sm:w-[900px] rounded-full bg-emerald-500/8 blur-3xl"></div>
     <div class="pointer-events-none absolute top-1/3 -right-40 h-72 w-72 rounded-full bg-indigo-500/10 blur-3xl hidden sm:block"></div>
 
-    <div class="relative mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-10 sm:py-20 lg:py-24 w-full">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 xl:gap-10 items-center">
+    <div class="relative mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 xl:gap-10 lg:items-stretch">
             {{-- Copy / CTAs --}}
             <div class="lg:col-span-7 text-center lg:text-left min-w-0">
-                <div class="mb-5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-[11px] sm:text-xs text-emerald-300 gap-2">
+                <div class="mb-4 sm:mb-5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-[11px] sm:text-xs text-emerald-300 gap-2">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                     Monitor · Alert · Deploy — one dashboard
                 </div>
@@ -57,8 +57,8 @@
             </div>
 
             {{-- Animated terminal (wider column) --}}
-            <div class="lg:col-span-5 w-full max-w-lg mx-auto lg:max-w-none min-w-0">
-                <div class="rounded-2xl border border-slate-700/60 bg-slate-900/90 shadow-2xl shadow-emerald-500/[0.07] ring-1 ring-slate-700/40 overflow-hidden backdrop-blur-sm"
+            <div class="lg:col-span-5 w-full max-w-lg mx-auto lg:max-w-none min-w-0 lg:flex lg:flex-col">
+                <div class="rounded-2xl border border-slate-700/60 bg-slate-900/90 shadow-2xl shadow-emerald-500/[0.07] ring-1 ring-slate-700/40 overflow-hidden backdrop-blur-sm lg:flex-1 lg:flex lg:flex-col lg:min-h-0"
                      data-home-hero-terminal
                      aria-hidden="true">
                     <div class="flex items-center gap-2 border-b border-slate-800 px-3 py-2.5">
@@ -67,10 +67,10 @@
                         <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/80"></span>
                         <span class="ml-2 text-[10px] text-slate-500 font-mono truncate">bash — monitoring &amp; ops</span>
                     </div>
-                    <div class="p-3 sm:p-4 flex flex-col min-h-[280px] sm:min-h-[380px]">
+                    <div class="p-3 sm:p-4 flex flex-col flex-1 min-h-[320px] sm:min-h-[440px] lg:min-h-[520px]">
                         {{-- Scrollback: commands + output stack here --}}
                         <div data-terminal-scroll
-                             class="flex-1 min-h-[160px] sm:min-h-[220px] max-h-[220px] sm:max-h-[300px] overflow-y-auto overflow-x-hidden overscroll-contain rounded-lg border border-slate-800/70 bg-slate-950/75 p-2.5 shadow-inner shadow-black/20 [scrollbar-width:thin] [scrollbar-color:rgba(71,85,105,0.6)_transparent]">
+                             class="flex-1 min-h-[200px] sm:min-h-[280px] max-h-[240px] sm:max-h-[360px] lg:max-h-[400px] lg:min-h-[240px] overflow-y-auto overflow-x-hidden overscroll-contain rounded-lg border border-slate-800/70 bg-slate-950/75 p-2.5 sm:p-3 shadow-inner shadow-black/20 [scrollbar-width:thin] [scrollbar-color:rgba(71,85,105,0.6)_transparent]">
                             <div data-terminal-history class="font-mono text-[10px] sm:text-xs leading-relaxed"></div>
                         </div>
                         {{-- Active prompt (typing) --}}
@@ -88,8 +88,8 @@
 </section>
 
 {{-- Feature grid --}}
-<section class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24" id="features">
-    <div class="text-center mb-16">
+<section class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-4 pb-16 sm:pt-6 sm:pb-20 lg:pt-8 lg:pb-24" id="features">
+    <div class="text-center mb-12 sm:mb-14">
         <h2 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
             Observability and deploys in one place
         </h2>
@@ -233,7 +233,7 @@
 
 {{-- CTA --}}
 <section class="relative border-t border-slate-800">
-    <div class="pointer-events-none absolute inset-0 grid-bg opacity-40"></div>
+    <div class="pointer-events-none absolute inset-0 grid-bg opacity-75"></div>
     <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent"></div>
     <div class="relative mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-24 text-center">
         <h2 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">

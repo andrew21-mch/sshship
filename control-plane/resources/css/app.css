@@ -22,8 +22,8 @@
 @layer utilities {
     .grid-bg {
         background-image:
-            linear-gradient(rgba(99 102 241 / 0.06) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(99 102 241 / 0.06) 1px, transparent 1px);
+            linear-gradient(rgba(148 163 184 / 0.1) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(99 102 241 / 0.12) 1px, transparent 1px);
         background-size: 40px 40px;
     }
 
