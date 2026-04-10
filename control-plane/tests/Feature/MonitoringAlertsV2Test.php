@@ -63,7 +63,7 @@ class MonitoringAlertsV2Test extends TestCase
         App::bind(ExecutorClient::class, function () {
             return new class extends ExecutorClient {
                 public function __construct() {}
-                public function exec(array $sshPayload, string $script): array
+                public function exec(array $sshPayload, string $script, int $timeoutSeconds = 60): array
                 {
                     $fs = base64_encode("/dev/vda1 20G 10G 10G 50% /\n");
                     $top = base64_encode("PID COMMAND %CPU %MEM\n1 init 0.1 0.1\n");
@@ -144,7 +144,7 @@ class MonitoringAlertsV2Test extends TestCase
         App::bind(ExecutorClient::class, function () {
             return new class extends ExecutorClient {
                 public function __construct() {}
-                public function exec(array $sshPayload, string $script): array
+                public function exec(array $sshPayload, string $script, int $timeoutSeconds = 60): array
                 {
                     return [
                         'ok' => true,

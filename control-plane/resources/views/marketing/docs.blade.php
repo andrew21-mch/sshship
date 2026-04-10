@@ -401,7 +401,8 @@
                 <h2 class="text-xl font-bold text-slate-50">Monitoring</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
-                Monitoring features (metrics, alerts, Docker/systemd) are available on the <strong class="text-slate-200">Starter plan</strong> and above.
+                <strong class="text-slate-200">Starter</strong> is for shipping code and basic health: server metrics, threshold alerts, web SSH terminal, and log viewer.
+                <strong class="text-slate-200">Pro</strong> adds Docker and systemd monitoring (containers, journals, live streams, log-pattern alerts) and related infra notifications.
                 Free plan is focused on deployments.
             </p>
 
@@ -409,9 +410,8 @@
                 @foreach([
                     ['Server metrics', 'CPU, RAM, disk, swap, load, plus I/O metrics (network RX/TX, disk read/write, CPU iowait/steal).'],
                     ['Alerts', 'Threshold and windowed alert rules. Alerts can notify via in-app + email + Slack/Discord.'],
-                    ['Docker', 'List containers, view quick stats, and view logs (snapshot + live stream).'],
-                    ['systemd', 'List services and view journal output (snapshot + live stream).'],
-                    ['Infra health notifications', 'Docker + systemd failures are detected and notifications are grouped per server to avoid email spam.'],
+                    ['Docker & systemd (Pro+)', 'Container and service lists, journal/logs, live streams — on the server page when your plan includes it.'],
+                    ['Infra health notifications (Pro+)', 'Container and systemd failure digests are grouped per account email to reduce spam.'],
                 ] as [$label, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
                     <code class="flex-shrink-0 text-xs text-emerald-300 w-44 mt-0.5">{{ $label }}</code>
@@ -558,6 +558,7 @@
                             ['Deployments / month',     '50',    '∞',     '∞',     '∞'],
                             ['Docker Compose',          false,   true,    true,    true],
                             ['Server metrics & alerts', false,   true,    true,    true],
+                            ['Docker & systemd monitoring', false, false, true,    true],
                             ['Web SSH terminal',        false,   true,    true,    true],
                             ['Remote file browser',     false,   false,   true,    true],
                             ['Deployment rollback',     false,   true,    true,    true],

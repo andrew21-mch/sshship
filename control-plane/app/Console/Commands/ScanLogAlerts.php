@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\InAppNotification;
 use App\Models\LogAlertRule;
 use App\Services\Executor\ExecutorClient;
+use App\Services\PlanLimits;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -27,6 +28,9 @@ class ScanLogAlerts extends Command
             $server = $rule->server;
             $user = $rule->user;
             if (! $server || ! $user) {
+                continue;
+            }
+            if (PlanLimits::for($user)->cannot('docker_monitoring')) {
                 continue;
             }
             if (! $rule->isCooledDown()) {
