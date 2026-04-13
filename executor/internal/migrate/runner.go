@@ -494,7 +494,12 @@ func pipePostgres(ctx context.Context, src *ssh.Client, dst *ssh.Client, db *DBP
 }
 
 func pipeMySQL(ctx context.Context, src *ssh.Client, dst *ssh.Client, db *DBParams, write func(string)) error {
-	write("mysql dump → restore (target must already have db/user)")
+	write("mysql dump → restore (non-destructive)")
+
+	// Ensure target has a running server and the database exists.
+	if err := ensureMySQLTargetReady(ctx, dst, db, write); err != nil {
+		return err
+	}
 
 	sSrc, err := src.NewSession()
 	if err != nil {
@@ -514,14 +519,10 @@ func pipeMySQL(ctx context.Context, src *ssh.Client, dst *ssh.Client, db *DBPara
 
 	// Note: do NOT redirect stderr to stdout here; we capture stderr separately so we can show real errors.
 	// Also: keep it non-destructive (no drop database).
-	cmdDump := fmt.Sprintf(
-		`set -euo pipefail; export MYSQL_PWD=%q; mysqldump -h %q -P %d -u %q --single-transaction --routines --triggers --events %q`,
-		db.Pass, db.Host, db.Port, db.User, db.Name,
-	)
-	cmdRestore := fmt.Sprintf(
-		`set -euo pipefail; export MYSQL_PWD=%q; mysql -h %q -P %d -u %q %q`,
-		db.Pass, db.Host, db.Port, db.User, db.Name,
-	)
+	cmdDump, dumpDesc := buildMySQLDumpCommand(db)
+	cmdRestore, restoreDesc := buildMySQLRestoreCommand(db)
+	write("mysql dump: " + dumpDesc)
+	write("mysql restore: " + restoreDesc)
 
 	if err := sDst.Start(cmdRestore); err != nil {
 		return fmt.Errorf("mysql restore start: %w", err)
@@ -567,6 +568,119 @@ func pipeMySQL(ctx context.Context, src *ssh.Client, dst *ssh.Client, db *DBPara
 	}
 
 	write("mysql ok")
+	return nil
+}
+
+func buildMySQLDumpCommand(db *DBParams) (cmd string, desc string) {
+	isLocal := db.Host == "localhost" || db.Host == "127.0.0.1" || db.Host == "::1"
+
+	// Prefer socket auth for root on local host (Ubuntu often uses auth_socket).
+	if db.User == "root" && isLocal {
+		return fmt.Sprintf(
+			`set -euo pipefail; mysqldump --single-transaction --routines --triggers --events %q`,
+			db.Name,
+		), "socket (root)"
+	}
+
+	return fmt.Sprintf(
+		`set -euo pipefail; export MYSQL_PWD=%q; mysqldump -h %q -P %d -u %q --single-transaction --routines --triggers --events %q`,
+		db.Pass, db.Host, db.Port, db.User, db.Name,
+	), fmt.Sprintf("tcp %s@%s:%d", db.User, db.Host, db.Port)
+}
+
+func buildMySQLRestoreCommand(db *DBParams) (cmd string, desc string) {
+	isLocal := db.Host == "localhost" || db.Host == "127.0.0.1" || db.Host == "::1"
+	if db.User == "root" && isLocal {
+		return fmt.Sprintf(
+			`set -euo pipefail; mysql %q`,
+			db.Name,
+		), "socket (root)"
+	}
+	return fmt.Sprintf(
+		`set -euo pipefail; export MYSQL_PWD=%q; mysql -h %q -P %d -u %q %q`,
+		db.Pass, db.Host, db.Port, db.User, db.Name,
+	), fmt.Sprintf("tcp %s@%s:%d", db.User, db.Host, db.Port)
+}
+
+func ensureMySQLTargetReady(ctx context.Context, dst *ssh.Client, db *DBParams, write func(string)) error {
+	_ = ctx
+	write("mysql target: ensure server + database")
+
+	script := fmt.Sprintf(`set -euo pipefail
+
+DB=%q
+
+has() { command -v "$1" >/dev/null 2>&1; }
+
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+  if sudo -n true 2>/dev/null; then SUDO="sudo -n "; fi
+fi
+
+pm=""
+if has apt-get; then pm="apt"; fi
+
+start_service() {
+  if command -v systemctl >/dev/null 2>&1; then
+    if systemctl list-unit-files 2>/dev/null | grep -q '^mysql\\.service'; then ${SUDO}systemctl enable --now mysql >/dev/null 2>&1 || true; fi
+    if systemctl list-unit-files 2>/dev/null | grep -q '^mariadb\\.service'; then ${SUDO}systemctl enable --now mariadb >/dev/null 2>&1 || true; fi
+  fi
+}
+
+ensure_server() {
+  if ! has mysql; then
+    echo "==> mysql: client missing"
+    if [ "$pm" = "apt" ]; then
+      ${SUDO}apt-get update -qq
+      ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-client 2>&1 || ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-client 2>&1
+    else
+      echo "ERROR: missing mysql client and no supported package manager"
+      exit 1
+    fi
+  fi
+
+  if mysql -e 'select 1' >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "==> mysql: server not reachable; attempting install/start"
+  if [ -z "$SUDO" ] && [ "$(id -u)" -ne 0 ]; then
+    echo "ERROR: need root or passwordless sudo to install mysql-server"
+    exit 1
+  fi
+  if [ "$pm" = "apt" ]; then
+    ${SUDO}apt-get update -qq
+    ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-server 2>&1 || ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-server 2>&1
+    start_service
+  else
+    echo "ERROR: unsupported package manager for mysql-server auto-install"
+    exit 1
+  fi
+  if ! mysql -e 'select 1' >/dev/null 2>&1; then
+    echo "ERROR: mysql server still not reachable after install/start"
+    exit 1
+  fi
+}
+
+ensure_server
+echo "==> mysql: create database if missing: $DB"
+case "$DB" in
+  (*[!A-Za-z0-9_]*|'')
+    echo "ERROR: unsupported database name for auto-create: $DB"
+    exit 1
+    ;;
+esac
+mysql -e "CREATE DATABASE IF NOT EXISTS $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>&1
+echo "==> mysql: ok"
+`, db.Name)
+
+	out, err := sshclient.RunScript(dst, script)
+	if strings.TrimSpace(string(out)) != "" {
+		write(strings.TrimSpace(string(out)))
+	}
+	if err != nil {
+		return fmt.Errorf("mysql target prep: %w", err)
+	}
 	return nil
 }
 
