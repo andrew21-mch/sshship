@@ -40,6 +40,10 @@ class UpdateProjectRequest extends FormRequest
         if ($this->has('load_balance_sticky')) {
             $this->merge(['load_balance_sticky' => $this->boolean('load_balance_sticky')]);
         }
+
+        if ($this->has('clear_git_deploy_key')) {
+            $this->merge(['clear_git_deploy_key' => $this->boolean('clear_git_deploy_key')]);
+        }
     }
 
     /**
@@ -124,6 +128,7 @@ class UpdateProjectRequest extends FormRequest
             'build_commands'  => ['sometimes', 'array'],
             'build_commands.*'=> ['string', 'max:8192', new SafeShellCommand],
             'git_deploy_key'  => ['sometimes', 'nullable', 'string'],
+            'clear_git_deploy_key' => ['sometimes', 'boolean'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
             'nginx_domain'     => ['sometimes', 'nullable', 'string', 'max:255'],
             'nginx_config'     => ['sometimes', 'nullable', 'string'],

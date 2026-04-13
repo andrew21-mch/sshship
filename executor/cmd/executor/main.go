@@ -155,7 +155,12 @@ func main() {
 
 		p, err := deploy.DecodeRequest(body)
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":        "invalid json",
+				"detail":       err.Error(),
+				"content_type": r.Header.Get("Content-Type"),
+				"body_len":     len(body),
+			})
 			return
 		}
 		if err := p.Validate(cfg.CommandMaxLen); err != nil {
@@ -203,7 +208,12 @@ func main() {
 
 		req, err := migrate.DecodeRequest(body)
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":        "invalid json",
+				"detail":       err.Error(),
+				"content_type": r.Header.Get("Content-Type"),
+				"body_len":     len(body),
+			})
 			return
 		}
 		if err := req.Validate(); err != nil {

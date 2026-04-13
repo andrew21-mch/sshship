@@ -126,7 +126,18 @@ class ProjectWebController extends Controller
     {
         abort_if($project->user_id !== $request->user()->id, 404);
 
-        $this->projects->update($project, $request->validated());
+        $data = $request->validated();
+
+        // git_deploy_key semantics:
+        // - leave blank => keep existing
+        // - check "clear" => delete existing (set null)
+        if ($request->boolean('clear_git_deploy_key')) {
+            $data['git_deploy_key'] = null;
+        } elseif (array_key_exists('git_deploy_key', $data) && is_string($data['git_deploy_key']) && trim($data['git_deploy_key']) === '') {
+            unset($data['git_deploy_key']);
+        }
+
+        $this->projects->update($project, $data);
 
         // Sync additional servers (multi-server deploy)
         $additionalIds = array_filter(array_map('intval', $request->input('additional_server_ids', [])));
