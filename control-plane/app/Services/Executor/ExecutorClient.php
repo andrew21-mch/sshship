@@ -193,10 +193,8 @@ class ExecutorClient
 
     private function executorHttp(string $sharedSecret): PendingRequest
     {
-        $req = Http::withHeaders([
+        $req = Http::asJson()->acceptJson()->withHeaders([
             'Authorization' => 'Bearer '.$sharedSecret,
-            'Accept' => 'application/json',
-            'Content-Type' => 'application/json',
         ]);
 
         return $this->applyTlsOptions($req);
