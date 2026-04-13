@@ -36,6 +36,23 @@ class MigrationWebController extends Controller
         ]);
     }
 
+    public function index(Request $request, Project $project): View
+    {
+        abort_if($project->user_id !== $request->user()->id, 404);
+
+        $items = Migration::query()
+            ->where('project_id', $project->id)
+            ->latest('id')
+            ->with(['sourceServer:id,name,host', 'targetServer:id,name,host'])
+            ->paginate(20);
+
+        return view('migrations/index', [
+            'title' => 'Migrations',
+            'project' => $project,
+            'migrations' => $items,
+        ]);
+    }
+
     public function discoverPaths(Request $request, Project $project): JsonResponse
     {
         abort_if($project->user_id !== $request->user()->id, 404);

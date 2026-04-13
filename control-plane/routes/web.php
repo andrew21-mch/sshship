@@ -175,6 +175,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('plan:migration')->group(function () {
         Route::get('projects/{project}/migrations/create', [MigrationWebController::class, 'create'])->name('migrations.create');
         Route::get('projects/{project}/migrations/discover-paths.json', [MigrationWebController::class, 'discoverPaths'])->name('migrations.discover-paths');
+            Route::get('projects/{project}/migrations', [MigrationWebController::class, 'index'])->name('migrations.index');
         Route::post('projects/{project}/migrations', [MigrationWebController::class, 'store'])->name('migrations.store');
         Route::get('projects/{project}/migrations/{migration}', [MigrationWebController::class, 'show'])->name('migrations.show');
     });

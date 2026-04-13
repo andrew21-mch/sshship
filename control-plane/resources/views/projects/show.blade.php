@@ -196,11 +196,11 @@
 
                 {{-- Migration (pro+) --}}
                 @if($limits->can('migration'))
-                    <a href="{{ route('migrations.create', $project) }}"
+                    <a href="{{ route('migrations.index', $project) }}"
                        class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex items-center justify-between hover:border-slate-700 transition-colors group">
                         <div>
                             <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Migration</h2>
-                            <p class="text-[11px] text-slate-500 mt-0.5">Copy app + DB to another VPS</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">History, logs, and new runs</p>
                         </div>
                         <svg class="h-4 w-4 text-slate-600 group-hover:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
                     </a>
@@ -484,7 +484,6 @@
                     </div>
                     <p class="text-[11px] text-slate-500">Add this workflow to <code>.github/workflows/deploy.yml</code> and set <code>STACKPILOT_TOKEN</code> as a repository secret:</p>
                     @php
-                        $ghToken   = '${{ secrets.STACKPILOT_TOKEN }}';
                         $deployUrl = url('/api/v1/projects/'.$project->id.'/deployments');
                         $viewBase  = url('/projects/'.$project->id.'/deployments/');
                         $branch    = $project->branch ?? 'main';
@@ -504,7 +503,7 @@ jobs:
         run: |
           RESPONSE=$(curl -sf -X POST \
             "{{ $deployUrl }}" \
-            -H "Authorization: Bearer {{ $ghToken }}" \
+            -H "Authorization: Bearer $@{{ secrets.STACKPILOT_TOKEN }}" \
             -H "Accept: application/json")
           echo "Deployment queued: $RESPONSE"
           ID=$(echo "$RESPONSE" | grep -o '"id":[0-9]*' | grep -o '[0-9]*')

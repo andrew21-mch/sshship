@@ -13,6 +13,9 @@
                 Source: <span class="text-slate-200">{{ $migration->sourceServer?->name ?? '—' }}</span>
                 → Target: <span class="text-slate-200">{{ $migration->targetServer?->name ?? '—' }}</span>
             </p>
+            <p class="mt-2 text-sm">
+                <a href="{{ route('migrations.index', $project) }}" class="text-indigo-400 hover:text-indigo-300">View all migrations</a>
+            </p>
         </div>
 
         <div class="text-right">
