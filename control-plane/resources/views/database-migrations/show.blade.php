@@ -36,6 +36,25 @@
         </div>
     @endif
 
+    @if (!empty($dotEnvDbBlock))
+        <div class="mb-6 rounded-2xl border border-slate-800 bg-slate-950/40 overflow-hidden">
+            <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+                <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Credentials (.env)</div>
+                <button type="button" id="copy-db-env"
+                        class="text-xs text-indigo-400 hover:text-indigo-300">
+                    Copy
+                </button>
+            </div>
+            <div class="p-4">
+                <textarea id="db-env-text" rows="6" readonly
+                          class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-200 leading-relaxed whitespace-pre-wrap outline-none">{{ trim($dotEnvDbBlock) }}</textarea>
+                <p class="mt-2 text-xs text-slate-500">
+                    Shown only after the migration succeeds. Paste into your app’s `.env` on the target.
+                </p>
+            </div>
+        </div>
+    @endif
+
     <div class="rounded-2xl border border-slate-800 bg-slate-950/40 overflow-hidden">
         <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
             <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Logs</div>
@@ -44,5 +63,25 @@
         <pre class="p-4 text-xs font-mono text-slate-200 leading-relaxed whitespace-pre-wrap overflow-x-auto">{{ $migration->log ?? '' }}</pre>
     </div>
 </div>
+
+@if (!empty($dotEnvDbBlock))
+<script>
+    (function () {
+        const btn = document.getElementById('copy-db-env');
+        const ta = document.getElementById('db-env-text');
+        if (!btn || !ta) return;
+        btn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(ta.value);
+                btn.textContent = 'Copied';
+                setTimeout(() => (btn.textContent = 'Copy'), 1200);
+            } catch (e) {
+                ta.focus();
+                ta.select();
+            }
+        });
+    })();
+</script>
+@endif
 @endsection
 

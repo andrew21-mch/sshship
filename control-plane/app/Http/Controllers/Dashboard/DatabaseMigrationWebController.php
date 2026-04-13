@@ -10,6 +10,7 @@ use App\Services\ServerDatabaseDiscoveryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DatabaseMigrationWebController extends Controller
@@ -100,10 +101,59 @@ class DatabaseMigrationWebController extends Controller
 
         $dbMigration->loadMissing(['sourceServer', 'targetServer']);
 
+        $dotEnvDbBlock = null;
+        if ($dbMigration->status === DatabaseMigration::STATUS_SUCCESS) {
+            $vars = [];
+            if ($dbMigration->db_engine === 'mongo') {
+                if (is_string($dbMigration->mongo_uri) && trim($dbMigration->mongo_uri) !== '') {
+                    $vars['MONGO_URI'] = $dbMigration->mongo_uri;
+                }
+            } else {
+                if ($dbMigration->db_name) $vars['DB_DATABASE'] = $dbMigration->db_name;
+                if ($dbMigration->db_host) $vars['DB_HOST'] = $dbMigration->db_host;
+                if ($dbMigration->db_port) $vars['DB_PORT'] = (string) $dbMigration->db_port;
+                if ($dbMigration->db_user) $vars['DB_USERNAME'] = $dbMigration->db_user;
+                if (is_string($dbMigration->db_password) && $dbMigration->db_password !== '') {
+                    $vars['DB_PASSWORD'] = $dbMigration->db_password;
+                }
+            }
+
+            if (! empty($vars)) {
+                $dotEnvDbBlock = $this->renderDotEnv($vars);
+            }
+        }
+
         return view('database-migrations/show', [
             'title' => 'Database migration',
             'migration' => $dbMigration,
+            'dotEnvDbBlock' => $dotEnvDbBlock,
         ]);
+    }
+
+    /**
+     * @param  array<string, string>  $vars
+     */
+    private function renderDotEnv(array $vars): string
+    {
+        ksort($vars);
+
+        $out = '';
+        foreach ($vars as $k => $v) {
+            $k = strtoupper(trim((string) $k));
+            if ($k === '') continue;
+            $v = (string) $v;
+
+            // Always quote unless it's clearly a simple value.
+            $needsQuotes = $v === '' || Str::contains($v, ["\n", "\r", ' ', "\t", '#', '"', "'"]);
+            if ($needsQuotes) {
+                $v = str_replace(['\\', '"'], ['\\\\', '\\"'], $v);
+                $out .= $k.'="'.$v.'"'."\n";
+            } else {
+                $out .= $k.'='.$v."\n";
+            }
+        }
+
+        return $out;
     }
 }
 
