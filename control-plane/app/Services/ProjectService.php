@@ -40,6 +40,7 @@ class ProjectService
             'deploy_path'     => $data['deploy_path'],
             'build_commands'  => $data['build_commands'] ?? [],
             'git_deploy_key'  => $data['git_deploy_key'] ?? null,
+            'git_http_token'  => $data['git_http_token'] ?? null,
             'webhook_secret'  => $plainWebhookSecret,
             'nginx_enabled'    => $data['nginx_enabled'] ?? false,
             'nginx_domain'     => $data['nginx_domain'] ?? null,
@@ -103,6 +104,9 @@ class ProjectService
 
         if (array_key_exists('git_deploy_key', $data)) {
             $project->git_deploy_key = $data['git_deploy_key'];
+        }
+        if (array_key_exists('git_http_token', $data)) {
+            $project->git_http_token = $data['git_http_token'];
         }
 
         if (! $project->load_balance_enabled) {

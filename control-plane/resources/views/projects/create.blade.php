@@ -206,6 +206,19 @@
                         @error('git_deploy_key')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                     </div>
                 </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-slate-300" for="git_http_token">
+                        Git HTTPS token (PAT) <span class="text-slate-600 font-normal">(optional — for https:// repo URLs)</span>
+                    </label>
+                    <input id="git_http_token" name="git_http_token" type="password" value="{{ old('git_http_token') }}"
+                           placeholder="github_pat_…"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                    <p class="text-[11px] text-slate-500">
+                        Used only when your repo URL starts with <code class="text-slate-400">https://</code>. For GitHub, grant <code class="text-slate-400">repo</code> scope (classic) or repository read access (fine-grained).
+                    </p>
+                    @error('git_http_token')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                </div>
             </div>
         </div>
 

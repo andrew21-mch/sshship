@@ -30,6 +30,7 @@ class Project extends Model
         'deploy_path',
         'build_commands',
         'git_deploy_key',
+        'git_http_token',
         'webhook_secret',
         'nginx_enabled',
         'nginx_domain',
@@ -59,6 +60,7 @@ class Project extends Model
     /** @var list<string> */
     protected $hidden = [
         'git_deploy_key',
+        'git_http_token',
         'webhook_secret',
     ];
 
@@ -79,6 +81,7 @@ class Project extends Model
             'ssl_expires_at'          => 'datetime',
             'ssl_checked_at'          => 'datetime',
             'git_deploy_key'          => SecretsEncrypted::class,
+            'git_http_token'          => SecretsEncrypted::class,
             'webhook_secret'          => SecretsEncrypted::class,
         ];
     }

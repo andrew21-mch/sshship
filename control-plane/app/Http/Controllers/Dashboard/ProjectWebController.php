@@ -137,6 +137,15 @@ class ProjectWebController extends Controller
             unset($data['git_deploy_key']);
         }
 
+        // git_http_token semantics:
+        // - leave blank => keep existing
+        // - check "clear" => delete existing (set null)
+        if ($request->boolean('clear_git_http_token')) {
+            $data['git_http_token'] = null;
+        } elseif (array_key_exists('git_http_token', $data) && is_string($data['git_http_token']) && trim($data['git_http_token']) === '') {
+            unset($data['git_http_token']);
+        }
+
         $this->projects->update($project, $data);
 
         // Sync additional servers (multi-server deploy)
