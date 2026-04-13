@@ -80,6 +80,12 @@ func preflightRequirements(p *Payload) []string {
 	if strings.Contains(joined, "php artisan") || strings.Contains(joined, "phpunit") {
 		need["php"] = true
 	}
+	// If restart command touches PHP-FPM, ensure it's installed.
+	if strings.Contains(joined, "fpm") && (strings.Contains(joined, "systemctl") || strings.Contains(joined, "service ")) {
+		if strings.Contains(joined, "php") {
+			need["phpfpm"] = true
+		}
+	}
 	if strings.Contains(joined, "npm ") || strings.Contains(joined, "pnpm ") || strings.Contains(joined, "yarn ") || strings.Contains(joined, "node ") {
 		need["node"] = true
 		need["npm"] = true
@@ -88,6 +94,9 @@ func preflightRequirements(p *Payload) []string {
 	if p.Type == "docker" {
 		need["docker"] = true
 		need["curl_or_wget"] = true
+	}
+	if p.NginxEnabled {
+		need["nginx"] = true
 	}
 
 	out := make([]string, 0, len(need))
@@ -134,6 +143,7 @@ if want tar && ! has tar; then missing="$missing tar"; fi
 if want unzip && ! has unzip; then missing="$missing unzip"; fi
 if want git && ! has git; then missing="$missing git"; fi
 if want php && ! has php; then missing="$missing php"; fi
+if want nginx && ! has nginx; then missing="$missing nginx"; fi
 if want docker && ! has docker; then missing="$missing docker"; fi
 
 if want curl_or_wget; then
@@ -193,6 +203,7 @@ for item in $missing; do
     curl) pkgs="$pkgs curl";;
     nodejs) pkgs="$pkgs nodejs";;
     npm) pkgs="$pkgs npm";;
+    nginx) pkgs="$pkgs nginx";;
     *) pkgs="$pkgs $item";;
   esac
 done
@@ -231,11 +242,26 @@ if want php && has php && [[ "$pm" = "apt" ]]; then
   php -m 2>/dev/null | grep -qi '^zip$' || need_ext="$need_ext php${PHPVER}-zip"
   php -m 2>/dev/null | grep -qi '^gd$' || need_ext="$need_ext php${PHPVER}-gd"
   php -m 2>/dev/null | grep -qi '^pdo_mysql$' || need_ext="$need_ext php${PHPVER}-mysql"
+  php -m 2>/dev/null | grep -qi '^pdo_sqlite$' || need_ext="$need_ext php${PHPVER}-sqlite3"
 
   if [[ -n "${need_ext// }" ]]; then
     echo "==> preflight: installing php extensions:${need_ext}"
     install_pkg $need_ext
   fi
+fi
+
+if want phpfpm && [[ "$pm" = "apt" ]]; then
+  PHPVER="$(php -r 'echo PHP_MAJOR_VERSION\".\"PHP_MINOR_VERSION;' 2>/dev/null || true)"
+  if [[ -z "$PHPVER" ]]; then PHPVER="8.3"; fi
+  echo "==> preflight: ensuring php-fpm (php${PHPVER}-fpm)"
+  install_pkg "php${PHPVER}-fpm"
+  ${SUDO}systemctl enable --now "php${PHPVER}-fpm" >/dev/null 2>&1 || true
+fi
+
+if want nginx; then
+  echo "==> preflight: ensuring nginx"
+  install_pkg nginx
+  ${SUDO}systemctl enable --now nginx >/dev/null 2>&1 || true
 fi
 
 if [[ -z "${missing// }" ]]; then
@@ -340,6 +366,17 @@ func runStandard(ctx context.Context, client *ssh.Client, p *Payload, jobID stri
 		if err = runWriteEnv(ctx, client, workDir, p.EnvVars, log); err != nil {
 			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
 		}
+	} else {
+		// If sshship did not provide env vars, require a .env in the repo to avoid Laravel
+		// falling back to defaults (often sqlite), causing confusing runtime errors.
+		if err = ensureEnvExists(client, workDir, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+	}
+
+	// 3. If this repo has a frontend build (package.json), make sure node/npm exist.
+	if err = ensureNodeIfPackageJSON(client, workDir, log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
 	}
 
 	// 3. Capture SHA
@@ -450,6 +487,15 @@ func runZeroDowntime(ctx context.Context, client *ssh.Client, p *Payload, jobID 
 		// Symlink shared/.env into release
 		lnScript := fmt.Sprintf("ln -sf %s %s/.env", bashSingleQuoted(sharedEnv), bashSingleQuoted(releaseDir))
 		sshclient.RunScript(client, lnScript) //nolint
+	} else {
+		if err = ensureEnvExists(client, releaseDir, log); err != nil {
+			return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+		}
+	}
+
+	// 4. If this repo has a frontend build (package.json), make sure node/npm exist.
+	if err = ensureNodeIfPackageJSON(client, releaseDir, log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
 	}
 
 	// 4. SHA
@@ -698,6 +744,51 @@ chmod 600 %s/.env
 	log.Write(out)
 	if err != nil {
 		return fmt.Errorf("write .env: %w", err)
+	}
+	return nil
+}
+
+func ensureEnvExists(client *ssh.Client, workDir string, log *joblog.Buffer) error {
+	dp := bashSingleQuoted(workDir)
+	script := fmt.Sprintf(`set -euo pipefail
+if [ -f %s/.env ]; then
+  echo "==> .env: found"
+  exit 0
+fi
+echo "ERROR: .env is missing and sshship did not provide env vars."
+echo "Fix: add env vars in the sshship project so it can generate .env, then redeploy."
+exit 1
+`, dp)
+	log.WriteString("--- env vars ---\n")
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf(".env missing: %w", err)
+	}
+	return nil
+}
+
+func ensureNodeIfPackageJSON(client *ssh.Client, workDir string, log *joblog.Buffer) error {
+	dp := bashSingleQuoted(workDir)
+	script := fmt.Sprintf(`set -euo pipefail
+cd %s
+if [ ! -f package.json ]; then
+  exit 0
+fi
+echo "==> detected package.json; ensuring node/npm"
+`, dp)
+	log.WriteString("--- node preflight ---\n")
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("node preflight check: %w", err)
+	}
+
+	pre := buildPreflightScript([]string{"node", "npm"}, true)
+	out, err = sshclient.RunScript(client, pre)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("node/npm install: %w", err)
 	}
 	return nil
 }
