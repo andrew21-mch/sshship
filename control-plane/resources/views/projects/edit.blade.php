@@ -121,11 +121,16 @@
                     </div>
                     <div class="space-y-1.5">
                         <label class="block text-xs font-medium text-slate-300" for="git_deploy_key">
-                            SSH deploy key <span class="text-slate-600 font-normal">(leave blank to keep existing)</span>
+                            SSH deploy key <span class="text-slate-600 font-normal">(paste to replace)</span>
                         </label>
                         <textarea id="git_deploy_key" name="git_deploy_key" rows="3"
                                   placeholder="-----BEGIN OPENSSH PRIVATE KEY-----..."
                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none">{{ old('git_deploy_key') }}</textarea>
+                        <label class="mt-2 inline-flex items-center gap-2 text-xs text-slate-400">
+                            <input type="checkbox" name="clear_git_deploy_key" value="1" @checked(old('clear_git_deploy_key'))
+                                   class="h-4 w-4 rounded border-slate-600 bg-slate-800 text-red-500">
+                            Clear existing deploy key
+                        </label>
                         @error('git_deploy_key')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                     </div>
                 </div>
