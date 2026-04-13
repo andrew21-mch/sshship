@@ -60,39 +60,40 @@
                         Load from source server
                     </button>
                 </div>
-                <select id="db_name" name="db_name"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
-                    <option value="">Select…</option>
-                </select>
-                <p id="db-help" class="text-xs text-slate-500">If loading fails, you can type a name manually below.</p>
+                <input id="db_name" name="db_name" type="text" value="{{ old('db_name') }}"
+                       placeholder="Type database name (or load list)"
+                       list="db_name_list"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                <datalist id="db_name_list"></datalist>
+                <p id="db-help" class="text-xs text-slate-500">Click “Load from source server” to populate suggestions.</p>
                 @error('db_name')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
-                <input id="db_name_manual" name="db_name" type="text" value="{{ old('db_name') }}"
-                       placeholder="Or type database name (mysql/postgres)"
-                       class="mt-2 w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
             </div>
         </div>
 
         <div class="rounded-2xl border border-slate-800 bg-slate-950/40 p-4 space-y-3">
-            <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Connection (optional)</div>
+            <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Connection</div>
             <p class="text-xs text-slate-500">
-                If you leave these blank, sshship will attempt sensible defaults (e.g. local socket auth for root where supported).
+                MySQL/Postgres requires: database name, host, user. Mongo requires a URI.
             </p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_host">DB host</label>
                     <input id="db_host" name="db_host" type="text" value="{{ old('db_host','127.0.0.1') }}"
                            class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                    @error('db_host')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_port">DB port</label>
                     <input id="db_port" name="db_port" type="number" value="{{ old('db_port') }}"
                            placeholder="3306 (mysql) / 5432 (postgres)"
                            class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                    @error('db_port')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_user">DB user</label>
                     <input id="db_user" name="db_user" type="text" value="{{ old('db_user','root') }}"
                            class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                    @error('db_user')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_password">DB password</label>
@@ -106,6 +107,7 @@
                 <input id="mongo_uri" name="mongo_uri" type="text" value="{{ old('mongo_uri') }}"
                        placeholder="mongodb://user:pass@127.0.0.1:27017/dbname"
                        class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                @error('mongo_uri')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
             </div>
         </div>
 
@@ -123,12 +125,32 @@
         const src = document.getElementById('source_server_id');
         const engine = document.getElementById('db_engine');
         const loadBtn = document.getElementById('load-dbs');
-        const select = document.getElementById('db_name');
+        const nameInput = document.getElementById('db_name');
+        const list = document.getElementById('db_name_list');
         const mongoRow = document.getElementById('mongo-row');
+        const host = document.getElementById('db_host');
+        const port = document.getElementById('db_port');
+        const user = document.getElementById('db_user');
+        const pass = document.getElementById('db_password');
 
         function updateEngineUI() {
             const e = (engine.value || 'mysql');
             mongoRow.classList.toggle('hidden', e !== 'mongo');
+            const isMongo = e === 'mongo';
+
+            if (nameInput) nameInput.disabled = isMongo;
+            if (host) host.disabled = isMongo;
+            if (user) user.disabled = isMongo;
+            if (pass) pass.disabled = isMongo;
+
+            if (port && !port.value) {
+                if (e === 'postgres') port.value = '5432';
+                if (e === 'mysql') port.value = '3306';
+            }
+            if (user && !user.value) {
+                if (e === 'postgres') user.value = 'postgres';
+                if (e === 'mysql') user.value = 'root';
+            }
         }
         updateEngineUI();
         engine.addEventListener('change', updateEngineUI);
@@ -140,7 +162,7 @@
 
             loadBtn.textContent = 'Loading...';
             loadBtn.disabled = true;
-            select.innerHTML = '<option value="">Loading…</option>';
+            if (list) list.innerHTML = '';
 
             try {
                 const res = await fetch(`/servers/${serverId}/databases.json?engine=${encodeURIComponent(e)}`, {
@@ -150,16 +172,18 @@
                 if (!data.ok) throw new Error(data.message || 'Failed');
 
                 const dbs = Array.isArray(data.databases) ? data.databases : [];
-                select.innerHTML = '<option value="">Select…</option>';
-                for (const name of dbs) {
-                    const opt = document.createElement('option');
-                    opt.value = name;
-                    opt.textContent = name;
-                    select.appendChild(opt);
+                if (list) {
+                    for (const name of dbs) {
+                        const opt = document.createElement('option');
+                        opt.value = name;
+                        list.appendChild(opt);
+                    }
+                }
+                if (nameInput && !nameInput.value && dbs.length === 1) {
+                    nameInput.value = dbs[0];
                 }
                 loadBtn.textContent = 'Reload';
             } catch (err) {
-                select.innerHTML = '<option value="">(load failed)</option>';
                 loadBtn.textContent = 'Retry';
             } finally {
                 loadBtn.disabled = false;

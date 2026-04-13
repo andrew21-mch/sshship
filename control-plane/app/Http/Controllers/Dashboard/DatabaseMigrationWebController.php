@@ -61,12 +61,12 @@ class DatabaseMigrationWebController extends Controller
             'source_server_id' => ['required', 'integer'],
             'target_server_id' => ['required', 'integer', 'different:source_server_id'],
             'db_engine' => ['required', 'in:mysql,postgres,mongo'],
-            'db_name' => ['nullable', 'string', 'max:255'],
-            'db_host' => ['nullable', 'string', 'max:255'],
+            'db_name' => ['nullable', 'string', 'max:255', 'required_unless:db_engine,mongo'],
+            'db_host' => ['nullable', 'string', 'max:255', 'required_unless:db_engine,mongo'],
             'db_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
-            'db_user' => ['nullable', 'string', 'max:255'],
+            'db_user' => ['nullable', 'string', 'max:255', 'required_unless:db_engine,mongo'],
             'db_password' => ['nullable', 'string', 'max:65535'],
-            'mongo_uri' => ['nullable', 'string', 'max:65535'],
+            'mongo_uri' => ['nullable', 'string', 'max:65535', 'required_if:db_engine,mongo'],
         ]);
 
         $source = Server::query()->where('user_id', $request->user()->id)->findOrFail((int) $data['source_server_id']);
