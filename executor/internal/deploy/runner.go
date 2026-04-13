@@ -543,23 +543,11 @@ if echo "$REPO" | grep -q '^https://'; then
 #!/bin/sh
 case "$1" in
   *sername*|*Username*) echo "x-access-token" ;;
-  *assword*|*Password*) echo "__TOKEN__" ;;
+  *assword*|*Password*) echo "$TOKEN" ;;
   *) echo "" ;;
 esac
 SH
-  # Replace placeholder without leaking to process list.
-  python3 - <<'PY'
-import os
-path = os.environ["ASKPASS_PATH"]
-tok = os.environ["TOKEN"]
-with open(path, "r", encoding="utf-8") as f:
-    s = f.read()
-s = s.replace("__TOKEN__", tok)
-with open(path, "w", encoding="utf-8") as f:
-    f.write(s)
-PY
   chmod 700 "$ASKPASS_PATH"
-  export ASKPASS_PATH
   export TOKEN
   export GIT_ASKPASS="$ASKPASS_PATH"
   export SSH_ASKPASS="$ASKPASS_PATH"
