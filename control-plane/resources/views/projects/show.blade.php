@@ -303,7 +303,13 @@
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden" id="env-vars-panel">
                 <div class="border-b border-slate-800 px-5 py-3 flex items-center justify-between">
                     <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Environment variables</h2>
-                    <span class="text-[11px] text-slate-500">Written to your app’s <code class="text-slate-400">.env</code> on the server before every deploy</span>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="importEnvFromServer(this)"
+                                class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+                            Load from server `.env`
+                        </button>
+                        <span class="text-[11px] text-slate-500">Written to your app’s <code class="text-slate-400">.env</code> on the server before every deploy</span>
+                    </div>
                 </div>
 
                 <div id="env-list" class="divide-y divide-slate-800/60">
@@ -703,6 +709,33 @@ jobs:
         }
     }
     window.deleteEnvVar = deleteEnvVar;
+
+    async function importEnvFromServer(btn) {
+        const original = btn?.textContent || 'Load from server `.env`';
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Loading...';
+        }
+        try {
+            const res = await axios.post(`/projects/${PROJECT_ID}/env-vars/import`, {}, {
+                headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+            });
+            if (res?.data?.ok) {
+                window.location.reload();
+                return;
+            }
+            window.showToast(res?.data?.message || 'Import failed.', { variant: 'error' });
+        } catch (e) {
+            const msg = e?.response?.data?.message || e?.message || 'Import failed.';
+            window.showToast(msg, { variant: 'error' });
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = original;
+            }
+        }
+    }
+    window.importEnvFromServer = importEnvFromServer;
 
     document.getElementById('add-env-form')?.addEventListener('submit', async function (e) {
         e.preventDefault();

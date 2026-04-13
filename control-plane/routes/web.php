@@ -282,6 +282,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('projects/{project}/env-vars',               [EnvVarWebController::class, 'store'])->name('env-vars.store');
     Route::put('projects/{project}/env-vars/{envVar}',       [EnvVarWebController::class, 'update'])->name('env-vars.update');
     Route::delete('projects/{project}/env-vars/{envVar}',    [EnvVarWebController::class, 'destroy'])->name('env-vars.destroy');
+    Route::post('projects/{project}/env-vars/import',        [EnvVarWebController::class, 'importFromServer'])->name('env-vars.import');
 
     // Teams (pro+)
     Route::middleware('plan:teams')->group(function () {
