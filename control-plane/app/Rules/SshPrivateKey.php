@@ -20,7 +20,7 @@ class SshPrivateKey implements ValidationRule
             return;
         }
 
-        $k = trim(str_replace("\r", '', $value));
+        $k = $this->normalizeKey($value);
         if ($k === '') {
             return;
         }
@@ -61,7 +61,9 @@ class SshPrivateKey implements ValidationRule
                 $rc = 0;
                 @exec('ssh-keygen -y -f '.escapeshellarg($tmp).' >/dev/null 2>&1', $out, $rc);
                 if ($rc !== 0) {
-                    $fail('This SSH private key is not usable by OpenSSH (ssh-keygen failed). Generate a new key with: ssh-keygen -t ed25519 -N ""');
+                    $firstLine = trim(strtok($k, "\n") ?: '');
+                    $hint = $firstLine !== '' ? " (first line: {$firstLine})" : '';
+                    $fail('This SSH private key is not usable by OpenSSH (ssh-keygen failed)'.$hint.'. Generate a new key with: ssh-keygen -t ed25519 -N ""');
                 }
             } catch (\Throwable) {
                 // ignore; phpseclib already validated structure
@@ -69,6 +71,28 @@ class SshPrivateKey implements ValidationRule
                 @unlink($tmp);
             }
         }
+    }
+
+    private function normalizeKey(string $raw): string
+    {
+        // Normalize line endings and trim per-line whitespace to avoid paste artifacts.
+        $raw = str_replace("\r", '', $raw);
+        $raw = trim($raw);
+        if ($raw === '') {
+            return '';
+        }
+
+        $lines = preg_split("/\n/u", $raw) ?: [];
+        $lines = array_map(static fn (string $l) => trim($l), $lines);
+        // Drop any empty lines at start/end that come from textarea padding.
+        while ($lines !== [] && ($lines[0] ?? '') === '') {
+            array_shift($lines);
+        }
+        while ($lines !== [] && (($lines[count($lines) - 1] ?? '') === '')) {
+            array_pop($lines);
+        }
+
+        return implode("\n", $lines);
     }
 
     private function hasCommand(string $cmd): bool
