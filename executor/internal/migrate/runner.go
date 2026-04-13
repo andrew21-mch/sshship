@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"time"
 
@@ -46,6 +47,16 @@ func Run(ctx context.Context, req *Request, sshRetries int) Result {
 	}
 	defer dst.Close()
 
+	// Preflight: ensure required binaries exist; attempt auto-install when possible.
+	write("")
+	write("--- preflight ---")
+	if err := runPreflight(ctx, src, preflightRequirements(req, "source"), write, "source"); err != nil {
+		return Result{JobID: jobID, Status: "failed", Logs: log.String(), Error: err.Error()}
+	}
+	if err := runPreflight(ctx, dst, preflightRequirements(req, "target"), write, "target"); err != nil {
+		return Result{JobID: jobID, Status: "failed", Logs: log.String(), Error: err.Error()}
+	}
+
 	if len(req.FilesPaths) > 0 {
 		write("")
 		write("-- files --")
@@ -57,6 +68,18 @@ func Run(ctx context.Context, req *Request, sshRetries int) Result {
 			if err := copyPathTar(ctx, src, dst, p, write); err != nil {
 				return Result{JobID: jobID, Status: "failed", Logs: log.String(), Error: err.Error()}
 			}
+		}
+
+		// After copying files, detect additional toolchain requirements on the target
+		// (php/composer, node/npm, git, docker, etc.) and auto-install them when possible.
+		write("")
+		write("--- requirements (target) ---")
+		appReqs, derr := detectRequirementsFromPaths(ctx, dst, req.FilesPaths, write)
+		if derr != nil {
+			return Result{JobID: jobID, Status: "failed", Logs: log.String(), Error: derr.Error()}
+		}
+		if err := runPreflight(ctx, dst, appReqs, write, "target"); err != nil {
+			return Result{JobID: jobID, Status: "failed", Logs: log.String(), Error: err.Error()}
 		}
 	} else {
 		write("")
@@ -77,6 +100,245 @@ func Run(ctx context.Context, req *Request, sshRetries int) Result {
 	write("")
 	write("== done ==")
 	return Result{JobID: jobID, Status: "success", Logs: log.String()}
+}
+
+func preflightRequirements(req *Request, side string) []string {
+	need := map[string]bool{}
+
+	// Files copy uses tar on both.
+	if len(req.FilesPaths) > 0 {
+		need["tar"] = true
+	}
+
+	// DB clients differ by engine and side.
+	if req.DB != nil {
+		switch req.DB.Engine {
+		case "mysql":
+			if side == "source" {
+				need["mysqldump"] = true
+			}
+			if side == "target" {
+				need["mysql"] = true
+			}
+		case "postgres":
+			if side == "source" {
+				need["pg_dump"] = true
+			}
+			if side == "target" {
+				need["psql"] = true
+			}
+		case "mongo":
+			if side == "source" {
+				need["mongodump"] = true
+			}
+			if side == "target" {
+				need["mongorestore"] = true
+			}
+		}
+	}
+
+	out := make([]string, 0, len(need))
+	for k := range need {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func runPreflight(ctx context.Context, client *ssh.Client, requirements []string, write func(string), label string) error {
+	_ = ctx
+	if len(requirements) == 0 {
+		write(fmt.Sprintf("==> preflight (%s): ok", label))
+		return nil
+	}
+
+	req := strings.Join(requirements, " ")
+	// Always attempt auto-install when possible (root or passwordless sudo required).
+	script := fmt.Sprintf(`set -euo pipefail
+
+REQ=%q
+has() { command -v "$1" >/dev/null 2>&1; }
+want() { echo "$REQ" | tr ' ' '\n' | grep -qx "$1"; }
+
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+  if sudo -n true 2>/dev/null; then SUDO="sudo -n "; fi
+fi
+
+pm=""
+if has apt-get; then pm="apt"
+elif has apk; then pm="apk"
+elif has dnf; then pm="dnf"
+elif has yum; then pm="yum"
+fi
+
+missing=""
+if want bash && ! has bash; then missing="$missing bash"; fi
+if want tar && ! has tar; then missing="$missing tar"; fi
+if want unzip && ! has unzip; then missing="$missing unzip"; fi
+if want git && ! has git; then missing="$missing git"; fi
+if want php && ! has php; then missing="$missing php"; fi
+if want docker && ! has docker; then missing="$missing docker"; fi
+
+if want curl_or_wget; then
+  if ! has curl && ! has wget; then missing="$missing curl"; fi
+fi
+
+if want node && ! has node; then missing="$missing nodejs"; fi
+if want npm && ! has npm; then missing="$missing npm"; fi
+
+if want composer && ! has composer; then missing="$missing composer"; fi
+if want mysqldump && ! has mysqldump; then missing="$missing mysqldump"; fi
+if want mysql && ! has mysql; then missing="$missing mysql"; fi
+if want pg_dump && ! has pg_dump; then missing="$missing pg_dump"; fi
+if want psql && ! has psql; then missing="$missing psql"; fi
+if want mongodump && ! has mongodump; then missing="$missing mongodump"; fi
+if want mongorestore && ! has mongorestore; then missing="$missing mongorestore"; fi
+
+if [ -z "${missing// }" ]; then
+  echo "==> preflight: ok"
+  exit 0
+fi
+
+echo "==> preflight: missing:${missing}"
+
+if [ "$(id -u)" -ne 0 ] && [ -z "$SUDO" ]; then
+  echo "ERROR: need root or passwordless sudo to auto-install missing packages."
+  exit 1
+fi
+
+install_pkg() {
+  case "$pm" in
+    apt)
+      ${SUDO}apt-get update -qq
+      ${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" 2>&1
+      ;;
+    apk)
+      ${SUDO}apk add --no-cache "$@" 2>&1
+      ;;
+    dnf)
+      ${SUDO}dnf install -y "$@" 2>&1
+      ;;
+    yum)
+      ${SUDO}yum install -y "$@" 2>&1
+      ;;
+    *)
+      echo "ERROR: unsupported package manager. Install packages manually: $*"
+      return 1
+      ;;
+  esac
+}
+
+# Package mapping
+pkgs=""
+for item in $missing; do
+  case "$item" in
+    bash) pkgs="$pkgs bash";;
+    tar) pkgs="$pkgs tar";;
+    unzip) pkgs="$pkgs unzip";;
+    git) pkgs="$pkgs git";;
+    php) pkgs="$pkgs php";;
+    curl) pkgs="$pkgs curl";;
+    nodejs) pkgs="$pkgs nodejs";;
+    npm) pkgs="$pkgs npm";;
+    docker)
+      case "$pm" in
+        apt) pkgs="$pkgs docker.io";;
+        *) pkgs="$pkgs docker";;
+      esac
+      ;;
+    mysqldump|mysql)
+      # Prefer mysql-client; fallback mariadb-client.
+      pkgs="$pkgs mysql-client";;
+    pg_dump|psql)
+      pkgs="$pkgs postgresql-client";;
+    mongodump|mongorestore)
+      pkgs="$pkgs mongodb-database-tools";;
+    composer) ;; # installed via installer below
+  esac
+done
+
+echo "==> preflight: installing:${pkgs}"
+if ! install_pkg $pkgs; then
+  # MySQL client fallback for distros without mysql-client
+  if echo "$pkgs" | grep -q "mysql-client"; then
+    echo "==> preflight: retrying mysql client as mariadb-client"
+    install_pkg mariadb-client
+  else
+    exit 1
+  fi
+fi
+
+if want composer && ! has composer; then
+  echo "==> preflight: installing composer"
+  if ! has php; then
+    echo "ERROR: php is required to install composer. Install php then retry."
+    exit 1
+  fi
+  if has curl; then
+    curl -fsSL https://getcomposer.org/installer | ${SUDO}php -- --install-dir=/usr/local/bin --filename=composer
+  elif has wget; then
+    wget -qO- https://getcomposer.org/installer | ${SUDO}php -- --install-dir=/usr/local/bin --filename=composer
+  else
+    echo "ERROR: curl or wget required to install composer"
+    exit 1
+  fi
+fi
+
+echo "==> preflight: done"
+`, req)
+
+	out, err := sshclient.RunScript(client, script)
+	write(fmt.Sprintf("==> preflight (%s):", label))
+	write(strings.TrimSpace(string(out)))
+	if err != nil {
+		return fmt.Errorf("preflight (%s): %w", label, err)
+	}
+	return nil
+}
+
+func detectRequirementsFromPaths(ctx context.Context, client *ssh.Client, paths []string, write func(string)) ([]string, error) {
+	_ = ctx
+	clean := make([]string, 0, len(paths))
+	for _, p := range paths {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		clean = append(clean, p)
+	}
+	if len(clean) == 0 {
+		write("==> detected: none")
+		return nil, nil
+	}
+
+	var sb strings.Builder
+	sb.WriteString("set -euo pipefail\n")
+	sb.WriteString("need=''\n")
+	sb.WriteString("add_need() { case \" $need \" in *\" $1 \"*) : ;; *) need=\"$need $1\";; esac }\n")
+
+	for _, p := range clean {
+		sb.WriteString(fmt.Sprintf("P=%q\n", p))
+		sb.WriteString("if [ -d \"$P/.git\" ]; then add_need git; fi\n")
+		sb.WriteString("if [ -f \"$P/composer.json\" ] || [ -f \"$P/artisan\" ]; then add_need php; add_need composer; add_need unzip; add_need curl_or_wget; fi\n")
+		sb.WriteString("if [ -f \"$P/package.json\" ]; then add_need node; add_need npm; fi\n")
+		sb.WriteString("if [ -f \"$P/docker-compose.yml\" ] || [ -f \"$P/docker-compose.yaml\" ] || [ -f \"$P/compose.yml\" ] || [ -f \"$P/compose.yaml\" ]; then add_need docker; fi\n")
+	}
+
+	sb.WriteString("echo \"$need\"\n")
+
+	out, err := sshclient.RunScript(client, sb.String())
+	if err != nil {
+		return nil, fmt.Errorf("detect requirements: %w", err)
+	}
+	line := strings.TrimSpace(string(out))
+	if line == "" {
+		write("==> detected: none")
+		return nil, nil
+	}
+	reqs := strings.Fields(line)
+	write("==> detected: " + strings.Join(reqs, " "))
+	return reqs, nil
 }
 
 func copyPathTar(ctx context.Context, src *ssh.Client, dst *ssh.Client, absPath string, write func(string)) error {
@@ -359,4 +621,3 @@ func pipeMongo(ctx context.Context, src *ssh.Client, dst *ssh.Client, db *DBPara
 	write("mongo ok")
 	return nil
 }
-
