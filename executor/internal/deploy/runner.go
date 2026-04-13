@@ -227,6 +227,7 @@ if want php && has php && [[ "$pm" = "apt" ]]; then
   php -m 2>/dev/null | grep -qi '^intl$' || need_ext="$need_ext php${PHPVER}-intl"
   php -m 2>/dev/null | grep -qi '^dom$' || need_ext="$need_ext php${PHPVER}-xml"
   php -m 2>/dev/null | grep -qi '^curl$' || need_ext="$need_ext php${PHPVER}-curl"
+  php -m 2>/dev/null | grep -qi '^mbstring$' || need_ext="$need_ext php${PHPVER}-mbstring"
   php -m 2>/dev/null | grep -qi '^zip$' || need_ext="$need_ext php${PHPVER}-zip"
   php -m 2>/dev/null | grep -qi '^gd$' || need_ext="$need_ext php${PHPVER}-gd"
   php -m 2>/dev/null | grep -qi '^pdo_mysql$' || need_ext="$need_ext php${PHPVER}-mysql"
