@@ -25,6 +25,14 @@ class SshPrivateKey implements ValidationRule
             return;
         }
 
+        // Common paste failure: key ends up as a single wrapped line (no newlines).
+        // ssh-keygen/OpenSSH often fails to load these even if parsable elsewhere.
+        if (! str_contains($k, "\n")) {
+            $fail('Invalid SSH private key formatting. Paste the key with line breaks (BEGIN line, base64 lines, END line).');
+
+            return;
+        }
+
         try {
             // Will throw if truncated / corrupt / encrypted with a passphrase.
             PublicKeyLoader::loadPrivateKey($k);

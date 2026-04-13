@@ -499,10 +499,14 @@ echo "==> pruned old releases (kept %d)"
 
 func runGit(ctx context.Context, client *ssh.Client, p *Payload, workDir string, log *joblog.Buffer) error {
 	keyMaterial := p.GitDeployKey
+	keySource := "project"
 	if keyMaterial == "" {
 		keyMaterial = p.SSHPrivateKey
+		keySource = "server"
 	}
 	httpToken := strings.TrimSpace(p.GitHTTPToken)
+
+	log.WriteString(fmt.Sprintf("==> git auth: ssh_key_source=%s https_token=%t\n", keySource, httpToken != ""))
 
 	keyB64 := base64.StdEncoding.EncodeToString([]byte(keyMaterial))
 	tokenB64 := base64.StdEncoding.EncodeToString([]byte(httpToken))
