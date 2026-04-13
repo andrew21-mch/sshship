@@ -75,7 +75,7 @@ class ExecutorClient
             ->connectTimeout(15)
             ->retry(2, 2000, throw: false)
             ->withBody($body, 'application/json')
-            ->post($url);
+            ->send('POST', $url);
 
         if ($response->failed()) {
             throw new RuntimeException(
@@ -103,7 +103,7 @@ class ExecutorClient
             ->connectTimeout(15)
             ->retry(1, 2000, throw: false)
             ->withBody($body, 'application/json')
-            ->post($url);
+            ->send('POST', $url);
 
         if ($response->failed()) {
             throw new RuntimeException(
