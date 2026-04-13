@@ -10,8 +10,11 @@ use App\Models\Deployment;
 use App\Models\Server;
 use App\Models\ServerMetric;
 use App\Models\UptimeCheck;
+use App\Models\Project;
 use App\Services\PlanLimits;
 use App\Services\Executor\ExecutorClient;
+use App\Services\ProjectService;
+use App\Services\ServerAppDiscoveryService;
 use App\Services\ServerQuickCommandService;
 use App\Services\ServerResetService;
 use App\Services\ServerService;
@@ -30,6 +33,8 @@ class ServerWebController extends Controller
         private readonly ServerQuickCommandService $quickCommands,
         private readonly ServerResetService $resetService,
         private readonly ExecutorClient $executor,
+        private readonly ServerAppDiscoveryService $appDiscovery,
+        private readonly ProjectService $projects,
     ) {}
 
     public function index(Request $request)
@@ -73,6 +78,77 @@ class ServerWebController extends Controller
             'quickCommandItems' => $this->quickCommands->actionSummaries(),
             'timeline'          => $timeline,
         ]);
+    }
+
+    public function import(Request $request, Server $server)
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        return view('servers.import', [
+            'title' => 'Import app',
+            'server' => $server,
+        ]);
+    }
+
+    public function discoverApps(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $result = $this->appDiscovery->discover($server, 90);
+
+        return response()->json($result, ($result['ok'] ?? false) ? 200 : 502);
+    }
+
+    public function importStore(Request $request, Server $server): RedirectResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $limits = PlanLimits::for($request->user());
+        if (! $limits->canAddProject()) {
+            return redirect()->route('servers.show', $server)
+                ->with('plan_error', "You've reached the {$limits->maxProjects()}-project limit on the {$limits->planLabel()} plan. Upgrade to add more projects.");
+        }
+
+        $data = $request->validate([
+            'path' => ['required', 'string', 'max:2048'],
+            'name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $path = trim((string) $data['path']);
+        abort_if($path === '' || ! str_starts_with($path, '/'), 422, 'Path must be absolute.');
+
+        $name = trim((string) ($data['name'] ?? ''));
+        if ($name === '') {
+            $name = basename($path);
+        }
+
+        [$project] = $this->projects->create($request->user(), $server, [
+            'name' => $name,
+            'deployment_type' => Project::TYPE_UPLOAD,
+            'repo_url' => null,
+            'branch' => null,
+            'deploy_path' => $path,
+            'build_commands' => [],
+            'git_deploy_key' => null,
+            'git_http_token' => null,
+            'nginx_enabled' => false,
+            'nginx_domain' => null,
+            'nginx_config' => null,
+            'ssl_enabled' => false,
+            'ssl_email' => null,
+            'notify_on_success' => false,
+            'notify_on_failure' => true,
+            'notify_email' => null,
+            'notify_slack_url' => null,
+            'notify_discord_url' => null,
+            'restart_command' => null,
+            'zero_downtime' => false,
+            'keep_releases' => 5,
+        ]);
+
+        return redirect()
+            ->route('projects.edit', $project)
+            ->with('status', 'Project imported. Update source type (Git/Upload/Docker), build commands, and deploy settings.');
     }
 
     /**

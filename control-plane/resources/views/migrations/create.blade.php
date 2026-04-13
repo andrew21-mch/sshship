@@ -49,15 +49,21 @@
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
             <div class="flex items-center justify-between">
                 <h2 class="text-sm font-semibold text-slate-100">Files</h2>
+                <div class="flex items-center gap-3">
+                    <button type="button" id="discover-paths-btn" class="text-[11px] text-indigo-400 hover:text-indigo-300 transition-colors">
+                        Load paths from source server
+                    </button>
                 <label class="flex items-center gap-2 text-xs text-slate-300">
                     <input type="checkbox" name="migrate_files" value="1" checked class="rounded border-slate-600 bg-slate-950/40 text-emerald-500">
                     Copy files
                 </label>
+                </div>
             </div>
             <p class="mt-2 text-xs text-slate-500">One absolute path per line. Example: <code class="text-slate-300">/var/www/my-app</code> or <code class="text-slate-300">/var/www/my-app/storage</code>.</p>
-            <textarea name="files_paths" rows="4" class="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 font-mono text-xs text-slate-200"
+            <textarea id="files_paths" name="files_paths" rows="4" class="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 font-mono text-xs text-slate-200"
                       placeholder="/var/www/my-app">{{ old('files_paths') }}</textarea>
             @error('files_paths')<p class="mt-1 text-xs text-red-300">{{ $message }}</p>@enderror
+            <div id="discover-paths-state" class="mt-2 text-[11px] text-slate-500 hidden"></div>
         </div>
 
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
@@ -110,5 +116,49 @@
         </div>
     </form>
 </div>
+
+<script>
+(() => {
+  const btn = document.getElementById('discover-paths-btn');
+  const state = document.getElementById('discover-paths-state');
+  const ta = document.getElementById('files_paths');
+  if (!btn || !state || !ta) return;
+
+  const endpoint = @json(route('migrations.discover-paths', $project));
+
+  function setState(msg, ok) {
+    state.textContent = msg;
+    state.className = 'mt-2 text-[11px] ' + (ok ? 'text-emerald-400' : 'text-slate-500');
+    state.classList.remove('hidden');
+  }
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    setState('Scanning source server…', false);
+    try {
+      const res = await fetch(endpoint, { headers: { 'Accept': 'application/json' }});
+      const json = await res.json();
+      if (!json.ok) {
+        setState(json.message || 'Scan failed.', false);
+        return;
+      }
+      const paths = (json.paths || []).filter(Boolean);
+      if (paths.length === 0) {
+        setState('No paths found. You can still paste paths manually.', false);
+        return;
+      }
+      // Merge into textarea, preserving user edits.
+      const existing = (ta.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const merged = Array.from(new Set([...existing, ...paths]));
+      ta.value = merged.join('\n') + '\n';
+      setState(`Loaded ${paths.length} path(s) from source.`, true);
+    } catch (e) {
+      setState('Scan failed (network error).', false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
 @endsection
 

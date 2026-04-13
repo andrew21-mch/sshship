@@ -132,6 +132,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Servers
     Route::post('servers/{server}/test-ssh',        [ServerWebController::class, 'testSsh'])->name('servers.test-ssh');
+    Route::get('servers/{server}/import',          [ServerWebController::class, 'import'])->name('servers.import');
+    Route::post('servers/{server}/import',         [ServerWebController::class, 'importStore'])->name('servers.import.store');
+    Route::get('servers/{server}/discover-apps.json', [ServerWebController::class, 'discoverApps'])->name('servers.discover-apps');
     Route::post('servers/{server}/collect-metrics', [ServerWebController::class, 'collectMetrics'])->name('servers.collect-metrics')->middleware('plan:metrics');
     Route::get('servers/{server}/metrics.json',     [ServerWebController::class, 'metricsJson'])->name('servers.metrics-json')->middleware('plan:metrics');
     Route::resource('servers', ServerWebController::class);
@@ -170,6 +173,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Migrations (pro+)
     Route::middleware('plan:migration')->group(function () {
         Route::get('projects/{project}/migrations/create', [MigrationWebController::class, 'create'])->name('migrations.create');
+        Route::get('projects/{project}/migrations/discover-paths.json', [MigrationWebController::class, 'discoverPaths'])->name('migrations.discover-paths');
         Route::post('projects/{project}/migrations', [MigrationWebController::class, 'store'])->name('migrations.store');
         Route::get('projects/{project}/migrations/{migration}', [MigrationWebController::class, 'show'])->name('migrations.show');
     });

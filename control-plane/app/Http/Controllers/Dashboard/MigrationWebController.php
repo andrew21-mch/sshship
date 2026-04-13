@@ -7,12 +7,18 @@ use App\Jobs\RunMigrationJob;
 use App\Models\Migration;
 use App\Models\Project;
 use App\Models\Server;
+use App\Services\ServerAppDiscoveryService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class MigrationWebController extends Controller
 {
+    public function __construct(
+        private readonly ServerAppDiscoveryService $appDiscovery,
+    ) {}
+
     public function create(Request $request, Project $project): View
     {
         abort_if($project->user_id !== $request->user()->id, 404);
@@ -27,6 +33,32 @@ class MigrationWebController extends Controller
             'project' => $project,
             'sourceServer' => $source,
             'servers' => $servers,
+        ]);
+    }
+
+    public function discoverPaths(Request $request, Project $project): JsonResponse
+    {
+        abort_if($project->user_id !== $request->user()->id, 404);
+
+        $source = $project->server;
+        abort_if(! $source, 422, 'Project has no source server attached.');
+
+        $result = $this->appDiscovery->discover($source, 90);
+        if (! ($result['ok'] ?? false)) {
+            return response()->json($result, 502);
+        }
+
+        $paths = [];
+        foreach (($result['apps'] ?? []) as $a) {
+            $p = $a['path'] ?? null;
+            if (is_string($p) && $p !== '' && str_starts_with($p, '/')) {
+                $paths[] = $p;
+            }
+        }
+
+        return response()->json([
+            'ok' => true,
+            'paths' => array_values(array_unique($paths)),
         ]);
     }
 
