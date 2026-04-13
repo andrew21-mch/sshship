@@ -86,7 +86,10 @@ class ExecutorClient
         return $response->json() ?? [];
     }
 
-    public function migrate(MigratePayload $payload): array
+    /**
+     * @param  object  $payload  Must have toExecutorArray(): array
+     */
+    public function migrate(object $payload): array
     {
         $secret = $this->sharedSecret();
         if (! is_string($secret) || $secret === '') {
@@ -95,6 +98,10 @@ class ExecutorClient
 
         $url = $this->executorUrl().'/migrate';
         $timeout = config('executor.timeout_seconds');
+
+        if (! method_exists($payload, 'toExecutorArray')) {
+            throw new RuntimeException('Invalid migrate payload.');
+        }
 
         $body = $this->encodeJsonBodyOrThrow($payload->toExecutorArray(), 'migrate');
 

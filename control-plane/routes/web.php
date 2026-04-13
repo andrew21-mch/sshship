@@ -28,6 +28,7 @@ use App\Http\Controllers\Dashboard\VpsOrdersController;
 use App\Http\Controllers\Dashboard\ExportsController;
 use App\Http\Controllers\Dashboard\LogAlertRuleController;
 use App\Http\Controllers\Dashboard\MigrationWebController;
+use App\Http\Controllers\Dashboard\DatabaseMigrationWebController;
 use App\Http\Controllers\Dashboard\StatusPagesController;
 use App\Http\Controllers\Dashboard\SupportTicketController;
 use App\Http\Controllers\Dashboard\UptimeChecksController;
@@ -136,6 +137,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('servers/{server}/import',         [ServerWebController::class, 'importStore'])->name('servers.import.store');
     Route::get('servers/{server}/discover-apps.json', [ServerWebController::class, 'discoverApps'])->name('servers.discover-apps');
     Route::get('servers/{server}/inspect-app.json', [ServerWebController::class, 'inspectApp'])->name('servers.inspect-app');
+    Route::get('servers/{server}/nginx-sites.json', [ServerWebController::class, 'nginxSitesJson'])->name('servers.nginx-sites');
     Route::post('servers/{server}/collect-metrics', [ServerWebController::class, 'collectMetrics'])->name('servers.collect-metrics')->middleware('plan:metrics');
     Route::get('servers/{server}/metrics.json',     [ServerWebController::class, 'metricsJson'])->name('servers.metrics-json')->middleware('plan:metrics');
     Route::resource('servers', ServerWebController::class);
@@ -178,6 +180,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('projects/{project}/migrations', [MigrationWebController::class, 'index'])->name('migrations.index');
         Route::post('projects/{project}/migrations', [MigrationWebController::class, 'store'])->name('migrations.store');
         Route::get('projects/{project}/migrations/{migration}', [MigrationWebController::class, 'show'])->name('migrations.show');
+
+        // Global database migrations (not project-scoped)
+        Route::get('db-migrations', [DatabaseMigrationWebController::class, 'index'])->name('db-migrations.index');
+        Route::get('db-migrations/create', [DatabaseMigrationWebController::class, 'create'])->name('db-migrations.create');
+        Route::post('db-migrations', [DatabaseMigrationWebController::class, 'store'])->name('db-migrations.store');
+        Route::get('db-migrations/{dbMigration}', [DatabaseMigrationWebController::class, 'show'])->name('db-migrations.show');
+        Route::get('servers/{server}/databases.json', [DatabaseMigrationWebController::class, 'listDatabases'])->name('servers.databases');
     });
 
     // Cron jobs (starter+)

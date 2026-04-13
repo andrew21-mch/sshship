@@ -53,6 +53,54 @@
         </div>
         <pre id="migration-log" class="p-4 text-xs font-mono text-slate-200 leading-relaxed whitespace-pre-wrap overflow-x-auto">{{ $migration->log ?? '' }}</pre>
     </div>
+
+    <div class="mt-6 rounded-2xl border border-slate-800 bg-slate-950/40 overflow-hidden">
+        <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+            <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Environment (.env)</div>
+            <div class="text-xs text-slate-500">
+                Copy/paste into the target app’s <span class="font-mono">.env</span>
+            </div>
+        </div>
+        <div class="p-4 space-y-3">
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" id="copy-env-btn"
+                        class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-600">
+                    Copy .env
+                </button>
+            </div>
+            <textarea id="env-text" rows="10" readonly
+                      class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 text-xs font-mono text-slate-200 leading-relaxed resize-none">{{ $dotEnv ?? '' }}</textarea>
+
+            @if (!empty($dotEnvDbBlock))
+                <div class="text-xs text-slate-500">DB settings used for this migration:</div>
+                <textarea rows="7" readonly
+                          class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 text-xs font-mono text-slate-200 leading-relaxed resize-none">{{ $dotEnvDbBlock }}</textarea>
+            @endif
+        </div>
+    </div>
 </div>
+
+<script>
+    (function () {
+        const btn = document.getElementById('copy-env-btn');
+        const ta = document.getElementById('env-text');
+        if (!btn || !ta) return;
+
+        btn.addEventListener('click', async () => {
+            const text = ta.value || '';
+            try {
+                await navigator.clipboard.writeText(text);
+                btn.textContent = 'Copied';
+                setTimeout(() => btn.textContent = 'Copy .env', 1200);
+            } catch (e) {
+                ta.focus();
+                ta.select();
+                document.execCommand('copy');
+                btn.textContent = 'Copied';
+                setTimeout(() => btn.textContent = 'Copy .env', 1200);
+            }
+        });
+    })();
+</script>
 @endsection
 

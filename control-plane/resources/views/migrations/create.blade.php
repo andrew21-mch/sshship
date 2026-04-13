@@ -67,6 +67,20 @@
         </div>
 
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-100">Domains & NGINX (auto-discover)</h2>
+                <button type="button" id="discover-nginx-btn" class="text-[11px] text-indigo-400 hover:text-indigo-300 transition-colors">
+                    Load domains from source NGINX
+                </button>
+            </div>
+            <p class="mt-2 text-xs text-slate-500">
+                This scans the source server for enabled NGINX sites and extracts <span class="font-mono">server_name</span> and <span class="font-mono">root</span>.
+            </p>
+            <div id="nginx-sites" class="mt-3 space-y-2 text-xs text-slate-200"></div>
+            <div id="discover-nginx-state" class="mt-2 text-[11px] text-slate-500 hidden"></div>
+        </div>
+
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
             <h2 class="text-sm font-semibold text-slate-100">Database (optional)</h2>
             <p class="mt-2 text-xs text-slate-500">For MVP: restores into an existing database on the target. Source is never deleted.</p>
 
@@ -125,11 +139,22 @@
   if (!btn || !state || !ta) return;
 
   const endpoint = @json(route('migrations.discover-paths', $project));
+  const nginxEndpoint = @json($sourceServer ? route('servers.nginx-sites', $sourceServer) : null);
+  const nginxBtn = document.getElementById('discover-nginx-btn');
+  const nginxState = document.getElementById('discover-nginx-state');
+  const nginxBox = document.getElementById('nginx-sites');
 
   function setState(msg, ok) {
     state.textContent = msg;
     state.className = 'mt-2 text-[11px] ' + (ok ? 'text-emerald-400' : 'text-slate-500');
     state.classList.remove('hidden');
+  }
+
+  function setNginxState(msg, ok) {
+    if (!nginxState) return;
+    nginxState.textContent = msg;
+    nginxState.className = 'mt-2 text-[11px] ' + (ok ? 'text-emerald-400' : 'text-slate-500');
+    nginxState.classList.remove('hidden');
   }
 
   btn.addEventListener('click', async () => {
@@ -158,6 +183,45 @@
       btn.disabled = false;
     }
   });
+
+  if (nginxBtn && nginxEndpoint && nginxState && nginxBox) {
+    nginxBtn.addEventListener('click', async () => {
+      nginxBtn.disabled = true;
+      setNginxState('Scanning NGINX sites…', false);
+      nginxBox.innerHTML = '';
+      try {
+        const res = await fetch(nginxEndpoint, { headers: { 'Accept': 'application/json' }});
+        const json = await res.json();
+        if (!json.ok) {
+          setNginxState(json.message || 'Scan failed.', false);
+          return;
+        }
+        const sites = (json.sites || []);
+        if (!sites.length) {
+          setNginxState('No enabled NGINX sites found.', false);
+          return;
+        }
+        for (const s of sites) {
+          const file = (s.file || '');
+          const sns = (s.server_names || []).filter(Boolean).join(', ');
+          const roots = (s.roots || []).filter(Boolean).join(', ');
+          const row = document.createElement('div');
+          row.className = 'rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2';
+          row.innerHTML = `
+            <div class="text-[11px] text-slate-500 font-mono break-all">${file}</div>
+            <div class="mt-1"><span class="text-slate-500">server_name:</span> <span class="font-mono break-all">${sns || '—'}</span></div>
+            <div class="mt-0.5"><span class="text-slate-500">root:</span> <span class="font-mono break-all">${roots || '—'}</span></div>
+          `;
+          nginxBox.appendChild(row);
+        }
+        setNginxState(`Loaded ${sites.length} NGINX file(s).`, true);
+      } catch (e) {
+        setNginxState('Scan failed (network error).', false);
+      } finally {
+        nginxBtn.disabled = false;
+      }
+    });
+  }
 })();
 </script>
 @endsection

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\RunMigrationJob;
 use App\Models\Migration;
 use App\Models\Project;
+use App\Models\ProjectEnvVar;
 use App\Models\Server;
 use App\Services\ServerAppDiscoveryService;
 use Illuminate\Http\RedirectResponse;
@@ -156,10 +157,77 @@ class MigrationWebController extends Controller
 
         $migration->loadMissing(['sourceServer', 'targetServer']);
 
+        $envVars = ProjectEnvVar::query()
+            ->where('project_id', $project->id)
+            ->whereNull('environment_id')
+            ->orderBy('key')
+            ->get(['key', 'value']);
+
+        /** @var array<string, mixed> $baseVars */
+        $baseVars = $envVars->mapWithKeys(fn (ProjectEnvVar $v) => [$v->key => $v->value])->all();
+        $dotEnv = $this->renderDotEnv($baseVars);
+
+        $dbBlock = null;
+        if ($migration->db_engine === 'mysql' && $migration->db_name) {
+            $dbBlock = $this->renderDotEnv([
+                'DB_CONNECTION' => 'mysql',
+                'DB_HOST'       => $migration->db_host ?: '127.0.0.1',
+                'DB_PORT'       => (string) ($migration->db_port ?: 3306),
+                'DB_DATABASE'   => $migration->db_name,
+                'DB_USERNAME'   => $migration->db_user ?: 'root',
+                'DB_PASSWORD'   => $migration->db_password ?: '',
+            ]);
+        } elseif ($migration->db_engine === 'postgres' && $migration->db_name) {
+            $dbBlock = $this->renderDotEnv([
+                'DB_CONNECTION' => 'pgsql',
+                'DB_HOST'       => $migration->db_host ?: '127.0.0.1',
+                'DB_PORT'       => (string) ($migration->db_port ?: 5432),
+                'DB_DATABASE'   => $migration->db_name,
+                'DB_USERNAME'   => $migration->db_user ?: 'postgres',
+                'DB_PASSWORD'   => $migration->db_password ?: '',
+            ]);
+        }
+
         return view('migrations/show', [
             'project' => $project,
             'migration' => $migration,
+            'dotEnv' => $dotEnv,
+            'dotEnvDbBlock' => $dbBlock,
         ]);
+    }
+
+    /**
+     * Render a copy/paste-ready .env snippet.
+     *
+     * @param  array<string, mixed>  $vars
+     */
+    private function renderDotEnv(array $vars): string
+    {
+        $lines = [];
+        foreach ($vars as $k => $v) {
+            $key = strtoupper(trim((string) $k));
+            if ($key === '' || ! preg_match('/^[A-Z0-9_]+$/', $key)) {
+                continue;
+            }
+
+            if ($v === null) {
+                $lines[] = $key.'=';
+                continue;
+            }
+
+            $value = (string) $v;
+
+            // Keep simple values unquoted for readability.
+            if ($value !== '' && preg_match('/^[A-Za-z0-9_\\.\\-\\/]+$/', $value) === 1) {
+                $lines[] = $key.'='.$value;
+                continue;
+            }
+
+            $value = str_replace(["\\", "\"", "\r", "\n"], ["\\\\", "\\\"", '', "\\n"], $value);
+            $lines[] = $key.'="'.$value.'"';
+        }
+
+        return implode("\n", $lines)."\n";
     }
 }
 

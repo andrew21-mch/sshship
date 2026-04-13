@@ -17,6 +17,7 @@ use App\Services\PlanLimits;
 use App\Services\Executor\ExecutorClient;
 use App\Services\ProjectService;
 use App\Services\ServerAppDiscoveryService;
+use App\Services\ServerNginxDiscoveryService;
 use App\Services\ServerQuickCommandService;
 use App\Services\ServerResetService;
 use App\Services\ServerService;
@@ -37,6 +38,7 @@ class ServerWebController extends Controller
         private readonly ServerResetService $resetService,
         private readonly ExecutorClient $executor,
         private readonly ServerAppDiscoveryService $appDiscovery,
+        private readonly ServerNginxDiscoveryService $nginxDiscovery,
         private readonly ProjectService $projects,
     ) {}
 
@@ -139,6 +141,15 @@ class ServerWebController extends Controller
             'db' => $detected,
             // We intentionally do not return env content to the browser.
         ]);
+    }
+
+    public function nginxSitesJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $result = $this->nginxDiscovery->discoverSites($server, 40);
+
+        return response()->json($result, ($result['ok'] ?? false) ? 200 : 502);
     }
 
     public function importStore(Request $request, Server $server): RedirectResponse
