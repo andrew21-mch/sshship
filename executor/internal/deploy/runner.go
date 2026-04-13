@@ -223,6 +223,24 @@ if want composer && ! has composer; then
   fi
 fi
 
+if want php && has php && [[ "$pm" = "apt" ]]; then
+  # Many Laravel apps require these extensions; Composer will fail without them.
+  PHPVER="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
+  if [[ -z "$PHPVER" ]]; then PHPVER="8.3"; fi
+
+  need_ext=""
+  php -m 2>/dev/null | grep -qi '^intl$' || need_ext="$need_ext php${PHPVER}-intl"
+  php -m 2>/dev/null | grep -qi '^dom$' || need_ext="$need_ext php${PHPVER}-xml"
+  php -m 2>/dev/null | grep -qi '^curl$' || need_ext="$need_ext php${PHPVER}-curl"
+  php -m 2>/dev/null | grep -qi '^zip$' || need_ext="$need_ext php${PHPVER}-zip"
+  php -m 2>/dev/null | grep -qi '^gd$' || need_ext="$need_ext php${PHPVER}-gd"
+
+  if [[ -n "${need_ext// }" ]]; then
+    echo "==> preflight: installing php extensions:${need_ext}"
+    install_pkg $need_ext
+  fi
+fi
+
 echo "==> preflight: done"
 `, bashSingleQuoted(req), bashSingleQuoted(auto))
 }
