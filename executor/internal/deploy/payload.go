@@ -7,6 +7,66 @@ import (
 	"strings"
 )
 
+// EnvVarsMap accepts either:
+// - {"KEY":"VALUE"} (preferred)
+// - [{"key":"KEY","value":"VALUE"}, ...] (legacy UI shape)
+// - ["KEY=VALUE", ...] (legacy CLI shape)
+type EnvVarsMap map[string]string
+
+func (e *EnvVarsMap) UnmarshalJSON(b []byte) error {
+	b = []byte(strings.TrimSpace(string(b)))
+	if len(b) == 0 || string(b) == "null" {
+		*e = EnvVarsMap{}
+		return nil
+	}
+
+	// Preferred: object map
+	var obj map[string]string
+	if err := json.Unmarshal(b, &obj); err == nil {
+		*e = EnvVarsMap(obj)
+		return nil
+	}
+
+	// Legacy: array of objects {key,value}
+	var kvs []struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	if err := json.Unmarshal(b, &kvs); err == nil {
+		out := EnvVarsMap{}
+		for _, kv := range kvs {
+			if kv.Key == "" {
+				continue
+			}
+			out[kv.Key] = kv.Value
+		}
+		*e = out
+		return nil
+	}
+
+	// Legacy: array of "KEY=VALUE"
+	var lines []string
+	if err := json.Unmarshal(b, &lines); err == nil {
+		out := EnvVarsMap{}
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			k, v, ok := strings.Cut(line, "=")
+			k = strings.TrimSpace(k)
+			if !ok || k == "" {
+				continue
+			}
+			out[k] = v
+		}
+		*e = out
+		return nil
+	}
+
+	return fmt.Errorf("env_vars must be object or list")
+}
+
 type Payload struct {
 	DeploymentID   string            `json:"deployment_id"`
 	Host           string            `json:"host"`
@@ -17,7 +77,7 @@ type Payload struct {
 	Type           string            `json:"type"`
 	DeployPath     string            `json:"deploy_path"`
 	ProjectName    string            `json:"project_name"`
-	EnvVars        map[string]string `json:"env_vars"`
+	EnvVars        EnvVarsMap        `json:"env_vars"`
 	Commands       []string          `json:"commands"`
 	Repo           string            `json:"repo"`
 	Branch         string            `json:"branch"`
