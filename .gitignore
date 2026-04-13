@@ -48,6 +48,7 @@ executor/*.exe
 executor/*.out
 executor/*.test
 executor/.cache/
+executor/.go-cache/
 
 # Accidental Go distribution checkout (do not commit)
 go/
