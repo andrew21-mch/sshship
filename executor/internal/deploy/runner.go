@@ -3,6 +3,7 @@ package deploy
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -34,6 +35,198 @@ func allowCreateDeployPath(p *Payload) bool {
 	}
 	return *p.CreateDeployPathIfMissing
 }
+
+func runPreflight(ctx context.Context, client *ssh.Client, p *Payload, log *joblog.Buffer) error {
+	_ = ctx
+	req := preflightRequirements(p)
+	if len(req) == 0 {
+		return nil
+	}
+
+	log.WriteString("--- preflight ---\n")
+
+	// Default: attempt auto-install when possible (root or passwordless sudo required).
+	script := buildPreflightScript(req, true)
+	out, err := sshclient.RunScript(client, script)
+	log.Write(out)
+	if err != nil {
+		return fmt.Errorf("preflight: %w", err)
+	}
+	return nil
+}
+
+func preflightRequirements(p *Payload) []string {
+	need := map[string]bool{}
+
+	// Baseline utilities.
+	need["bash"] = true
+	need["tar"] = true
+
+	switch p.Type {
+	case "git", "docker":
+		need["git"] = true
+	case "upload":
+		need["curl_or_wget"] = true
+		need["unzip"] = true
+	}
+
+	// Infer runtimes from configured commands.
+	joined := strings.ToLower(strings.Join(p.Commands, "\n") + "\n" + strings.ToLower(p.RestartCommand))
+
+	if strings.Contains(joined, "composer ") || strings.Contains(joined, "\ncomposer") {
+		need["php"] = true
+		need["composer"] = true
+	}
+	if strings.Contains(joined, "php artisan") || strings.Contains(joined, "phpunit") {
+		need["php"] = true
+	}
+	if strings.Contains(joined, "npm ") || strings.Contains(joined, "pnpm ") || strings.Contains(joined, "yarn ") || strings.Contains(joined, "node ") {
+		need["node"] = true
+		need["npm"] = true
+	}
+
+	if p.Type == "docker" {
+		need["docker"] = true
+		need["curl_or_wget"] = true
+	}
+
+	out := make([]string, 0, len(need))
+	for k := range need {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func buildPreflightScript(requirements []string, autoInstall bool) string {
+	req := strings.Join(requirements, " ")
+	auto := "0"
+	if autoInstall {
+		auto = "1"
+	}
+
+	return fmt.Sprintf(`set -euo pipefail
+
+REQ=%s
+AUTO_INSTALL=%s
+
+has() { command -v "$1" >/dev/null 2>&1; }
+want() { echo "$REQ" | tr ' ' '\n' | grep -qx "$1"; }
+
+SUDO=""
+if [[ $(id -u) -ne 0 ]]; then
+  if sudo -n true 2>/dev/null; then SUDO="sudo -n "
+  else SUDO=""
+  fi
+fi
+
+pm=""
+if has apt-get; then pm="apt"
+elif has apk; then pm="apk"
+elif has dnf; then pm="dnf"
+elif has yum; then pm="yum"
+fi
+
+missing=""
+
+if want bash && ! has bash; then missing="$missing bash"; fi
+if want tar && ! has tar; then missing="$missing tar"; fi
+if want unzip && ! has unzip; then missing="$missing unzip"; fi
+if want git && ! has git; then missing="$missing git"; fi
+if want php && ! has php; then missing="$missing php"; fi
+if want docker && ! has docker; then missing="$missing docker"; fi
+
+if want curl_or_wget; then
+  if ! has curl && ! has wget; then missing="$missing curl"; fi
+fi
+
+if want node; then
+  if ! has node; then missing="$missing nodejs"; fi
+fi
+if want npm; then
+  if ! has npm; then missing="$missing npm"; fi
+fi
+
+if want composer; then
+  if ! has composer; then missing="$missing composer"; fi
+fi
+
+if [[ -z "${missing// }" ]]; then
+  echo "==> preflight: ok"
+  exit 0
+fi
+
+echo "==> preflight: missing:${missing}"
+
+if [[ "$AUTO_INSTALL" != "1" ]]; then
+  echo "ERROR: missing required packages. Install them on the server and retry."
+  exit 1
+fi
+
+if [[ $(id -u) -ne 0 && -z "$SUDO" ]]; then
+  echo "ERROR: need root or passwordless sudo to auto-install missing packages."
+  exit 1
+fi
+
+install_pkg() {
+  case "$pm" in
+    apt)
+      ${SUDO}apt-get update -qq
+      ${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" 2>&1
+      ;;
+    apk)
+      ${SUDO}apk add --no-cache "$@" 2>&1
+      ;;
+    dnf)
+      ${SUDO}dnf install -y "$@" 2>&1
+      ;;
+    yum)
+      ${SUDO}yum install -y "$@" 2>&1
+      ;;
+    *)
+      echo "ERROR: unsupported package manager. Install packages manually: $*"
+      return 1
+      ;;
+  esac
+}
+
+pkgs=""
+for item in $missing; do
+  case "$item" in
+    composer) ;; # handled below
+    curl) pkgs="$pkgs curl";;
+    nodejs) pkgs="$pkgs nodejs";;
+    npm) pkgs="$pkgs npm";;
+    *) pkgs="$pkgs $item";;
+  esac
+done
+
+if [[ -n "${pkgs// }" ]]; then
+  echo "==> preflight: installing:${pkgs}"
+  install_pkg $pkgs
+fi
+
+if want composer && ! has composer; then
+  echo "==> preflight: installing composer"
+  if ! has php; then
+    echo "ERROR: php is required to install composer. Install php then retry."
+    exit 1
+  fi
+  if has curl; then
+    curl -fsSL https://getcomposer.org/installer | ${SUDO}php -- --install-dir=/usr/local/bin --filename=composer
+  elif has wget; then
+    wget -qO- https://getcomposer.org/installer | ${SUDO}php -- --install-dir=/usr/local/bin --filename=composer
+  else
+    echo "ERROR: curl or wget required to install composer"
+    exit 1
+  fi
+fi
+
+echo "==> preflight: done"
+`, bashSingleQuoted(req), bashSingleQuoted(auto))
+}
+
+var _ = errors.New
 
 func ensureDeployPath(client *ssh.Client, workDir string, allowCreate bool, log *joblog.Buffer) error {
 	wd := bashSingleQuoted(workDir)
@@ -92,6 +285,11 @@ func Run(ctx context.Context, p *Payload, sshRetries int) Result {
 func runStandard(ctx context.Context, client *ssh.Client, p *Payload, jobID string, log *joblog.Buffer) Result {
 	workDir := p.WorkDir()
 	log.WriteString(fmt.Sprintf("==> deploy path: %s\n", workDir))
+
+	// Preflight: ensure required tooling exists (and optionally install).
+	if err := runPreflight(ctx, client, p, log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
 
 	if err := ensureDeployPath(client, workDir, allowCreateDeployPath(p), log); err != nil {
 		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
@@ -188,6 +386,11 @@ func runZeroDowntime(ctx context.Context, client *ssh.Client, p *Payload, jobID 
 
 	log.WriteString(fmt.Sprintf("==> zero-downtime deploy, release: %s\n", timestamp))
 	log.WriteString(fmt.Sprintf("==> base: %s\n", baseDir))
+
+	// Preflight: ensure required tooling exists (and optionally install).
+	if err := runPreflight(ctx, client, p, log); err != nil {
+		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
+	}
 
 	if err := ensureDeployPath(client, baseDir, allowCreateDeployPath(p), log); err != nil {
 		return Result{Status: "failed", Logs: log.String(), Error: err.Error(), JobID: jobID}
