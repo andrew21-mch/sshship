@@ -27,6 +27,7 @@ use App\Http\Controllers\Dashboard\ServerFilesController;
 use App\Http\Controllers\Dashboard\VpsOrdersController;
 use App\Http\Controllers\Dashboard\ExportsController;
 use App\Http\Controllers\Dashboard\LogAlertRuleController;
+use App\Http\Controllers\Dashboard\MigrationWebController;
 use App\Http\Controllers\Dashboard\StatusPagesController;
 use App\Http\Controllers\Dashboard\SupportTicketController;
 use App\Http\Controllers\Dashboard\UptimeChecksController;
@@ -165,6 +166,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('projects/{project}/deployments/{deployment}/status', [DeploymentWebController::class, 'status'])->name('deployments.status');
     Route::get('projects/{project}/deployments/{deployment}/stream', [DeploymentWebController::class, 'stream'])->name('deployments.stream');
     Route::post('projects/{project}/deployments/{deployment}/rollback', [DeploymentWebController::class, 'rollback'])->name('deployments.rollback')->middleware('plan:rollback');
+
+    // Migrations (pro+)
+    Route::middleware('plan:migration')->group(function () {
+        Route::get('projects/{project}/migrations/create', [MigrationWebController::class, 'create'])->name('migrations.create');
+        Route::post('projects/{project}/migrations', [MigrationWebController::class, 'store'])->name('migrations.store');
+        Route::get('projects/{project}/migrations/{migration}', [MigrationWebController::class, 'show'])->name('migrations.show');
+    });
 
     // Cron jobs (starter+)
     Route::middleware('plan:cron_jobs')->group(function () {
