@@ -522,9 +522,17 @@ func runGit(ctx context.Context, client *ssh.Client, p *Payload, workDir string,
 KEY_PATH="/tmp/stackpilot-git-$$.key"
 cleanup() { rm -f "$KEY_PATH"; }
 trap cleanup EXIT
-echo %s | base64 -d > "$KEY_PATH"
+echo %s | base64 -d | tr -d '\r' > "$KEY_PATH"
 chmod 600 "$KEY_PATH"
 export GIT_SSH_COMMAND="ssh -i $KEY_PATH -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
+if command -v ssh-keygen >/dev/null 2>&1; then
+  if ! ssh-keygen -y -f "$KEY_PATH" >/dev/null 2>&1; then
+    echo "ERROR: invalid git deploy key (bad format or passphrase-protected)."
+    echo "TIP: generate an ed25519 key with no passphrase and paste the FULL private key including BEGIN/END lines."
+    head -n 2 "$KEY_PATH" || true
+    exit 1
+  fi
+fi
 git config --global --add safe.directory %s 2>/dev/null || true
 if [ ! -d %s ]; then
   mkdir -p %s
