@@ -26,10 +26,6 @@ final class KmsEnvelopeCipher
 
     public static function encrypt(string $plaintext): string
     {
-        if ($plaintext === '') {
-            throw new RuntimeException('KMS envelope: refusing to encrypt empty string.');
-        }
-
         $client = self::client();
 
         try {
