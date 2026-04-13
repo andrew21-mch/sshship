@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class TeamWebController extends Controller
 {
@@ -65,6 +66,26 @@ class TeamWebController extends Controller
             'team'   => $team,
             'myRole' => $request->user()->roleInTeam($team),
         ]);
+    }
+
+    public function update(Request $request, Team $team)
+    {
+        $this->authorizeTeam($request, $team, manage: true);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => [
+                'required',
+                'string',
+                'max:255',
+                'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
+                Rule::unique('teams', 'slug')->ignore($team->id),
+            ],
+        ]);
+
+        $team->update($data);
+
+        return redirect()->route('teams.show', $team)->with('status', 'Workspace updated.');
     }
 
     public function invite(Request $request, Team $team): JsonResponse

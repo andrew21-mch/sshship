@@ -286,7 +286,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Teams (pro+)
     Route::middleware('plan:teams')->group(function () {
-        Route::resource('teams', TeamWebController::class)->only(['index', 'create', 'store', 'show']);
+        Route::resource('teams', TeamWebController::class)->only(['index', 'create', 'store', 'show', 'update']);
         Route::post('teams/{team}/invite',             [TeamWebController::class, 'invite'])->name('teams.invite-member');
         Route::delete('teams/{team}/members/{member}', [TeamWebController::class, 'removeMember'])->name('teams.remove-member');
         Route::post('teams/{team}/switch',             [TeamWebController::class, 'switchTeam'])->name('teams.switch');

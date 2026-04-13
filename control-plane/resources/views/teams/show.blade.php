@@ -26,6 +26,38 @@
         @endif
     </div>
 
+    @if (in_array($myRole, ['owner','admin']))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+        <h2 class="text-sm font-semibold text-slate-200">Workspace settings</h2>
+        <form method="POST" action="{{ route('teams.update', $team) }}" class="space-y-4 max-w-xl">
+            @csrf
+            @method('PUT')
+            <div class="space-y-1.5">
+                <label for="team-name" class="block text-xs font-medium text-slate-300">Name</label>
+                <input id="team-name" name="name" type="text" value="{{ old('name', $team->name) }}" required
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition @error('name') border-red-500/50 @enderror">
+                @error('name')
+                    <p class="text-xs text-red-400">{{ $message }}</p>
+                @enderror
+            </div>
+            <div class="space-y-1.5">
+                <label for="team-slug" class="block text-xs font-medium text-slate-300">URL slug</label>
+                <p class="text-[11px] text-slate-500">Lowercase letters, numbers, and hyphens only. Must be unique.</p>
+                <input id="team-slug" name="slug" type="text" value="{{ old('slug', $team->slug) }}" required
+                       pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition font-mono @error('slug') border-red-500/50 @enderror">
+                @error('slug')
+                    <p class="text-xs text-red-400">{{ $message }}</p>
+                @enderror
+            </div>
+            <button type="submit"
+                    class="rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                Save workspace
+            </button>
+        </form>
+    </div>
+    @endif
+
     {{-- Members --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
