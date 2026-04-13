@@ -8,6 +8,7 @@ use App\Services\Settings\SettingsStore;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use JsonException;
 use RuntimeException;
 
 class ExecutorClient
@@ -67,11 +68,14 @@ class ExecutorClient
         $url = $this->executorUrl().'/deploy';
         $timeout = config('executor.timeout_seconds');
 
+        $body = $this->encodeJsonBodyOrThrow($payload->toExecutorArray(), 'deploy');
+
         $response = $this->executorHttp($secret)
             ->timeout($timeout)
             ->connectTimeout(15)
             ->retry(2, 2000, throw: false)
-            ->post($url, $payload->toExecutorArray());
+            ->withBody($body, 'application/json')
+            ->post($url);
 
         if ($response->failed()) {
             throw new RuntimeException(
@@ -92,11 +96,14 @@ class ExecutorClient
         $url = $this->executorUrl().'/migrate';
         $timeout = config('executor.timeout_seconds');
 
+        $body = $this->encodeJsonBodyOrThrow($payload->toExecutorArray(), 'migrate');
+
         $response = $this->executorHttp($secret)
             ->timeout($timeout)
             ->connectTimeout(15)
             ->retry(1, 2000, throw: false)
-            ->post($url, $payload->toExecutorArray());
+            ->withBody($body, 'application/json')
+            ->post($url);
 
         if ($response->failed()) {
             throw new RuntimeException(
@@ -105,6 +112,51 @@ class ExecutorClient
         }
 
         return $response->json() ?? [];
+    }
+
+    /**
+     * @param  array<string, mixed> $payload
+     */
+    private function encodeJsonBodyOrThrow(array $payload, string $context): string
+    {
+        try {
+            return json_encode($payload, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            $paths = $this->nonUtf8Paths($payload);
+            $hint = $paths !== []
+                ? (' Non-UTF8 value at: '.implode(', ', array_slice($paths, 0, 8)).(count($paths) > 8 ? ', …' : ''))
+                : '';
+
+            throw new RuntimeException("Executor payload JSON encoding failed ({$context}): {$e->getMessage()}.".$hint, 0, $e);
+        }
+    }
+
+    /**
+     * @param  mixed $v
+     * @return list<string>
+     */
+    private function nonUtf8Paths(mixed $v, string $path = '$'): array
+    {
+        $out = [];
+
+        if (is_string($v)) {
+            if (function_exists('mb_check_encoding') && ! mb_check_encoding($v, 'UTF-8')) {
+                $out[] = $path;
+            }
+            return $out;
+        }
+
+        if (is_array($v)) {
+            foreach ($v as $k => $child) {
+                $kStr = is_int($k) ? (string) $k : (string) $k;
+                $childPath = is_int($k)
+                    ? "{$path}[{$kStr}]"
+                    : "{$path}.{$kStr}";
+                $out = array_merge($out, $this->nonUtf8Paths($child, $childPath));
+            }
+        }
+
+        return $out;
     }
 
     /**
