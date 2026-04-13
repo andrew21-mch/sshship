@@ -130,11 +130,22 @@ class TeamWebController extends Controller
     public function acceptInvite(Request $request, string $token)
     {
         $member = TeamMember::where('invite_token', $token)->whereNull('accepted_at')->firstOrFail();
-        $member->update([
-            'user_id'     => $request->user()->id,
-            'invite_token'=> null,
-            'accepted_at' => now(),
-        ]);
+        $already = TeamMember::query()
+            ->where('team_id', $member->team_id)
+            ->where('user_id', $request->user()->id)
+            ->whereNotNull('accepted_at')
+            ->exists();
+
+        if ($already) {
+            // User is already a member; just consume the invite.
+            $member->delete();
+        } else {
+            $member->update([
+                'user_id'      => $request->user()->id,
+                'invite_token' => null,
+                'accepted_at'  => now(),
+            ]);
+        }
 
         $request->user()->update(['current_team_id' => $member->team_id]);
 
