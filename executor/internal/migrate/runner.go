@@ -249,8 +249,16 @@ func pipeMySQL(ctx context.Context, src *ssh.Client, dst *ssh.Client, db *DBPara
 	stdin, _ := sDst.StdinPipe()
 	dstErr, _ := sDst.StderrPipe()
 
-	cmdDump := fmt.Sprintf("export MYSQL_PWD=%q; mysqldump -h %q -P %d -u %q --single-transaction --routines --triggers %q 2>&1", db.Pass, db.Host, db.Port, db.User, db.Name)
-	cmdRestore := fmt.Sprintf("export MYSQL_PWD=%q; mysql -h %q -P %d -u %q %q 2>&1", db.Pass, db.Host, db.Port, db.User, db.Name)
+	// Note: do NOT redirect stderr to stdout here; we capture stderr separately so we can show real errors.
+	// Also: keep it non-destructive (no drop database).
+	cmdDump := fmt.Sprintf(
+		`set -euo pipefail; export MYSQL_PWD=%q; mysqldump -h %q -P %d -u %q --single-transaction --routines --triggers --events %q`,
+		db.Pass, db.Host, db.Port, db.User, db.Name,
+	)
+	cmdRestore := fmt.Sprintf(
+		`set -euo pipefail; export MYSQL_PWD=%q; mysql -h %q -P %d -u %q %q`,
+		db.Pass, db.Host, db.Port, db.User, db.Name,
+	)
 
 	if err := sDst.Start(cmdRestore); err != nil {
 		return fmt.Errorf("mysql restore start: %w", err)
@@ -268,18 +276,33 @@ func pipeMySQL(ctx context.Context, src *ssh.Client, dst *ssh.Client, db *DBPara
 
 	srcErrB, _ := io.ReadAll(io.LimitReader(srcErr, 64<<10))
 	dstErrB, _ := io.ReadAll(io.LimitReader(dstErr, 64<<10))
-	_ = sSrc.Wait()
-	_ = sDst.Wait()
-	if err := <-copyErrCh; err != nil {
-		return fmt.Errorf("mysql stream copy failed: %w", err)
-	}
 
+	waitSrc := sSrc.Wait()
+	waitDst := sDst.Wait()
+	copyErr := <-copyErrCh
+
+	// Always print stderr if present (it usually contains the real cause: auth, missing client, db missing, etc.)
 	if len(srcErrB) > 0 {
 		write("source: " + strings.TrimSpace(string(srcErrB)))
 	}
 	if len(dstErrB) > 0 {
 		write("target: " + strings.TrimSpace(string(dstErrB)))
 	}
+
+	// Prefer reporting command failures; io.Copy can return EOF when a remote side closes early.
+	if waitSrc != nil || waitDst != nil {
+		if waitSrc != nil && waitDst != nil {
+			return fmt.Errorf("mysql dump+restore failed (source=%v target=%v)", waitSrc, waitDst)
+		}
+		if waitSrc != nil {
+			return fmt.Errorf("mysql dump failed: %v", waitSrc)
+		}
+		return fmt.Errorf("mysql restore failed: %v", waitDst)
+	}
+	if copyErr != nil {
+		return fmt.Errorf("mysql stream copy failed: %w", copyErr)
+	}
+
 	write("mysql ok")
 	return nil
 }
