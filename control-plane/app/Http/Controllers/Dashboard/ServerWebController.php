@@ -11,6 +11,8 @@ use App\Models\Server;
 use App\Models\ServerMetric;
 use App\Models\UptimeCheck;
 use App\Models\Project;
+use App\Models\Migration;
+use App\Models\ProjectEnvVar;
 use App\Services\PlanLimits;
 use App\Services\Executor\ExecutorClient;
 use App\Services\ProjectService;
@@ -25,6 +27,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Jobs\RunMigrationJob;
 
 class ServerWebController extends Controller
 {
@@ -84,9 +87,15 @@ class ServerWebController extends Controller
     {
         abort_if($server->user_id !== $request->user()->id, 404);
 
+        $targets = Server::query()
+            ->where('user_id', $request->user()->id)
+            ->orderBy('name')
+            ->get();
+
         return view('servers.import', [
             'title' => 'Import app',
             'server' => $server,
+            'servers' => $targets,
         ]);
     }
 
@@ -97,6 +106,39 @@ class ServerWebController extends Controller
         $result = $this->appDiscovery->discover($server, 90);
 
         return response()->json($result, ($result['ok'] ?? false) ? 200 : 502);
+    }
+
+    public function inspectApp(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $validated = $request->validate([
+            'path' => ['required', 'string', 'max:2048'],
+        ]);
+
+        $result = $this->appDiscovery->inspect($server, (string) $validated['path'], 45);
+        if (! ($result['ok'] ?? false)) {
+            return response()->json($result, 502);
+        }
+
+        $env = null;
+        if (is_string($result['env_b64'] ?? null) && $result['env_b64']) {
+            $raw = base64_decode((string) $result['env_b64'], true);
+            if (is_string($raw)) {
+                $env = $raw;
+            }
+        }
+
+        $detected = $this->detectDbFromEnv($env ?? '');
+
+        return response()->json([
+            'ok' => true,
+            'path' => $result['path'] ?? null,
+            'markers' => $result['markers'] ?? [],
+            'git_remote' => $result['git_remote'] ?? null,
+            'db' => $detected,
+            // We intentionally do not return env content to the browser.
+        ]);
     }
 
     public function importStore(Request $request, Server $server): RedirectResponse
@@ -112,6 +154,9 @@ class ServerWebController extends Controller
         $data = $request->validate([
             'path' => ['required', 'string', 'max:2048'],
             'name' => ['nullable', 'string', 'max:255'],
+            'import_env' => ['sometimes', 'boolean'],
+            'queue_migration' => ['sometimes', 'boolean'],
+            'target_server_id' => ['nullable', 'integer', 'exists:servers,id'],
         ]);
 
         $path = trim((string) $data['path']);
@@ -122,10 +167,21 @@ class ServerWebController extends Controller
             $name = basename($path);
         }
 
+        // Inspect app (server-side) to pull env + remote metadata.
+        $inspect = $this->appDiscovery->inspect($server, $path, 45);
+        $envText = '';
+        if (($inspect['ok'] ?? false) && is_string($inspect['env_b64'] ?? null) && $inspect['env_b64']) {
+            $raw = base64_decode((string) $inspect['env_b64'], true);
+            if (is_string($raw)) {
+                $envText = $raw;
+            }
+        }
+        $gitRemote = ($inspect['ok'] ?? false) ? ($inspect['git_remote'] ?? null) : null;
+
         [$project] = $this->projects->create($request->user(), $server, [
             'name' => $name,
-            'deployment_type' => Project::TYPE_UPLOAD,
-            'repo_url' => null,
+            'deployment_type' => $gitRemote ? Project::TYPE_GIT : Project::TYPE_UPLOAD,
+            'repo_url' => is_string($gitRemote) && trim($gitRemote) !== '' ? trim($gitRemote) : null,
             'branch' => null,
             'deploy_path' => $path,
             'build_commands' => [],
@@ -146,9 +202,132 @@ class ServerWebController extends Controller
             'keep_releases' => 5,
         ]);
 
+        // Optionally import env vars into the project.
+        if ($request->boolean('import_env') && $envText !== '') {
+            $pairs = $this->parseDotEnv($envText);
+            foreach ($pairs as $k => $v) {
+                ProjectEnvVar::query()->updateOrCreate(
+                    ['project_id' => $project->id, 'environment_id' => null, 'key' => $k],
+                    ['value' => $v],
+                );
+            }
+        }
+
+        // Optionally queue a migration right away (copy files + local DB).
+        if ($request->boolean('queue_migration')) {
+            $targetId = (int) ($data['target_server_id'] ?? 0);
+            $target = $targetId > 0
+                ? Server::query()->where('id', $targetId)->where('user_id', $request->user()->id)->first()
+                : null;
+            if ($target) {
+                $db = $this->detectDbFromEnv($envText);
+
+                $migration = Migration::query()->create([
+                    'user_id' => $request->user()->id,
+                    'team_id' => $request->user()->current_team_id,
+                    'project_id' => $project->id,
+                    'source_server_id' => $server->id,
+                    'target_server_id' => $target->id,
+                    'status' => Migration::STATUS_QUEUED,
+                    'migrate_files' => true,
+                    'files_paths' => $path."\n",
+                    'db_engine' => $db['engine'] ?? null,
+                    'db_name' => $db['name'] ?? null,
+                    'db_host' => $db['host'] ?? null,
+                    'db_port' => $db['port'] ?? null,
+                    'db_user' => $db['user'] ?? null,
+                    'db_password' => $db['password'] ?? null,
+                    'mongo_uri' => $db['mongo_uri'] ?? null,
+                ]);
+
+                RunMigrationJob::dispatch($migration->id);
+
+                return redirect()
+                    ->route('migrations.show', ['project' => $project->id, 'migration' => $migration->id])
+                    ->with('success', 'Migration queued. This does not delete anything from the source server.');
+            }
+        }
+
         return redirect()
             ->route('projects.edit', $project)
-            ->with('status', 'Project imported. Update source type (Git/Upload/Docker), build commands, and deploy settings.');
+            ->with('status', 'Project imported. Review the project settings, build commands, and deploy configuration.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function parseDotEnv(string $raw): array
+    {
+        $lines = preg_split("/\r\n|\r|\n/", $raw) ?: [];
+        $out = [];
+        foreach ($lines as $line) {
+            $line = trim((string) $line);
+            if ($line === '' || str_starts_with($line, '#')) {
+                continue;
+            }
+            if (! str_contains($line, '=')) {
+                continue;
+            }
+            [$k, $v] = explode('=', $line, 2);
+            $k = trim($k);
+            if ($k === '') {
+                continue;
+            }
+            $v = trim($v);
+            // Strip wrapping quotes.
+            if ((str_starts_with($v, '"') && str_ends_with($v, '"')) || (str_starts_with($v, "'") && str_ends_with($v, "'"))) {
+                $v = substr($v, 1, -1);
+            }
+            $out[$k] = $v;
+        }
+        return $out;
+    }
+
+    /**
+     * Detect DB settings from env (Laravel-style). Only returns DB when host is localhost.
+     *
+     * @return array{engine?: string, name?: string, host?: string, port?: int, user?: string, password?: string, mongo_uri?: string}|array{}
+     */
+    private function detectDbFromEnv(string $envText): array
+    {
+        $env = $this->parseDotEnv($envText);
+
+        $mongo = $env['MONGO_URI'] ?? ($env['MONGODB_URI'] ?? ($env['MONGO_URL'] ?? null));
+        if (is_string($mongo) && trim($mongo) !== '') {
+            return [
+                'engine' => 'mongo',
+                'mongo_uri' => trim($mongo),
+            ];
+        }
+
+        $conn = strtolower((string) ($env['DB_CONNECTION'] ?? ''));
+        $host = (string) ($env['DB_HOST'] ?? '');
+        $host = $host === '' ? '127.0.0.1' : $host;
+        $hostLc = strtolower(trim($host));
+        $isLocal = in_array($hostLc, ['127.0.0.1', 'localhost', '::1'], true);
+        if (! $isLocal) {
+            return [];
+        }
+
+        $engine = match ($conn) {
+            'pgsql', 'postgres', 'postgresql' => 'postgres',
+            'mysql', 'mariadb' => 'mysql',
+            default => null,
+        };
+        if (! $engine) {
+            return [];
+        }
+
+        $port = (int) (($env['DB_PORT'] ?? '') !== '' ? (int) $env['DB_PORT'] : ($engine === 'postgres' ? 5432 : 3306));
+
+        return [
+            'engine' => $engine,
+            'name' => (string) ($env['DB_DATABASE'] ?? ''),
+            'host' => $host,
+            'port' => $port,
+            'user' => (string) ($env['DB_USERNAME'] ?? ''),
+            'password' => (string) ($env['DB_PASSWORD'] ?? ''),
+        ];
     }
 
     /**

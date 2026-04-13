@@ -135,6 +135,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('servers/{server}/import',          [ServerWebController::class, 'import'])->name('servers.import');
     Route::post('servers/{server}/import',         [ServerWebController::class, 'importStore'])->name('servers.import.store');
     Route::get('servers/{server}/discover-apps.json', [ServerWebController::class, 'discoverApps'])->name('servers.discover-apps');
+    Route::get('servers/{server}/inspect-app.json', [ServerWebController::class, 'inspectApp'])->name('servers.inspect-app');
     Route::post('servers/{server}/collect-metrics', [ServerWebController::class, 'collectMetrics'])->name('servers.collect-metrics')->middleware('plan:metrics');
     Route::get('servers/{server}/metrics.json',     [ServerWebController::class, 'metricsJson'])->name('servers.metrics-json')->middleware('plan:metrics');
     Route::resource('servers', ServerWebController::class);
