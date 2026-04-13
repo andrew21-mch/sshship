@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Project;
 use App\Rules\SafeShellCommand;
+use App\Rules\SshPrivateKey;
 use App\Services\PlanLimits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -130,7 +131,7 @@ class UpdateProjectRequest extends FormRequest
             'deploy_path'     => ['sometimes', 'string', 'max:2048'],
             'build_commands'  => ['sometimes', 'array'],
             'build_commands.*'=> ['string', 'max:8192', new SafeShellCommand],
-            'git_deploy_key'  => ['sometimes', 'nullable', 'string'],
+            'git_deploy_key'  => ['sometimes', 'nullable', 'string', new SshPrivateKey],
             'clear_git_deploy_key' => ['sometimes', 'boolean'],
             'git_http_token'  => ['sometimes', 'nullable', 'string'],
             'clear_git_http_token' => ['sometimes', 'boolean'],
