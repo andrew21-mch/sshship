@@ -531,11 +531,11 @@ KEY_PATH="/tmp/stackpilot-git-$$.key"
 ASKPASS_PATH="/tmp/stackpilot-askpass-$$.sh"
 cleanup() { rm -f "$KEY_PATH" "$ASKPASS_PATH"; }
 trap cleanup EXIT
-echo %s | base64 -d | tr -d '\r' > "$KEY_PATH"
+printf '%%s' %s | base64 -d | tr -d '\r' > "$KEY_PATH"
 chmod 600 "$KEY_PATH"
 export GIT_TERMINAL_PROMPT=0
-REPO="$(echo %s | base64 -d | tr -d '\r')"
-TOKEN="$(echo %s | base64 -d | tr -d '\r')"
+REPO="$(printf '%%s' %s | base64 -d | tr -d '\r')"
+TOKEN="$(printf '%%s' %s | base64 -d | tr -d '\r')"
 
 if echo "$REPO" | grep -q '^https://'; then
   if ! echo "$TOKEN" | grep -q .; then
@@ -562,7 +562,11 @@ else
   if command -v ssh-keygen >/dev/null 2>&1; then
     if ! ssh-keygen -y -f "$KEY_PATH" >/dev/null 2>&1; then
       echo "ERROR: invalid git deploy key (bad format or passphrase-protected)."
-      echo "TIP: generate an ed25519 key with no passphrase and paste the FULL private key including BEGIN/END lines."
+      if head -n 1 "$KEY_PATH" 2>/dev/null | grep -q "BEGIN PRIVATE KEY"; then
+        echo "TIP: this looks like a PKCS#8 key (BEGIN PRIVATE KEY). Generate an OpenSSH key with: ssh-keygen -t ed25519 -N \"\""
+      else
+        echo "TIP: generate an ed25519 key with no passphrase and paste the FULL private key including BEGIN/END lines."
+      fi
       echo "ssh-keygen error:"
       ERR="$(ssh-keygen -y -f "$KEY_PATH" 2>&1 1>/dev/null || true)"
       echo "$ERR"
