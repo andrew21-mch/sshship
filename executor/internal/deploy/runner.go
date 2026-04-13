@@ -172,7 +172,8 @@ install_pkg() {
   case "$pm" in
     apt)
       ${SUDO}apt-get update -qq
-      ${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" 2>&1
+      # When running via sudo, environment variable assignment must be done via env.
+      ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" 2>&1
       ;;
     apk)
       ${SUDO}apk add --no-cache "$@" 2>&1
@@ -803,7 +804,7 @@ if command -v docker >/dev/null 2>&1 || ${SUDO}bash -c 'command -v docker' >/dev
 	if command -v apt-get >/dev/null 2>&1; then
 		echo "==> docker: trying docker-compose-plugin via apt..."
 		${SUDO}apt-get update -qq
-		${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-plugin 2>&1 || true
+		${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-plugin 2>&1 || true
 	fi
 fi
 
