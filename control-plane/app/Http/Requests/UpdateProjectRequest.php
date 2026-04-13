@@ -44,6 +44,9 @@ class UpdateProjectRequest extends FormRequest
         if ($this->has('clear_git_deploy_key')) {
             $this->merge(['clear_git_deploy_key' => $this->boolean('clear_git_deploy_key')]);
         }
+        if ($this->has('clear_git_http_token')) {
+            $this->merge(['clear_git_http_token' => $this->boolean('clear_git_http_token')]);
+        }
     }
 
     /**
@@ -129,6 +132,8 @@ class UpdateProjectRequest extends FormRequest
             'build_commands.*'=> ['string', 'max:8192', new SafeShellCommand],
             'git_deploy_key'  => ['sometimes', 'nullable', 'string'],
             'clear_git_deploy_key' => ['sometimes', 'boolean'],
+            'git_http_token'  => ['sometimes', 'nullable', 'string'],
+            'clear_git_http_token' => ['sometimes', 'boolean'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
             'nginx_domain'     => ['sometimes', 'nullable', 'string', 'max:255'],
             'nginx_config'     => ['sometimes', 'nullable', 'string'],

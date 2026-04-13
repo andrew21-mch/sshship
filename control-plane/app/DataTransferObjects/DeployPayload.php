@@ -22,6 +22,7 @@ final readonly class DeployPayload
         public ?string $repo = null,
         public ?string $branch = null,
         public ?string $gitDeployKey = null,
+        public ?string $gitHttpToken = null,
         public ?string $fileUrl = null,
         public bool $nginxEnabled = false,
         public ?string $nginxDomain = null,
@@ -71,6 +72,9 @@ final readonly class DeployPayload
             $payload['branch'] = $this->branch;
             if ($this->gitDeployKey !== null && $this->gitDeployKey !== '') {
                 $payload['git_deploy_key'] = $this->gitDeployKey;
+            }
+            if ($this->gitHttpToken !== null && $this->gitHttpToken !== '') {
+                $payload['git_http_token'] = $this->gitHttpToken;
             }
         }
 

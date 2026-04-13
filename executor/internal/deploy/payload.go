@@ -82,6 +82,7 @@ type Payload struct {
 	Repo           string            `json:"repo"`
 	Branch         string            `json:"branch"`
 	GitDeployKey   string            `json:"git_deploy_key"`
+	GitHTTPToken   string            `json:"git_http_token"`
 	FileURL        string            `json:"file_url"`
 	Wait           bool              `json:"wait"`
 	NginxEnabled   bool              `json:"nginx_enabled"`

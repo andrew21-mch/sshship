@@ -100,6 +100,7 @@ class StoreProjectRequest extends FormRequest
             'build_commands'  => ['sometimes', 'array', 'max:50'],
             'build_commands.*'=> ['string', 'max:8192', new SafeShellCommand],
             'git_deploy_key'  => ['nullable', 'string'],
+            'git_http_token'  => ['nullable', 'string'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
             'nginx_domain'     => ['required_if:nginx_enabled,true', 'nullable', 'string', 'max:255'],
             'nginx_config'     => ['nullable', 'string'],

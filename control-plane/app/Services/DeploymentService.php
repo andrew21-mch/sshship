@@ -185,6 +185,7 @@ class DeploymentService
             repo:           $project->repo_url,
             branch:         $project->branch,
             gitDeployKey:   $project->git_deploy_key,
+            gitHttpToken:   $project->git_http_token,
             fileUrl:        $fileUrl,
             nginxEnabled:   $nginxEnabled,
             nginxDomain:    $nginxDomain,

@@ -502,19 +502,23 @@ func runGit(ctx context.Context, client *ssh.Client, p *Payload, workDir string,
 	if keyMaterial == "" {
 		keyMaterial = p.SSHPrivateKey
 	}
+	httpToken := strings.TrimSpace(p.GitHTTPToken)
 
 	keyB64 := base64.StdEncoding.EncodeToString([]byte(keyMaterial))
+	tokenB64 := base64.StdEncoding.EncodeToString([]byte(httpToken))
+	repoB64 := base64.StdEncoding.EncodeToString([]byte(p.Repo))
 	dp := bashSingleQuoted(workDir)
 	dgit := bashSingleQuoted(workDir + "/.git")
-	repo := bashSingleQuoted(p.Repo)
 	br := bashSingleQuoted(p.Branch)
 	keyLine := bashSingleQuoted(keyB64)
+	tokenLine := bashSingleQuoted(tokenB64)
+	repoLine := bashSingleQuoted(repoB64)
 
 	// If rollback SHA provided, checkout that specific commit
-	checkoutCmd := fmt.Sprintf("git checkout %s && git pull origin %s", br, br)
+	checkoutCmd := fmt.Sprintf("checkout %s && pull origin %s", br, br)
 	if p.RollbackSha != "" {
 		sha := bashSingleQuoted(p.RollbackSha)
-		checkoutCmd = fmt.Sprintf("git fetch origin && git checkout %s", sha)
+		checkoutCmd = fmt.Sprintf("fetch origin && checkout %s", sha)
 		log.WriteString(fmt.Sprintf("==> Rolling back to SHA: %s\n", p.RollbackSha))
 	}
 
@@ -524,23 +528,44 @@ cleanup() { rm -f "$KEY_PATH"; }
 trap cleanup EXIT
 echo %s | base64 -d | tr -d '\r' > "$KEY_PATH"
 chmod 600 "$KEY_PATH"
-export GIT_SSH_COMMAND="ssh -i $KEY_PATH -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
-if command -v ssh-keygen >/dev/null 2>&1; then
-  if ! ssh-keygen -y -f "$KEY_PATH" >/dev/null 2>&1; then
-    echo "ERROR: invalid git deploy key (bad format or passphrase-protected)."
-    echo "TIP: generate an ed25519 key with no passphrase and paste the FULL private key including BEGIN/END lines."
-    head -n 2 "$KEY_PATH" || true
+export GIT_TERMINAL_PROMPT=0
+REPO="$(echo %s | base64 -d | tr -d '\r')"
+AUTH_HEADER=""
+if echo %s | base64 -d | tr -d '\r' | grep -q .; then
+  TOKEN="$(echo %s | base64 -d | tr -d '\r')"
+  BASIC="$(printf 'x-access-token:%%s' "$TOKEN" | base64 -w0)"
+  AUTH_HEADER="AUTHORIZATION: basic $BASIC"
+fi
+
+if echo "$REPO" | grep -q '^https://'; then
+  if [ -z "$AUTH_HEADER" ]; then
+    echo "ERROR: https repo URL requires a Git HTTPS token (PAT)."
+    echo "TIP: add a token in the project settings (Git HTTPS token) or use an SSH repo URL."
     exit 1
   fi
+  GIT_FLAGS=(-c "http.extraHeader=$AUTH_HEADER")
+else
+  export GIT_SSH_COMMAND="ssh -i $KEY_PATH -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
+  if command -v ssh-keygen >/dev/null 2>&1; then
+    if ! ssh-keygen -y -f "$KEY_PATH" >/dev/null 2>&1; then
+      echo "ERROR: invalid git deploy key (bad format or passphrase-protected)."
+      echo "TIP: generate an ed25519 key with no passphrase and paste the FULL private key including BEGIN/END lines."
+      head -n 2 "$KEY_PATH" || true
+      exit 1
+    fi
+  fi
+  GIT_FLAGS=()
 fi
+
+gitx() { git "${GIT_FLAGS[@]}" "$@"; }
 git config --global --add safe.directory %s 2>/dev/null || true
 if [ ! -d %s ]; then
   mkdir -p %s
-  git clone --branch %s --single-branch %s %s
+  gitx clone --branch %s --single-branch "$REPO" %s
 else
-  cd %s && %s
+  cd %s && gitx %s
 fi
-`, keyLine, dp, dgit, dp, br, repo, dp, dp, checkoutCmd)
+`, keyLine, repoLine, tokenLine, tokenLine, dp, dgit, dp, br, dp, dp, checkoutCmd)
 
 	_ = ctx
 	out, err := sshclient.RunScript(client, script)
