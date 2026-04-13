@@ -524,26 +524,47 @@ func runGit(ctx context.Context, client *ssh.Client, p *Payload, workDir string,
 
 	script := fmt.Sprintf(`set -euo pipefail
 KEY_PATH="/tmp/stackpilot-git-$$.key"
-cleanup() { rm -f "$KEY_PATH"; }
+ASKPASS_PATH="/tmp/stackpilot-askpass-$$.sh"
+cleanup() { rm -f "$KEY_PATH" "$ASKPASS_PATH"; }
 trap cleanup EXIT
 echo %s | base64 -d | tr -d '\r' > "$KEY_PATH"
 chmod 600 "$KEY_PATH"
 export GIT_TERMINAL_PROMPT=0
 REPO="$(echo %s | base64 -d | tr -d '\r')"
-AUTH_HEADER=""
-if echo %s | base64 -d | tr -d '\r' | grep -q .; then
-  TOKEN="$(echo %s | base64 -d | tr -d '\r')"
-  BASIC="$(printf 'x-access-token:%%s' "$TOKEN" | base64 -w0)"
-  AUTH_HEADER="Authorization: Basic $BASIC"
-fi
+TOKEN="$(echo %s | base64 -d | tr -d '\r')"
 
 if echo "$REPO" | grep -q '^https://'; then
-  if [ -z "$AUTH_HEADER" ]; then
+  if ! echo "$TOKEN" | grep -q .; then
     echo "ERROR: https repo URL requires a Git HTTPS token (PAT)."
     echo "TIP: add a token in the project settings (Git HTTPS token) or use an SSH repo URL."
     exit 1
   fi
-  GIT_FLAGS=(-c "http.extraHeader=$AUTH_HEADER")
+  cat >"$ASKPASS_PATH" <<'SH'
+#!/bin/sh
+case "$1" in
+  *sername*|*Username*) echo "x-access-token" ;;
+  *assword*|*Password*) echo "__TOKEN__" ;;
+  *) echo "" ;;
+esac
+SH
+  # Replace placeholder without leaking to process list.
+  python3 - <<'PY'
+import os
+path = os.environ["ASKPASS_PATH"]
+tok = os.environ["TOKEN"]
+with open(path, "r", encoding="utf-8") as f:
+    s = f.read()
+s = s.replace("__TOKEN__", tok)
+with open(path, "w", encoding="utf-8") as f:
+    f.write(s)
+PY
+  chmod 700 "$ASKPASS_PATH"
+  export ASKPASS_PATH
+  export TOKEN
+  export GIT_ASKPASS="$ASKPASS_PATH"
+  export SSH_ASKPASS="$ASKPASS_PATH"
+  export DISPLAY=:0
+  GIT_FLAGS=()
 else
   export GIT_SSH_COMMAND="ssh -i $KEY_PATH -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
   if command -v ssh-keygen >/dev/null 2>&1; then
@@ -565,7 +586,7 @@ if [ ! -d %s ]; then
 else
   cd %s && gitx %s
 fi
-`, keyLine, repoLine, tokenLine, tokenLine, dp, dgit, dp, br, dp, dp, checkoutCmd)
+`, keyLine, repoLine, tokenLine, dp, dgit, dp, br, dp, dp, checkoutCmd)
 
 	_ = ctx
 	out, err := sshclient.RunScript(client, script)
