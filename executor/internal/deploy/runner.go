@@ -229,6 +229,7 @@ if want php && has php && [[ "$pm" = "apt" ]]; then
   php -m 2>/dev/null | grep -qi '^curl$' || need_ext="$need_ext php${PHPVER}-curl"
   php -m 2>/dev/null | grep -qi '^zip$' || need_ext="$need_ext php${PHPVER}-zip"
   php -m 2>/dev/null | grep -qi '^gd$' || need_ext="$need_ext php${PHPVER}-gd"
+  php -m 2>/dev/null | grep -qi '^pdo_mysql$' || need_ext="$need_ext php${PHPVER}-mysql"
 
   if [[ -n "${need_ext// }" ]]; then
     echo "==> preflight: installing php extensions:${need_ext}"
