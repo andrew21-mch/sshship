@@ -839,8 +839,17 @@ echo "==> Writing NGINX config for %s"
 echo %s | base64 -d > %s
 ln -sf %s %s
 nginx -t
-systemctl reload nginx
-echo "==> NGINX reloaded successfully"
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl reload nginx 2>/dev/null || systemctl restart nginx 2>/dev/null || true
+fi
+if nginx -s reload 2>/dev/null; then
+  echo "==> NGINX reloaded successfully"
+  exit 0
+fi
+echo "==> NGINX reload failed; attempting start"
+nginx 2>/dev/null || true
+nginx -s reload 2>/dev/null || true
+echo "==> NGINX configured"
 `, p.NginxDomain, acmeSetup, configLine, siteAvail, siteAvail, siteEnabled)
 
 	log.WriteString("--- nginx ---\n")
