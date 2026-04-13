@@ -272,6 +272,7 @@
                         ['Multi-server deploy',    false,    false,     true,   true],
                         ['NGINX load balancing',   false,    false,     true,   true],
                         ['DB backup scheduling',   false,    false,     true,   true],
+                        ['Server-to-server migration', false, false,    true,   true],
                         ['Audit log',              false,    false,     true,   true],
                         ['Audit log export',       false,    false,     false,  true],
                         ['SSO',                    false,    false,     false,  'Soon'],

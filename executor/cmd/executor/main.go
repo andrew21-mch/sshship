@@ -22,6 +22,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/stackpilot/executor/internal/config"
 	"github.com/stackpilot/executor/internal/deploy"
+	"github.com/stackpilot/executor/internal/migrate"
 	"github.com/stackpilot/executor/internal/sshclient"
 	"golang.org/x/crypto/ssh"
 )
@@ -182,6 +183,53 @@ func main() {
 			"logs":   res.Logs,
 			"error":  res.Error,
 			"sha":    res.SHA,
+		})
+	})
+
+	// ── POST /migrate ──────────────────────────────────────────────────────────
+	mux.HandleFunc("POST /migrate", func(w http.ResponseWriter, r *http.Request) {
+		if rejectIfSourceDisallowed(w, r, cfg.AllowedSourceNets, false) {
+			return
+		}
+		if !checkAuth(r, cfg.SharedSecret) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "read body"})
+			return
+		}
+
+		req, err := migrate.DecodeRequest(body)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		if err := req.Validate(); err != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+			return
+		}
+
+		select {
+		case sem <- struct{}{}:
+			defer func() { <-sem }()
+		default:
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "capacity exceeded"})
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.DeployTimeoutS)*time.Second)
+		defer cancel()
+
+		res := migrate.Run(ctx, req, cfg.SSHRetries)
+		store.set(res.JobID, jobRecord{Status: res.Status, Logs: res.Logs, Error: res.Error})
+
+		writeJSON(w, http.StatusOK, map[string]any{
+			"job_id": res.JobID,
+			"status": res.Status,
+			"logs":   res.Logs,
+			"error":  res.Error,
 		})
 	})
 

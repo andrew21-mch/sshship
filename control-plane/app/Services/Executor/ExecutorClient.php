@@ -3,6 +3,7 @@
 namespace App\Services\Executor;
 
 use App\DataTransferObjects\DeployPayload;
+use App\DataTransferObjects\MigratePayload;
 use App\Services\Settings\SettingsStore;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -70,6 +71,31 @@ class ExecutorClient
             ->timeout($timeout)
             ->connectTimeout(15)
             ->retry(2, 2000, throw: false)
+            ->post($url, $payload->toExecutorArray());
+
+        if ($response->failed()) {
+            throw new RuntimeException(
+                'Executor HTTP '.$response->status().': '.($response->body() ?: 'empty response')
+            );
+        }
+
+        return $response->json() ?? [];
+    }
+
+    public function migrate(MigratePayload $payload): array
+    {
+        $secret = $this->sharedSecret();
+        if (! is_string($secret) || $secret === '') {
+            throw new RuntimeException('EXECUTOR_SHARED_SECRET is not configured.');
+        }
+
+        $url = $this->executorUrl().'/migrate';
+        $timeout = config('executor.timeout_seconds');
+
+        $response = $this->executorHttp($secret)
+            ->timeout($timeout)
+            ->connectTimeout(15)
+            ->retry(1, 2000, throw: false)
             ->post($url, $payload->toExecutorArray());
 
         if ($response->failed()) {

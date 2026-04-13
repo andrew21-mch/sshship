@@ -60,3 +60,6 @@ deploy/tmp/
 # Docker env files
 deploy/docker/.env
 
+# Local-only working docs (not pushed to GitHub)
+private/
+
