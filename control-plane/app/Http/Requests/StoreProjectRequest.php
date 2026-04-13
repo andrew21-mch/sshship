@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Project;
 use App\Rules\SafeShellCommand;
+use App\Rules\SshPrivateKey;
 use App\Services\PlanLimits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -99,7 +100,7 @@ class StoreProjectRequest extends FormRequest
             'deploy_path'     => ['required', 'string', 'max:2048'],
             'build_commands'  => ['sometimes', 'array', 'max:50'],
             'build_commands.*'=> ['string', 'max:8192', new SafeShellCommand],
-            'git_deploy_key'  => ['nullable', 'string'],
+            'git_deploy_key'  => ['nullable', 'string', new SshPrivateKey],
             'git_http_token'  => ['nullable', 'string'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
             'nginx_domain'     => ['required_if:nginx_enabled,true', 'nullable', 'string', 'max:255'],
