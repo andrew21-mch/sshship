@@ -559,7 +559,12 @@ else
     if ! ssh-keygen -y -f "$KEY_PATH" >/dev/null 2>&1; then
       echo "ERROR: invalid git deploy key (bad format or passphrase-protected)."
       echo "TIP: generate an ed25519 key with no passphrase and paste the FULL private key including BEGIN/END lines."
+      echo "ssh-keygen error:"
+      ERR="$(ssh-keygen -y -f "$KEY_PATH" 2>&1 1>/dev/null || true)"
+      echo "$ERR"
+      echo "key preview:"
       head -n 2 "$KEY_PATH" || true
+      tail -n 2 "$KEY_PATH" || true
       exit 1
     fi
   fi
