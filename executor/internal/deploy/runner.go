@@ -519,10 +519,10 @@ func runGit(ctx context.Context, client *ssh.Client, p *Payload, workDir string,
 	repoLine := bashSingleQuoted(repoB64)
 
 	// If rollback SHA provided, checkout that specific commit
-	checkoutCmd := fmt.Sprintf("checkout %s && pull origin %s", br, br)
+	updateCmd := fmt.Sprintf(`gitx checkout %s && gitx pull origin %s`, br, br)
 	if p.RollbackSha != "" {
 		sha := bashSingleQuoted(p.RollbackSha)
-		checkoutCmd = fmt.Sprintf("fetch origin && checkout %s", sha)
+		updateCmd = fmt.Sprintf(`gitx fetch origin && gitx checkout %s`, sha)
 		log.WriteString(fmt.Sprintf("==> Rolling back to SHA: %s\n", p.RollbackSha))
 	}
 
@@ -581,9 +581,9 @@ if [ ! -d %s ]; then
   mkdir -p %s
   gitx clone --branch %s --single-branch "$REPO" %s
 else
-  cd %s && gitx %s
+  cd %s && %s
 fi
-`, keyLine, repoLine, tokenLine, dp, dgit, dp, br, dp, dp, checkoutCmd)
+`, keyLine, repoLine, tokenLine, dp, dgit, dp, br, dp, dp, updateCmd)
 
 	_ = ctx
 	out, err := sshclient.RunScript(client, script)
