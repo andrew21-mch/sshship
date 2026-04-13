@@ -151,11 +151,6 @@ if want composer; then
   if ! has composer; then missing="$missing composer"; fi
 fi
 
-if [[ -z "${missing// }" ]]; then
-  echo "==> preflight: ok"
-  exit 0
-fi
-
 echo "==> preflight: missing:${missing}"
 
 if [[ "$AUTO_INSTALL" != "1" ]]; then
@@ -239,6 +234,11 @@ if want php && has php && [[ "$pm" = "apt" ]]; then
     echo "==> preflight: installing php extensions:${need_ext}"
     install_pkg $need_ext
   fi
+fi
+
+if [[ -z "${missing// }" ]]; then
+  echo "==> preflight: ok"
+  exit 0
 fi
 
 echo "==> preflight: done"
