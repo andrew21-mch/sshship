@@ -534,7 +534,7 @@ AUTH_HEADER=""
 if echo %s | base64 -d | tr -d '\r' | grep -q .; then
   TOKEN="$(echo %s | base64 -d | tr -d '\r')"
   BASIC="$(printf 'x-access-token:%%s' "$TOKEN" | base64 -w0)"
-  AUTH_HEADER="AUTHORIZATION: basic $BASIC"
+  AUTH_HEADER="Authorization: Basic $BASIC"
 fi
 
 if echo "$REPO" | grep -q '^https://'; then
