@@ -211,7 +211,8 @@ install_pkg() {
   case "$pm" in
     apt)
       ${SUDO}apt-get update -qq
-      ${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" 2>&1
+      # When running via sudo, environment variable assignment must be done via env.
+      ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" 2>&1
       ;;
     apk)
       ${SUDO}apk add --no-cache "$@" 2>&1
