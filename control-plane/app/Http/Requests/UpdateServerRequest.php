@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\SshPrivateKey;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateServerRequest extends FormRequest
@@ -21,7 +22,7 @@ class UpdateServerRequest extends FormRequest
             'host' => ['sometimes', 'string', 'max:255'],
             'port' => ['sometimes', 'integer', 'min:1', 'max:65535'],
             'ssh_user' => ['sometimes', 'string', 'max:255'],
-            'ssh_private_key' => ['sometimes', 'nullable', 'string'],
+            'ssh_private_key' => ['sometimes', 'nullable', 'string', new SshPrivateKey],
             'ssh_known_hosts' => ['sometimes', 'nullable', 'string', 'max:65535'],
             'infra_ignore_docker' => ['sometimes', 'nullable', 'string', 'max:65535'],
             'infra_ignore_systemd' => ['sometimes', 'nullable', 'string', 'max:65535'],
