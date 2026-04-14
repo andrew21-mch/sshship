@@ -5,9 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     @php
-        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'sshship'), ' –');
-        $pageDescription = $description
-            ?? 'sshship — monitor your VPS and deploy from Git, Docker Compose, or uploads.';
+        $sectionTitle = trim((string) $__env->yieldContent('title'));
+        $sectionDescription = trim((string) $__env->yieldContent('description'));
+
+        $baseTitle = $sectionTitle !== '' ? $sectionTitle : trim((string) ($title ?? ''));
+        $baseDescription = $sectionDescription !== '' ? $sectionDescription : (string) ($description ?? '');
+
+        $pageTitle = trim($baseTitle . ' – ' . config('app.name', 'sshship'), ' –');
+        $pageDescription = $baseDescription !== ''
+            ? $baseDescription
+            : 'sshship — monitor your VPS and deploy from Git, Docker Compose, or uploads.';
         $canonical = $canonical ?? url()->current();
     @endphp
 

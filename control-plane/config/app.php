@@ -13,7 +13,8 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    // Used in titles, emails, and other UI surfaces. Default must not leak the framework name.
+    'name' => env('APP_NAME', 'Sshship'),
 
     /*
     |--------------------------------------------------------------------------

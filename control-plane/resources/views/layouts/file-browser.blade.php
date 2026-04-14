@@ -4,7 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @php
-        $pageTitle = trim(($title ?? '') . ' – ' . config('app.name', 'StackPilot'), ' –');
+        $sectionTitle = trim((string) $__env->yieldContent('title'));
+        $baseTitle = $sectionTitle !== '' ? $sectionTitle : trim((string) ($title ?? ''));
+        $pageTitle = trim($baseTitle . ' – ' . config('app.name', 'sshship'), ' –');
     @endphp
     <title>{{ $pageTitle }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -33,11 +35,13 @@
             <h1 class="text-sm font-semibold text-slate-100 truncate">@yield('file-browser-title', 'Files')</h1>
         </div>
         <div class="flex items-center gap-2 shrink-0 text-xs">
-            @isset($limits, $server)
+            @isset($limits)
+            @isset($server)
                 @if($limits->can('ssh_terminal'))
                     <a href="{{ route('servers.terminal', $server) }}"
                        class="rounded-lg border border-slate-700 px-3 py-1.5 font-medium text-slate-300 hover:bg-slate-800 transition-colors">Terminal</a>
                 @endif
+            @endisset
             @endisset
             <a href="{{ route('dashboard') }}"
                class="rounded-lg border border-slate-700 px-3 py-1.5 font-medium text-slate-300 hover:bg-slate-800 transition-colors">Dashboard</a>
