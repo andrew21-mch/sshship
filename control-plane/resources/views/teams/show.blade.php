@@ -26,6 +26,46 @@
         @endif
     </div>
 
+    {{-- Plan --}}
+    @php
+        $planColors = [
+            'free'     => 'text-slate-300 bg-slate-800/60 border-slate-700',
+            'starter'  => 'text-blue-300 bg-blue-500/10 border-blue-500/30',
+            'pro'      => 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
+            'business' => 'text-purple-300 bg-purple-500/10 border-purple-500/30',
+        ];
+        $tp = $teamLimits->plan();
+        $pc = $planColors[$tp] ?? $planColors['free'];
+    @endphp
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
+        <div class="flex items-center justify-between gap-4">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Workspace plan</h2>
+                <p class="mt-0.5 text-xs text-slate-500">Plans and limits apply to the active workspace.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="rounded border {{ $pc }} px-2.5 py-1 text-xs font-bold uppercase tracking-wider">
+                    {{ ucfirst($tp) }}
+                </span>
+                @if ($myRole === 'owner')
+                    <a href="{{ route('billing.index', ['team' => $team->id]) }}"
+                       class="text-xs text-emerald-400 hover:text-emerald-300 transition-colors">
+                        Manage billing →
+                    </a>
+                @else
+                    <a href="{{ route('pricing') }}" class="text-xs text-emerald-400 hover:text-emerald-300 transition-colors">
+                        Pricing →
+                    </a>
+                @endif
+            </div>
+        </div>
+        @if ($team->plan_expires_at)
+            <p class="text-xs text-slate-500">
+                Current period ends: <span class="text-slate-300">{{ $team->plan_expires_at->toDayDateTimeString() }}</span>
+            </p>
+        @endif
+    </div>
+
     @if (in_array($myRole, ['owner','admin']))
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
         <h2 class="text-sm font-semibold text-slate-200">Workspace settings</h2>

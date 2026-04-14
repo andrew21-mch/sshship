@@ -7,6 +7,7 @@ use App\Mail\TeamInvitationMail;
 use App\Models\AuditLog;
 use App\Models\Team;
 use App\Models\TeamMember;
+use App\Services\PlanLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -65,6 +66,7 @@ class TeamWebController extends Controller
             'title'  => $team->name,
             'team'   => $team,
             'myRole' => $request->user()->roleInTeam($team),
+            'teamLimits' => PlanLimits::forTeam($team),
         ]);
     }
 
