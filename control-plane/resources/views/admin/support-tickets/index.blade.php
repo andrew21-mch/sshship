@@ -49,6 +49,10 @@
                class="rounded-lg px-3 py-1.5 font-medium {{ $filter === 'open' ? 'bg-emerald-500/20 text-emerald-300' : 'border border-slate-700 text-slate-400 hover:bg-slate-800' }}">Open</a>
             <a href="{{ route('admin.support-tickets.index', ['status' => 'closed']) }}"
                class="rounded-lg px-3 py-1.5 font-medium {{ $filter === 'closed' ? 'bg-emerald-500/20 text-emerald-300' : 'border border-slate-700 text-slate-400 hover:bg-slate-800' }}">Closed</a>
+            <a href="{{ route('admin.support-tickets.index', ['status' => 'open', 'needs_reply' => 1]) }}"
+               class="rounded-lg px-3 py-1.5 font-medium {{ !empty($needsReply) ? 'bg-amber-500/20 text-amber-200' : 'border border-slate-700 text-slate-400 hover:bg-slate-800' }}">Needs reply</a>
+            <a href="{{ route('admin.support-canned.index') }}"
+               class="rounded-lg px-3 py-1.5 font-medium border border-slate-700 text-slate-400 hover:bg-slate-800">Canned replies</a>
         </div>
     </div>
 

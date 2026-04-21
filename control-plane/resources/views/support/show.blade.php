@@ -36,7 +36,8 @@
                 @endif
                 @include('partials.support-message-attachments', [
                     'message' => $msg,
-                    'downloadUrl' => fn ($att) => route('support.attachments.download', [$ticket, $att]),
+                    'downloadRoute' => 'support.attachments.download',
+                    'downloadRouteParams' => [$ticket],
                 ])
             </div>
         @endforeach

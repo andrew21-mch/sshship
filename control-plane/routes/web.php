@@ -34,6 +34,7 @@ use App\Http\Controllers\Dashboard\SupportTicketController;
 use App\Http\Controllers\Dashboard\UptimeChecksController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
+use App\Http\Controllers\Admin\SupportCannedReplyController;
 use App\Http\Controllers\Admin\ExecutorSettingsController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\SystemStatusController;
@@ -357,4 +358,9 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::post('/support-tickets/{support_ticket}/meta', [AdminSupportTicketController::class, 'updateMeta'])->name('support-tickets.meta');
     Route::post('/support-tickets/{support_ticket}/close', [AdminSupportTicketController::class, 'close'])->name('support-tickets.close');
     Route::post('/support-tickets/{support_ticket}/reopen', [AdminSupportTicketController::class, 'reopen'])->name('support-tickets.reopen');
+
+    // Canned replies
+    Route::get('/support-canned', [SupportCannedReplyController::class, 'index'])->name('support-canned.index');
+    Route::post('/support-canned', [SupportCannedReplyController::class, 'store'])->name('support-canned.store');
+    Route::delete('/support-canned/{supportCannedReply}', [SupportCannedReplyController::class, 'destroy'])->name('support-canned.destroy');
 });

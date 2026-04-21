@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\InAppNotification;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
+use App\Models\SupportCannedReply;
 use App\Models\SupportTicketMessage;
 use App\Models\User;
 use App\Services\SupportTicketAttachmentService;
@@ -90,6 +91,7 @@ class SupportTicketController extends Controller
             'title' => 'Ticket #'.$supportTicket->id,
             'ticket' => $supportTicket,
             'admins' => User::query()->where('is_admin', true)->orderBy('email')->get(['id', 'email']),
+            'canned' => SupportCannedReply::query()->orderBy('title')->get(['id', 'title', 'body']),
         ]);
     }
 

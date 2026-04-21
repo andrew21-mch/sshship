@@ -91,7 +91,8 @@
                 @endif
                 @include('partials.support-message-attachments', [
                     'message' => $msg,
-                    'downloadUrl' => fn ($att) => route('admin.support-tickets.attachments.download', [$ticket, $att]),
+                    'downloadRoute' => 'admin.support-tickets.attachments.download',
+                    'downloadRouteParams' => [$ticket],
                 ])
             </div>
         @endforeach
@@ -107,6 +108,26 @@
                     Internal note (not visible to user)
                 </label>
             </div>
+            @if(!empty($canned) && count($canned) > 0)
+                <div class="flex flex-wrap items-end gap-2">
+                    <div class="w-full sm:w-80">
+                        <label class="block text-[11px] font-medium text-slate-500 mb-1">Insert canned reply</label>
+                        <select id="canned-reply" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200">
+                            <option value="">Select…</option>
+                            @foreach($canned as $r)
+                                <option value="{{ $r->id }}">{{ $r->title }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="button" onclick="insertCannedReply()"
+                            class="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition-colors">
+                        Insert
+                    </button>
+                    <a href="{{ route('admin.support-canned.index') }}" class="text-xs text-emerald-400 hover:text-emerald-300">
+                        Manage canned replies →
+                    </a>
+                </div>
+            @endif
             <textarea id="body" name="body" rows="6"
                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-y"
                       placeholder="Reply to the user…">{{ old('body') }}</textarea>
@@ -132,4 +153,20 @@
         </form>
     @endif
 </div>
+@if(!empty($canned) && count($canned) > 0)
+<script>
+const CANNED = @json(collect($canned)->keyBy('id')->map(fn($r) => ['title' => $r->title, 'body' => $r->body])->all());
+function insertCannedReply() {
+  const sel = document.getElementById('canned-reply');
+  const id = sel?.value;
+  if (!id || !CANNED[id]) return;
+  const ta = document.getElementById('body');
+  if (!ta) return;
+  const block = CANNED[id].body || '';
+  const prefix = (ta.value || '').trim() ? (ta.value.replace(/\s*$/, '') + "\n\n") : '';
+  ta.value = prefix + block;
+  ta.focus();
+}
+</script>
+@endif
 @endsection
