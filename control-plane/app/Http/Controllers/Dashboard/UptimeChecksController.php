@@ -7,6 +7,7 @@ use App\Models\Server;
 use App\Models\UptimeCheck;
 use App\Models\UptimeIncident;
 use App\Models\UptimeCheckResult;
+use App\Rules\PublicEndpoint;
 use Illuminate\Http\Request;
 
 class UptimeChecksController extends Controller
@@ -51,10 +52,10 @@ class UptimeChecksController extends Controller
             'type' => ['required', 'in:http,tcp'],
             'server_id' => ['nullable', 'integer'],
 
-            'url' => ['nullable', 'string', 'max:2000'],
+            'url' => ['nullable', 'string', 'max:2000', new PublicEndpoint()],
             'expected_status' => ['nullable', 'integer', 'min:100', 'max:599'],
 
-            'host' => ['nullable', 'string', 'max:255'],
+            'host' => ['nullable', 'string', 'max:255', new PublicEndpoint()],
             'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
 
             'interval_seconds' => ['nullable', 'integer', 'min:30', 'max:3600'],
@@ -77,6 +78,19 @@ class UptimeChecksController extends Controller
         } else {
             if (empty($data['host']) || empty($data['port'])) {
                 return back()->withErrors(['host' => 'Host and port are required for TCP checks.'])->withInput();
+            }
+
+            // Reduce “port scanning” style misuse: if not tied to a managed server,
+            // only allow common web ports.
+            if (! $server && ! in_array((int) $data['port'], [80, 443], true)) {
+                return back()->withErrors(['port' => 'For safety, TCP checks must use port 80 or 443 unless attached to a server.'])->withInput();
+            }
+
+            // If attached to a server, require exact match to prevent checking arbitrary hosts/ports.
+            if ($server) {
+                if (trim((string) $data['host']) !== trim((string) $server->host) || (int) $data['port'] !== (int) $server->port) {
+                    return back()->withErrors(['host' => 'Host/port must match the selected server.'])->withInput();
+                }
             }
         }
 

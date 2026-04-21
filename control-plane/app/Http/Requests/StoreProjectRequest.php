@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Project;
+use App\Rules\PublicEndpoint;
 use App\Rules\SafeShellCommand;
 use App\Rules\SshPrivateKey;
 use App\Services\PlanLimits;
@@ -105,7 +106,7 @@ class StoreProjectRequest extends FormRequest
             'nginx_enabled'    => ['sometimes', 'boolean'],
             'nginx_domain'     => ['required_if:nginx_enabled,true', 'nullable', 'string', 'max:255'],
             'nginx_config'     => ['nullable', 'string'],
-            'health_check_url'  => ['nullable', 'url', 'max:2048'],
+            'health_check_url'  => ['nullable', 'url', 'max:2048', new PublicEndpoint()],
             'ssl_enabled'       => ['sometimes', 'boolean'],
             'ssl_email'         => ['required_if:ssl_enabled,true', 'nullable', 'email', 'max:255'],
             'notify_on_success' => ['sometimes', 'boolean'],

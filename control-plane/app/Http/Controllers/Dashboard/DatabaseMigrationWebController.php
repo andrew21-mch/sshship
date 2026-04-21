@@ -70,6 +70,17 @@ class DatabaseMigrationWebController extends Controller
             'mongo_uri' => ['nullable', 'string', 'max:65535', 'required_if:db_engine,mongo'],
         ]);
 
+        // Safety: default to local DBs only (prevents accidental outbound DB probing).
+        // Allow remote DB hosts only when explicitly enabled.
+        if (in_array($data['db_engine'], ['mysql', 'postgres'], true)) {
+            $host = trim((string) ($data['db_host'] ?? ''));
+            if ($host !== '' && ! $this->isLocalDbHost($host) && ! config('stackpilot.migrations.allow_remote_db', false)) {
+                return back()->withErrors([
+                    'db_host' => 'Remote DB hosts are disabled on this instance. Use 127.0.0.1/localhost or enable stackpilot.migrations.allow_remote_db.',
+                ])->withInput();
+            }
+        }
+
         $source = Server::query()->where('user_id', $request->user()->id)->findOrFail((int) $data['source_server_id']);
         $target = Server::query()->where('user_id', $request->user()->id)->findOrFail((int) $data['target_server_id']);
 
@@ -93,6 +104,12 @@ class DatabaseMigrationWebController extends Controller
         return redirect()
             ->route('db-migrations.show', $mig)
             ->with('success', 'Database migration queued.');
+    }
+
+    private function isLocalDbHost(string $host): bool
+    {
+        $h = strtolower(trim($host));
+        return in_array($h, ['localhost', '127.0.0.1', '::1'], true);
     }
 
     public function show(Request $request, DatabaseMigration $dbMigration): View
