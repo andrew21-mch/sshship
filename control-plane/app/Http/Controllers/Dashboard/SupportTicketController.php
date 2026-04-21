@@ -60,6 +60,9 @@ class SupportTicketController extends Controller
             'user_id' => $request->user()->id,
             'subject' => $data['subject'],
             'status' => SupportTicket::STATUS_OPEN,
+            'priority' => SupportTicket::PRIORITY_NORMAL,
+            'last_message_is_staff' => false,
+            'last_message_at' => now(),
         ]);
 
         $message = SupportTicketMessage::create([
@@ -67,6 +70,7 @@ class SupportTicketController extends Controller
             'user_id' => $request->user()->id,
             'body' => $body,
             'is_staff' => false,
+            'is_internal' => false,
         ]);
 
         $this->attachments->storeUploadedFiles($message, $files);
@@ -83,7 +87,7 @@ class SupportTicketController extends Controller
         abort_if($ticket->user_id !== $request->user()->id, 404);
 
         $ticket->load([
-            'messages' => fn ($q) => $q->with(['user', 'attachments'])->orderBy('id'),
+            'messages' => fn ($q) => $q->where('is_internal', false)->with(['user', 'attachments'])->orderBy('id'),
         ]);
 
         return view('support.show', [
@@ -116,6 +120,7 @@ class SupportTicketController extends Controller
             'user_id' => $request->user()->id,
             'body' => $body,
             'is_staff' => false,
+            'is_internal' => false,
         ]);
 
         $this->attachments->storeUploadedFiles($message, $files);

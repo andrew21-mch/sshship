@@ -354,6 +354,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/support-tickets/{support_ticket}', [AdminSupportTicketController::class, 'show'])->name('support-tickets.show');
     Route::get('/support-tickets/{support_ticket}/attachments/{attachment}', [AdminSupportTicketController::class, 'downloadAttachment'])->name('support-tickets.attachments.download');
     Route::post('/support-tickets/{support_ticket}/reply', [AdminSupportTicketController::class, 'reply'])->name('support-tickets.reply')->middleware('throttle:60,1');
+    Route::post('/support-tickets/{support_ticket}/meta', [AdminSupportTicketController::class, 'updateMeta'])->name('support-tickets.meta');
     Route::post('/support-tickets/{support_ticket}/close', [AdminSupportTicketController::class, 'close'])->name('support-tickets.close');
     Route::post('/support-tickets/{support_ticket}/reopen', [AdminSupportTicketController::class, 'reopen'])->name('support-tickets.reopen');
 });
