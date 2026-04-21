@@ -70,6 +70,7 @@
                         <th class="px-6 py-3 text-left hidden lg:table-cell">Assignee</th>
                         <th class="px-6 py-3 text-left hidden md:table-cell">Status</th>
                         <th class="px-6 py-3 text-right">Updated</th>
+                        <th class="px-6 py-3 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800/40">
@@ -104,6 +105,53 @@
                             </td>
                             <td class="px-6 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
                                 {{ $t->updated_at->diffForHumans() }}
+                            </td>
+                            <td class="px-6 py-3 text-right whitespace-nowrap">
+                                <div class="inline-flex flex-wrap justify-end gap-2">
+                                    <a href="{{ route('admin.support-tickets.show', $t) }}"
+                                       class="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 transition-colors">
+                                        View
+                                    </a>
+
+                                    @php $me = auth()->user(); @endphp
+                                    @if($me && $me->is_admin)
+                                        @if((int) ($t->assigned_to_user_id ?? 0) !== (int) $me->id)
+                                            <form method="POST" action="{{ route('admin.support-tickets.meta', $t) }}">
+                                                @csrf
+                                                <input type="hidden" name="priority" value="{{ $t->priority ?? 'normal' }}">
+                                                <input type="hidden" name="assigned_to_user_id" value="{{ $me->id }}">
+                                                <button class="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 transition-colors">
+                                                    Assign to me
+                                                </button>
+                                            </form>
+                                        @else
+                                            <form method="POST" action="{{ route('admin.support-tickets.meta', $t) }}">
+                                                @csrf
+                                                <input type="hidden" name="priority" value="{{ $t->priority ?? 'normal' }}">
+                                                <input type="hidden" name="assigned_to_user_id" value="">
+                                                <button class="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 transition-colors">
+                                                    Unassign
+                                                </button>
+                                            </form>
+                                        @endif
+                                    @endif
+
+                                    @if($t->isOpen())
+                                        <form method="POST" action="{{ route('admin.support-tickets.close', $t) }}">
+                                            @csrf
+                                            <button class="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-semibold text-red-200 hover:bg-red-500/15 transition-colors">
+                                                Close
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form method="POST" action="{{ route('admin.support-tickets.reopen', $t) }}">
+                                            @csrf
+                                            <button class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/15 transition-colors">
+                                                Reopen
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach
