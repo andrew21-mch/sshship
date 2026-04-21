@@ -544,8 +544,18 @@ fi
 if [[ "$NEED_NGINX_RELOAD" == "true" ]]; then
   install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
   ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
-  nginx -t
-  systemctl reload nginx
+  if [[ "$(id -u)" -eq 0 ]]; then
+    nginx -t
+    systemctl reload nginx
+  else
+    if command -v sudo >/dev/null 2>&1; then
+      sudo -n nginx -t 2>/dev/null && sudo -n nginx -t || nginx -t
+      sudo -n systemctl reload nginx 2>/dev/null || systemctl reload nginx
+    else
+      nginx -t
+      systemctl reload nginx
+    fi
+  fi
 else
   echo "    nginx config unchanged; skipping reload"
 fi
@@ -621,8 +631,18 @@ server {
 EOF
       install -m 0644 "$NGINX_SITE_TMP" "$NGINX_SITE_DST"
       ln -sf "$NGINX_SITE_DST" /etc/nginx/sites-enabled/sshship.conf
-      nginx -t
-      systemctl reload nginx
+      if [[ "$(id -u)" -eq 0 ]]; then
+        nginx -t
+        systemctl reload nginx
+      else
+        if command -v sudo >/dev/null 2>&1; then
+          sudo -n nginx -t 2>/dev/null && sudo -n nginx -t || nginx -t
+          sudo -n systemctl reload nginx 2>/dev/null || systemctl reload nginx
+        else
+          nginx -t
+          systemctl reload nginx
+        fi
+      fi
       rm -f "$NGINX_SITE_TMP"
     fi
   fi

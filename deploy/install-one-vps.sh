@@ -223,8 +223,18 @@ EOF
 
 ln -sf /etc/nginx/sites-available/${APP_NAME}.conf /etc/nginx/sites-enabled/${APP_NAME}.conf
 rm -f /etc/nginx/sites-enabled/default || true
-nginx -t
-systemctl reload nginx
+if [[ "$(id -u)" -eq 0 ]]; then
+  nginx -t
+  systemctl reload nginx
+else
+  if command -v sudo >/dev/null 2>&1; then
+    sudo -n nginx -t 2>/dev/null && sudo -n nginx -t || nginx -t
+    sudo -n systemctl reload nginx 2>/dev/null || systemctl reload nginx
+  else
+    nginx -t
+    systemctl reload nginx
+  fi
+fi
 
 if [[ -n "${LE_EMAIL}" ]]; then
   echo "Requesting TLS certificate via certbot..."

@@ -838,9 +838,28 @@ echo "==> Writing NGINX config for %s"
 %s
 echo %s | base64 -d > %s
 ln -sf %s %s
-nginx -t
+if [ "$(id -u)" -eq 0 ]; then
+  nginx -t
+else
+  if command -v sudo >/dev/null 2>&1; then
+    if sudo -n nginx -t >/dev/null 2>&1; then
+      sudo -n nginx -t
+    else
+      nginx -t
+    fi
+  else
+    nginx -t
+  fi
+fi
 if command -v systemctl >/dev/null 2>&1; then
-  systemctl reload nginx 2>/dev/null || systemctl restart nginx 2>/dev/null || true
+  if [ "$(id -u)" -eq 0 ]; then
+    systemctl reload nginx 2>/dev/null || systemctl restart nginx 2>/dev/null || true
+  else
+    if command -v sudo >/dev/null 2>&1; then
+      sudo -n systemctl reload nginx 2>/dev/null || sudo -n systemctl restart nginx 2>/dev/null || true
+    fi
+    systemctl reload nginx 2>/dev/null || systemctl restart nginx 2>/dev/null || true
+  fi
 fi
 if nginx -s reload 2>/dev/null; then
   echo "==> NGINX reloaded successfully"
