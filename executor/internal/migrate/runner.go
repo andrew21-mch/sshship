@@ -614,6 +614,10 @@ func ensureMySQLTargetReady(ctx context.Context, dst *ssh.Client, db *DBParams, 
 	script := fmt.Sprintf(`set -euo pipefail
 
 DB=%q
+HOST=%q
+PORT=%d
+USER=%q
+PASS=%q
 
 has() { command -v "$1" >/dev/null 2>&1; }
 
@@ -632,24 +636,49 @@ if has apt-get; then pm="apt"; fi
 
 start_service() {
   if command -v systemctl >/dev/null 2>&1; then
-    if systemctl list-unit-files 2>/dev/null | grep -q '^mysql\\.service'; then ${SUDO}systemctl enable --now mysql >/dev/null 2>&1 || true; fi
-    if systemctl list-unit-files 2>/dev/null | grep -q '^mariadb\\.service'; then ${SUDO}systemctl enable --now mariadb >/dev/null 2>&1 || true; fi
+    if systemctl list-unit-files 2>/dev/null | grep -q '^mysql\.service'; then ${SUDO}systemctl enable --now mysql >/dev/null 2>&1 || true; fi
+    if systemctl list-unit-files 2>/dev/null | grep -q '^mariadb\.service'; then ${SUDO}systemctl enable --now mariadb >/dev/null 2>&1 || true; fi
   fi
 }
 
-ensure_server() {
-  if ! has mysql; then
-    echo "==> mysql: client missing"
-    if [ "$pm" = "apt" ]; then
-      ${SUDO}apt-get update -qq
-      ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-client 2>&1 || ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-client 2>&1
-    else
-      echo "ERROR: missing mysql client and no supported package manager"
-      exit 1
+mysql_cmd() {
+  # Use the actual connection parameters, not an unauthenticated socket probe.
+  # If the migration targets a local MySQL and user=root with no password, prefer sudo mysql.
+  if [ -z "$HOST" ] || [ "$HOST" = "localhost" ] || [ "$HOST" = "127.0.0.1" ] || [ "$HOST" = "::1" ]; then
+    if [ "$USER" = "root" ] && [ -z "$PASS" ]; then
+      if [ -n "$SUDO" ]; then
+        echo "${SUDO}mysql"
+        return 0
+      fi
+      echo "mysql"
+      return 0
     fi
   fi
+  # TCP / password auth
+  echo "env MYSQL_PWD=\"$PASS\" mysql -h \"$HOST\" -P \"$PORT\" -u \"$USER\""
+}
 
-  if mysql -e 'select 1' >/dev/null 2>&1; then
+ensure_client() {
+  if has mysql; then return 0; fi
+  echo "==> mysql: client missing"
+  if [ "$pm" = "apt" ]; then
+    if [ -z "$SUDO" ] && [ "$(id -u)" -ne 0 ]; then
+      echo "ERROR: need root or passwordless sudo to install mysql client"
+      exit 1
+    fi
+    ${SUDO}apt-get update -qq
+    ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-client 2>&1 || ${SUDO}env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-client 2>&1
+    return 0
+  fi
+  echo "ERROR: missing mysql client and no supported package manager"
+  exit 1
+}
+
+ensure_server() {
+  ensure_client
+
+  CMD="$(mysql_cmd)"
+  if bash -c "$CMD -e 'select 1'" >/dev/null 2>&1; then
     return 0
   fi
 
@@ -666,7 +695,9 @@ ensure_server() {
     echo "ERROR: unsupported package manager for mysql-server auto-install"
     exit 1
   fi
-  if ! mysql -e 'select 1' >/dev/null 2>&1; then
+
+  CMD="$(mysql_cmd)"
+  if ! bash -c "$CMD -e 'select 1'" >/dev/null 2>&1; then
     echo "ERROR: mysql server still not reachable after install/start"
     exit 1
   fi
@@ -680,9 +711,10 @@ case "$DB" in
     exit 1
     ;;
 esac
-mysql -e "CREATE DATABASE IF NOT EXISTS $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>&1
+CMD="$(mysql_cmd)"
+bash -c "$CMD -e \"CREATE DATABASE IF NOT EXISTS $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\"" 2>&1
 echo "==> mysql: ok"
-`, db.Name)
+`, db.Name, db.Host, db.Port, db.User, db.Pass)
 
 	out, err := sshclient.RunScript(dst, script)
 	if strings.TrimSpace(string(out)) != "" {
