@@ -124,8 +124,13 @@ want() { echo "$REQ" | tr ' ' '\n' | grep -qx "$1"; }
 
 SUDO=""
 if [[ $(id -u) -ne 0 ]]; then
-  if sudo -n true 2>/dev/null; then SUDO="sudo -n "
-  else SUDO=""
+  # Some servers intentionally restrict NOPASSWD to specific commands (good!).
+  # Don't probe with sudo -n true (may be disallowed). Instead probe with commands
+  # we actually need for deploy preflight auto-install (apt-get/systemctl).
+  if sudo -n apt-get -v >/dev/null 2>&1 || sudo -n systemctl --version >/dev/null 2>&1; then
+    SUDO="sudo -n "
+  else
+    SUDO=""
   fi
 fi
 
@@ -932,7 +937,11 @@ echo "==> docker: Compose not found; attempting bootstrap..."
 
 SUDO=""
 if [[ $(id -u) -ne 0 ]]; then
-	if sudo -n true 2>/dev/null; then SUDO="sudo -n "
+	# Some servers intentionally restrict NOPASSWD to specific commands (good!).
+	# Don't probe with sudo -n true (may be disallowed). Instead probe with commands
+	# we actually need here (apt-get/systemctl).
+	if sudo -n apt-get -v >/dev/null 2>&1 || sudo -n systemctl --version >/dev/null 2>&1; then
+		SUDO="sudo -n "
 	else
 		echo "ERROR: need root or passwordless sudo to install Docker. See https://docs.docker.com/engine/install/"
 		exit 1
@@ -1021,7 +1030,12 @@ func sanitizeSiteName(domain string) string {
 }
 
 func defaultNginxConfig(domain, deployPath string) string {
-	return fmt.Sprintf(`server {
+	return fmt.Sprintf(`map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
     listen 80;
     server_name %s;
 
@@ -1029,7 +1043,22 @@ func defaultNginxConfig(domain, deployPath string) string {
     index index.html index.htm;
 
     location / {
-        try_files $uri $uri/ =404;
+        # Safe default when no custom NGINX config is provided:
+        # - serve static files from the deploy path when present
+        # - otherwise reverse-proxy to a local app (common for Node.js)
+        try_files $uri $uri/ @app;
+    }
+
+    location @app {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
     }
 
     access_log /var/log/nginx/%s-access.log;

@@ -162,7 +162,12 @@ want() { echo "$REQ" | tr ' ' '\n' | grep -qx "$1"; }
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then
-  if sudo -n true 2>/dev/null; then SUDO="sudo -n "; fi
+  # Some servers intentionally restrict NOPASSWD to specific commands (good!).
+  # Don't probe with sudo -n true (may be disallowed). Instead probe using commands
+  # we actually need for migrations (apt-get/systemctl).
+  if sudo -n apt-get -v >/dev/null 2>&1 || sudo -n systemctl --version >/dev/null 2>&1; then
+    SUDO="sudo -n "
+  fi
 fi
 
 pm=""
@@ -614,7 +619,12 @@ has() { command -v "$1" >/dev/null 2>&1; }
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then
-  if sudo -n true 2>/dev/null; then SUDO="sudo -n "; fi
+  # Some servers intentionally restrict NOPASSWD to specific commands (good!).
+  # Don't probe with sudo -n true (may be disallowed). Instead probe using commands
+  # we actually need for migrations (apt-get/systemctl).
+  if sudo -n apt-get -v >/dev/null 2>&1 || sudo -n systemctl --version >/dev/null 2>&1; then
+    SUDO="sudo -n "
+  fi
 fi
 
 pm=""

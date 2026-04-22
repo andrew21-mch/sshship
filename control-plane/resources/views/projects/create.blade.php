@@ -633,8 +633,11 @@
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
+        proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_cache_bypass $http_upgrade;
     }
 
@@ -753,7 +756,19 @@
             toggleNginx();
         }
         if (tpl.nginxTemplate && !nginxCfg.value.trim()) {
-            nginxCfg.value = tpl.nginxTemplate(domain, path);
+            let cfg = tpl.nginxTemplate(domain, path);
+            // Node.js: ask which local port to proxy to (common: 3000/3010/8080).
+            if (key === 'nodejs') {
+                const port = (prompt('Node.js upstream port (localhost):', '3000') || '3000').trim();
+                if (/^\d{2,5}$/.test(port)) {
+                    cfg = cfg.replaceAll('127.0.0.1:3000', `127.0.0.1:${port}`);
+                }
+                // Ensure Connection upgrade mapping exists for websockets.
+                if (!cfg.includes('map $http_upgrade $connection_upgrade')) {
+                    cfg = `map $http_upgrade $connection_upgrade {\n    default upgrade;\n    '' close;\n}\n\n` + cfg;
+                }
+            }
+            nginxCfg.value = cfg;
         }
 
         if (templateListOpen) {
@@ -855,7 +870,16 @@
             const domain = document.getElementById('nginx_domain').value.trim() || 'example.com';
             const path   = document.getElementById('deploy_path').value.trim() || '/opt/deploys/my-app';
             const cfgEl  = document.getElementById('nginx_config');
-            cfgEl.value  = tpl.nginxTemplate(domain, path);
+            if (activeTpl === 'nodejs' && document.getElementById('nginx_is_reverse_proxy')?.checked) {
+                cfgEl.value = nodeNginxConfig(
+                    domain,
+                    document.getElementById('nginx_upstream_port')?.value || '3000',
+                    !!document.getElementById('nginx_include_www')?.checked,
+                    !!document.getElementById('nginx_force_https')?.checked,
+                );
+            } else {
+                cfgEl.value = tpl.nginxTemplate(domain, path);
+            }
         });
     });
 

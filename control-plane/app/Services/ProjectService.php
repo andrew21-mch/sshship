@@ -75,12 +75,18 @@ class ProjectService
 
     public function update(Project $project, array $data): Project
     {
+        // Don't accidentally wipe deploy_path when editing a project.
+        // Some forms/clients can submit an empty string; treat that as "keep existing".
+        if (array_key_exists('deploy_path', $data) && is_string($data['deploy_path']) && trim($data['deploy_path']) === '') {
+            unset($data['deploy_path']);
+        }
+
         $project->fill([
             'name'            => $data['name'] ?? $project->name,
             'deployment_type' => $data['deployment_type'] ?? $project->deployment_type,
             'repo_url'        => array_key_exists('repo_url', $data) ? $data['repo_url'] : $project->repo_url,
             'branch'          => array_key_exists('branch', $data) ? $data['branch'] : $project->branch,
-            'deploy_path'     => $data['deploy_path'] ?? $project->deploy_path,
+            'deploy_path'     => array_key_exists('deploy_path', $data) ? $data['deploy_path'] : $project->deploy_path,
             'build_commands'  => $data['build_commands'] ?? $project->build_commands,
             'nginx_enabled'    => array_key_exists('nginx_enabled', $data) ? $data['nginx_enabled'] : $project->nginx_enabled,
             'nginx_domain'     => array_key_exists('nginx_domain', $data) ? $data['nginx_domain'] : $project->nginx_domain,
