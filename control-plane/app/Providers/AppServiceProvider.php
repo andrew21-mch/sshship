@@ -78,9 +78,15 @@ class AppServiceProvider extends ServiceProvider
         // without each controller having to pass it manually.
         View::composer('*', function ($view) {
             /** @var \App\Models\User|null $user */
-            $user = auth()->user();
+            $user = \Illuminate\Support\Facades\Auth::user();
             if ($user !== null) {
                 $view->with('limits', PlanLimits::for($user));
+
+                // Also share the active billing workspace so global banners can show expiry/renewal.
+                $team = $user->current_team_id
+                    ? Team::query()->select(['id', 'name', 'plan', 'plan_expires_at'])->find($user->current_team_id)
+                    : null;
+                $view->with('activeBillingTeam', $team);
             }
         });
     }

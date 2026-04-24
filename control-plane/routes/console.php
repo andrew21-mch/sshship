@@ -21,3 +21,4 @@ Schedule::command('db-backups:run')->everyMinute();
 // Billing: FX cache + Tranzak reconciliation
 Schedule::command('billing:fx-refresh')->dailyAt('02:00');
 Schedule::command('billing:tranzak-reconcile')->everyFiveMinutes();
+Schedule::command('billing:grace-enforce')->dailyAt('03:10');

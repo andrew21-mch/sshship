@@ -62,6 +62,8 @@
 
         {{-- Page content --}}
         <main class="flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
+            @include('partials.plan-expiry-banner')
+
             @if (session('plan_error'))
                 <div class="mb-6 flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
                     <div class="flex items-center gap-2">

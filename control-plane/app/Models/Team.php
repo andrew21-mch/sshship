@@ -21,6 +21,7 @@ class Team extends Model
         'trial_ends_at',
         'plan',
         'plan_expires_at',
+        'plan_grace_ends_at',
         'deployments_this_month',
         'deployments_month',
     ];
@@ -30,6 +31,7 @@ class Team extends Model
         return [
             'trial_ends_at'           => 'datetime',
             'plan_expires_at'         => 'datetime',
+            'plan_grace_ends_at'      => 'datetime',
             'deployments_month'       => 'date',
         ];
     }
