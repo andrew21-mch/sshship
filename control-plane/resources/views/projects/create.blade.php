@@ -618,7 +618,8 @@
         },
         nodejs: {
             build: [
-                'npm ci --omit=dev',
+                'cp -n .env.example .env 2>/dev/null || true',
+                'npm ci',
                 'npm run build 2>/dev/null || true',
                 'chown -R www-data:www-data .',
             ].join('\n'),
@@ -669,6 +670,7 @@
         },
         spa: {
             build: [
+                'cp -n .env.example .env 2>/dev/null || true',
                 'npm ci',
                 'npm run build',
                 'chown -R www-data:www-data .',
@@ -726,6 +728,36 @@
             restart: 'docker compose restart',
             enableNginx: false,
             nginxTemplate: (_domain, _path) => '',
+        },
+        nextjs: {
+            build: [
+                'cp -n .env.example .env 2>/dev/null || true',
+                'npm ci',
+                'npm run build',
+                'chown -R www-data:www-data .',
+            ].join('\n'),
+            restart: 'pm2 reload nextjs --update-env 2>/dev/null || pm2 start npm --name nextjs -- start',
+            enableNginx: true,
+            nginxTemplate: (domain, _path) =>
+`server {
+    listen 80;
+    server_name ${domain};
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+
+    access_log /var/log/nginx/${domain}-access.log;
+    error_log  /var/log/nginx/${domain}-error.log;
+}`,
         },
         blank: {
             build: '',

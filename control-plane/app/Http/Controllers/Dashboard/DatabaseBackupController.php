@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\DatabaseBackup;
 use App\Models\Project;
 use App\Services\ServerService;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Http\Request;
 
 class DatabaseBackupController extends Controller
@@ -17,7 +18,7 @@ class DatabaseBackupController extends Controller
 
         return view('backups.index', [
             'title'   => 'DB Backups — '.$project->name,
-            'project' => $project,
+            'project' => $project->loadMissing('server'),
             'backups' => $project->databaseBackups()->latest()->get(),
         ]);
     }
@@ -88,7 +89,7 @@ class DatabaseBackupController extends Controller
         try {
             $command = app(\App\Console\Commands\RunDatabaseBackups::class);
             // Trigger via artisan programmatically
-            \Artisan::call('db-backups:run', ['--backup' => $backup->id]);
+            Artisan::call('db-backups:run', ['--backup' => $backup->id]);
             $backup->refresh();
             AuditLog::record('database_backup.run_now', $backup, [
                 'ok' => $backup->last_status === 'success',

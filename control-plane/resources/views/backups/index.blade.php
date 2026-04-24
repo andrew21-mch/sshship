@@ -199,6 +199,17 @@
                         </td>
                         <td class="px-4 py-3.5 text-right">
                             <div class="flex items-center justify-end gap-2">
+                                <button type="button"
+                                        onclick="toggleFiles({{ $backup->id }})"
+                                        class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                                    📁 Files
+                                </button>
+                                @if($project->server)
+                                    <a href="{{ route('servers.files', ['server' => $project->server->id, 'path' => $backup->storage_path]) }}"
+                                       class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                                        Open folder ↗
+                                    </a>
+                                @endif
                                 <button type="button" onclick="runBackup({{ $backup->id }}, this)"
                                         class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
                                     ▶ Run now
@@ -210,6 +221,44 @@
                                         <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
                                     </button>
                                 </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr id="files-row-{{ $backup->id }}" class="hidden bg-slate-950/20">
+                        <td colspan="6" class="px-4 py-4">
+                            <div class="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+                                <div class="flex items-start justify-between gap-4">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-slate-300">Backup files</p>
+                                        <p class="text-[11px] text-slate-500 mt-0.5 font-mono break-all">{{ $backup->storage_path }}</p>
+                                    </div>
+                                    <button type="button" onclick="toggleFiles({{ $backup->id }})"
+                                            class="text-xs text-slate-500 hover:text-slate-300 transition-colors">
+                                        Close
+                                    </button>
+                                </div>
+
+                                <div class="mt-3">
+                                    @if($backup->storage_type === 's3')
+                                        <p class="text-xs text-slate-400">S3 listing is not enabled yet on this instance.</p>
+                                    @elseif(! $project->server)
+                                        <p class="text-xs text-slate-400">No server is attached to this project.</p>
+                                    @else
+                                        <div id="files-loading-{{ $backup->id }}" class="text-xs text-slate-500">Loading…</div>
+                                        <div id="files-error-{{ $backup->id }}" class="hidden text-xs text-red-400"></div>
+                                        <table id="files-table-{{ $backup->id }}" class="hidden w-full text-xs mt-2">
+                                            <thead>
+                                                <tr class="text-slate-500 border-b border-slate-800">
+                                                    <th class="py-2 text-left font-medium">File</th>
+                                                    <th class="py-2 text-left font-medium">Size</th>
+                                                    <th class="py-2 text-left font-medium">Modified</th>
+                                                    <th class="py-2 text-right font-medium">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="files-body-{{ $backup->id }}" class="divide-y divide-slate-800/60"></tbody>
+                                        </table>
+                                    @endif
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -271,6 +320,95 @@ async function runBackup(id, btn) {
     }
     btn.disabled = false;
     btn.textContent = orig;
+}
+
+const BACKUP_SERVER_ID = {{ (int) ($project->server?->id ?? 0) }};
+const FILES_LIST_URL = {{ $project->server ? json_encode(route('servers.files.list', $project->server)) : '""' }};
+const FILES_DOWNLOAD_URL = {{ $project->server ? json_encode(route('servers.files.download', $project->server)) : '""' }};
+
+function humanBytes(bytes) {
+    const b = Number(bytes || 0);
+    if (!b) return '—';
+    const u = ['B','KB','MB','GB','TB'];
+    let v = b, i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (Math.round(v * 10) / 10) + ' ' + u[i];
+}
+
+async function toggleFiles(id) {
+    const row = document.getElementById('files-row-' + id);
+    if (!row) return;
+    const opening = row.classList.contains('hidden');
+    row.classList.toggle('hidden');
+    if (!opening) return;
+    await loadFiles(id);
+}
+
+async function loadFiles(id) {
+    const loading = document.getElementById('files-loading-' + id);
+    const errEl = document.getElementById('files-error-' + id);
+    const table = document.getElementById('files-table-' + id);
+    const body = document.getElementById('files-body-' + id);
+    if (!loading || !errEl || !table || !body) return;
+
+    errEl.classList.add('hidden');
+    table.classList.add('hidden');
+    loading.classList.remove('hidden');
+    body.innerHTML = '';
+
+    const storagePath = document.querySelector('#files-row-' + id + ' .font-mono')?.textContent?.trim() || '';
+    if (!FILES_LIST_URL || !storagePath) {
+        loading.textContent = 'File listing is not available.';
+        return;
+    }
+
+    try {
+        const url = new URL(FILES_LIST_URL, window.location.origin);
+        url.searchParams.set('path', storagePath);
+        const r = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
+        const j = await r.json();
+        if (!r.ok || !j.ok) {
+            throw new Error(j.message || 'Could not list directory.');
+        }
+
+        const items = Array.isArray(j.items) ? j.items : [];
+        // Show only backup archives
+        const files = items
+            .filter(it => it && it.type === 'file' && typeof it.name === 'string' && it.name.endsWith('.gz'))
+            .sort((a,b) => (b.mtime || 0) - (a.mtime || 0));
+
+        if (!files.length) {
+            loading.textContent = 'No backup files found in this folder.';
+            return;
+        }
+
+        for (const f of files) {
+            const fullPath = storagePath.endsWith('/') ? (storagePath + f.name) : (storagePath + '/' + f.name);
+            const dl = new URL(FILES_DOWNLOAD_URL, window.location.origin);
+            dl.searchParams.set('path', fullPath);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="py-2 pr-3 font-mono text-slate-200 break-all">${f.name}</td>
+                <td class="py-2 pr-3 text-slate-400">${humanBytes(f.size)}</td>
+                <td class="py-2 pr-3 text-slate-500">${f.mtime_human || ''}</td>
+                <td class="py-2 text-right">
+                    <a class="text-emerald-400 hover:text-emerald-300 transition-colors"
+                       href="${dl.toString()}"
+                       download="${f.name}">
+                        Download
+                    </a>
+                </td>
+            `;
+            body.appendChild(tr);
+        }
+
+        loading.classList.add('hidden');
+        table.classList.remove('hidden');
+    } catch (e) {
+        loading.classList.add('hidden');
+        errEl.textContent = e.message || 'Failed to list files.';
+        errEl.classList.remove('hidden');
+    }
 }
 </script>
 @endsection

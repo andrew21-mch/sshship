@@ -90,6 +90,11 @@ func preflightRequirements(p *Payload) []string {
 		need["node"] = true
 		need["npm"] = true
 	}
+	if strings.Contains(joined, "pm2") {
+		need["node"] = true
+		need["npm"] = true
+		need["pm2"] = true
+	}
 
 	if p.Type == "docker" {
 		need["docker"] = true
@@ -161,6 +166,9 @@ fi
 if want npm; then
   if ! has npm; then missing="$missing npm"; fi
 fi
+if want pm2; then
+  if ! has pm2; then missing="$missing pm2"; fi
+fi
 
 if want composer; then
   if ! has composer; then missing="$missing composer"; fi
@@ -216,6 +224,28 @@ done
 if [[ -n "${pkgs// }" ]]; then
   echo "==> preflight: installing:${pkgs}"
   install_pkg $pkgs
+fi
+
+if want pm2 && ! has pm2; then
+  echo "==> preflight: installing pm2 (npm -g)"
+  if ! has npm; then
+    echo "ERROR: npm is required to install pm2"
+    exit 1
+  fi
+  if [[ $(id -u) -eq 0 ]]; then
+    npm install -g pm2 2>&1
+  else
+    # Best-effort without sudo first.
+    npm install -g pm2 2>&1 || true
+    if ! has pm2 && sudo -n npm -v >/dev/null 2>&1; then
+      sudo -n npm install -g pm2 2>&1 || true
+    fi
+  fi
+  if ! has pm2; then
+    echo "ERROR: pm2 is required but could not be installed automatically."
+    echo "Fix: install it manually on the server: npm install -g pm2"
+    exit 1
+  fi
 fi
 
 if want composer && ! has composer; then
@@ -760,10 +790,16 @@ if [ -f %s/.env ]; then
   echo "==> .env: found"
   exit 0
 fi
+if [ -f %s/.env.example ]; then
+  echo "==> .env: missing, copying from .env.example"
+  cp -n %s/.env.example %s/.env 2>/dev/null || cp %s/.env.example %s/.env
+  chmod 600 %s/.env || true
+  exit 0
+fi
 echo "ERROR: .env is missing and sshship did not provide env vars."
 echo "Fix: add env vars in the sshship project so it can generate .env, then redeploy."
 exit 1
-`, dp)
+`, dp, dp, dp, dp, dp, dp, dp)
 	log.WriteString("--- env vars ---\n")
 	out, err := sshclient.RunScript(client, script)
 	log.Write(out)

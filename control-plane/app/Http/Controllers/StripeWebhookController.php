@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BillingPayment;
 use App\Models\Team;
 use App\Models\VpsOrder;
 use App\Jobs\ProvisionContaboVpsJob;
 use App\Services\StripePlanMapper;
+use App\Services\Billing\BillingService;
+use App\Services\PlanLimits;
 use Illuminate\Support\Facades\Log;
 use Laravel\Cashier\Http\Controllers\WebhookController as CashierWebhookController;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,6 +49,51 @@ class StripeWebhookController extends CashierWebhookController
                 Log::info('vps reseller: order paid (checkout.session.completed)', [
                     'order_id' => $order->id,
                 ]);
+            }
+        }
+
+        // One-time plan purchase (card) via Checkout Session mode=payment
+        $teamId = $meta['team_id'] ?? null;
+        $plan = (string) ($meta['plan'] ?? '');
+        $interval = (string) ($meta['interval'] ?? 'monthly');
+        $sessionId = (string) ($obj['id'] ?? '');
+        $paid = (string) ($obj['payment_status'] ?? '') === 'paid';
+        $mode = (string) ($obj['mode'] ?? '');
+
+        if ($sessionId !== '' && $mode === 'payment' && $paid && is_string($teamId) && ctype_digit($teamId) && in_array($plan, PlanLimits::PLANS, true) && $plan !== 'free') {
+            $team = Team::find((int) $teamId);
+            if ($team) {
+                // Idempotency: ensure we only apply once per session.
+                $existing = BillingPayment::query()
+                    ->where('provider', 'stripe')
+                    ->where('provider_resource_id', $sessionId)
+                    ->first();
+
+                if (! $existing) {
+                    $payment = BillingPayment::query()->create([
+                        'team_id' => $team->id,
+                        'user_id' => $team->owner_id,
+                        'provider' => 'stripe',
+                        'provider_resource_id' => $sessionId,
+                        'provider_reference' => is_string($obj['payment_intent'] ?? null) ? (string) $obj['payment_intent'] : null,
+                        'status' => 'paid',
+                        'currency' => strtoupper((string) ($obj['currency'] ?? 'USD')),
+                        'amount_cents' => (int) ($obj['amount_total'] ?? 0),
+                        'plan_code' => $plan,
+                        'interval' => in_array($interval, ['monthly', 'yearly'], true) ? $interval : 'monthly',
+                        'payer_phone' => null,
+                        'provider_payload' => $payload,
+                        'paid_at' => now(),
+                    ]);
+
+                    app(BillingService::class)->applySuccessfulPayment($payment);
+                    Log::info('sshship: team plan applied (stripe checkout.session.completed)', [
+                        'team_id' => $team->id,
+                        'plan' => $plan,
+                        'interval' => $interval,
+                        'session_id' => $sessionId,
+                    ]);
+                }
             }
         }
 
