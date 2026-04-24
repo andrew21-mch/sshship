@@ -80,12 +80,6 @@
         </div>
 
         <div class="flex flex-wrap gap-3 pt-2 border-t border-slate-800">
-            @if($billTeam->plan !== 'free' && $billTeam->hasStripeId())
-                <a href="{{ route('billing.portal', $billTeam) }}"
-                   class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
-                    Manage payment & invoices
-                </a>
-            @endif
             @if($billingLimits->isFree())
                 <a href="{{ route('pricing') }}" class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Compare plans →</a>
             @endif
@@ -103,36 +97,47 @@
         </div>
 
         <div class="grid sm:grid-cols-3 gap-4">
-            @php
-            $plans = [
-                ['starter', 'Starter', '$5', '$4',  '$48',  'bg-blue-500 hover:bg-blue-400',    'text-blue-400',   ['Up to 5 servers', 'Unlimited projects', 'Docker', 'Metrics & alerts', 'Web SSH', 'Rollback']],
-                ['pro',     'Pro',     '$12','$9', '$108', 'bg-emerald-500 hover:bg-emerald-400','text-emerald-400',['Unlimited servers', 'Remote file browser', 'Teams', 'Multi-server', 'Environments', 'DB backups', 'Audit log']],
-                ['business','Business','$24','$19', '$228', 'bg-purple-500 hover:bg-purple-400',  'text-purple-400', ['Audit export', 'Enterprise features']],
-            ];
-            @endphp
-            @foreach($plans as [$slug, $name, $monthly, $yearly, $yearlyTotal, $btnClass, $textClass, $features])
-            @if($slug === $billingLimits->plan()) @continue @endif
-            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-col">
-                <p class="text-xs font-semibold {{ $textClass }} uppercase tracking-wider">{{ $name }}</p>
-                <div class="mt-2 flex items-baseline gap-1">
-                    <span class="monthly-price text-3xl font-bold text-slate-50">{{ $monthly }}</span>
-                    <span class="yearly-price hidden text-3xl font-bold text-slate-50">{{ $yearly }}</span>
-                    <span class="text-slate-400 text-sm">/mo</span>
+            @foreach($plans->where('code','!=','free') as $p)
+                @if($p->code === $billingLimits->plan()) @continue @endif
+                @php
+                    $monthly = $p->prices->firstWhere('interval','monthly')?->usd_cents;
+                    $yearly  = $p->prices->firstWhere('interval','yearly')?->usd_cents;
+                    $usdM = $monthly ? ($monthly/100) : null;
+                    $usdY = $yearly ? ($yearly/100) : null;
+                    $xafRate = $fx['XAF']->rate ?? null;
+                    $eurRate = $fx['EUR']->rate ?? null;
+                    $gbpRate = $fx['GBP']->rate ?? null;
+                    $xafM = ($usdM && $xafRate) ? round($usdM * (float)$xafRate) : null;
+                    $eurM = ($usdM && $eurRate) ? round($usdM * (float)$eurRate, 2) : null;
+                    $gbpM = ($usdM && $gbpRate) ? round($usdM * (float)$gbpRate, 2) : null;
+                    $btnClass = match($p->code) {
+                        'starter' => 'bg-blue-500 hover:bg-blue-400',
+                        'pro' => 'bg-emerald-500 hover:bg-emerald-400',
+                        default => 'bg-purple-500 hover:bg-purple-400',
+                    };
+                    $textClass = match($p->code) {
+                        'starter' => 'text-blue-400',
+                        'pro' => 'text-emerald-400',
+                        default => 'text-purple-400',
+                    };
+                @endphp
+                <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-col">
+                    <p class="text-xs font-semibold {{ $textClass }} uppercase tracking-wider">{{ $p->name }}</p>
+                    <div class="mt-2 flex items-baseline gap-2">
+                        <span class="monthly-price text-3xl font-bold text-slate-50 font-mono">{{ $usdM ? ('$'.number_format($usdM,2)) : '—' }}</span>
+                        <span class="yearly-price hidden text-3xl font-bold text-slate-50 font-mono">{{ $usdY ? ('$'.number_format(($usdY/12),2)) : '—' }}</span>
+                        <span class="text-slate-400 text-sm">/mo</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">
+                        {{ $xafM ? (number_format($xafM).' XAF') : 'XAF —' }}
+                        · {{ $eurM ? ('€'.number_format($eurM,2)) : 'EUR —' }}
+                        · {{ $gbpM ? ('£'.number_format($gbpM,2)) : 'GBP —' }}
+                    </p>
+                    <div class="mt-5 space-y-2">
+                        <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'monthly']) }}" class="monthly-link block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">Pay with Mobile Money</a>
+                        <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'yearly']) }}" class="yearly-link hidden block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">Pay with Mobile Money</a>
+                    </div>
                 </div>
-                <p class="yearly-note hidden text-[11px] text-slate-500 mt-0.5">Billed {{ $yearlyTotal }}/yr</p>
-                <ul class="mt-4 space-y-1.5 text-xs text-slate-400 flex-1">
-                    @foreach($features as $f)
-                    <li class="flex items-center gap-2">
-                        <svg class="h-3 w-3 text-emerald-400 shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z"/></svg>
-                        {{ $f }}
-                    </li>
-                    @endforeach
-                </ul>
-                <div class="mt-5 space-y-2">
-                    <a href="{{ route('billing.checkout', [$billTeam, $slug, 'monthly']) }}" class="monthly-link block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">Subscribe with Stripe</a>
-                    <a href="{{ route('billing.checkout', [$billTeam, $slug, 'yearly']) }}" class="yearly-link hidden block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">Subscribe with Stripe</a>
-                </div>
-            </div>
             @endforeach
         </div>
     </div>

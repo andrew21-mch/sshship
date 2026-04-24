@@ -309,7 +309,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Billing
     Route::prefix('billing')->name('billing.')->group(function () {
         Route::get('/',                                              [BillingController::class, 'index'])->name('index');
+        Route::get('/quick/{plan}/{interval?}',                       [BillingController::class, 'quickCheckout'])->name('quick');
         Route::get('/checkout/{team}/{plan}/{interval}',             [BillingController::class, 'checkout'])->name('checkout');
+        Route::post('/checkout/{team}/{plan}/{interval}',            [BillingController::class, 'checkoutStart'])->name('checkout.start');
         Route::get('/success',                                       [BillingController::class, 'success'])->name('success');
         Route::get('/portal/{team}',                                 [BillingController::class, 'portal'])->name('portal');
     });
@@ -333,6 +335,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 // ── Stripe webhook (no auth — verified by signature) ─────────────────────────
 Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handleWebhook']);
+
+// ── Tranzak webhook (authKey validated when configured) ──────────────────────
+Route::post('/webhooks/tranzak', [\App\Http\Controllers\TranzakWebhookController::class, 'handle']);
 
 // ── Admin panel ───────────────────────────────────────────────────────────────
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {

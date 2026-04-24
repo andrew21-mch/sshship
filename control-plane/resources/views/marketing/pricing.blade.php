@@ -117,11 +117,11 @@
                     @endforeach
                 </ul>
 
-                <a href="{{ auth()->check() ? route('billing.index') : route('register') }}"
+                <a href="{{ auth()->check() ? route('billing.quick', ['starter', 'monthly']) : route('register') }}"
                    class="starter-monthly-btn mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Subscribe
                 </a>
-                <a href="{{ auth()->check() ? route('billing.index') : route('register') }}"
+                <a href="{{ auth()->check() ? route('billing.quick', ['starter', 'yearly']) : route('register') }}"
                    class="starter-yearly-btn hidden mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Subscribe
                 </a>
@@ -169,11 +169,11 @@
                     @endforeach
                 </ul>
 
-                <a href="{{ auth()->check() ? route('billing.index') : route('register') }}"
+                <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'monthly']) : route('register') }}"
                    class="pro-monthly-btn mt-7 block w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-center text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                     Subscribe
                 </a>
-                <a href="{{ auth()->check() ? route('billing.index') : route('register') }}"
+                <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'yearly']) : route('register') }}"
                    class="pro-yearly-btn hidden mt-7 block w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-center text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                     Subscribe
                 </a>
@@ -210,11 +210,11 @@
                     @endforeach
                 </ul>
 
-                <a href="{{ auth()->check() ? route('billing.index') : route('register') }}"
+                <a href="{{ auth()->check() ? route('billing.quick', ['business', 'monthly']) : route('register') }}"
                    class="business-monthly-btn mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Subscribe
                 </a>
-                <a href="{{ auth()->check() ? route('billing.index') : route('register') }}"
+                <a href="{{ auth()->check() ? route('billing.quick', ['business', 'yearly']) : route('register') }}"
                    class="business-yearly-btn hidden mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Subscribe
                 </a>

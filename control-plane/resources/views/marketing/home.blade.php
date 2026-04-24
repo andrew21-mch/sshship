@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
-@section('title', 'sshship — monitor your VPS and deploy from one platform')
-@section('description', 'sshship watches your servers and runs your deploys: metrics, alerts, logs, and Git or .zip pipelines — connect your VPS over SSH; workloads stay on your machines.')
+@section('title', 'sshship — deploy to your VPS without DevOps drama')
+@section('description', 'Connect your VPS over SSH and deploy apps in minutes. Run commands, manage servers, and optionally monitor and view logs — without complex DevOps tools.')
 
 @section('content')
 
@@ -18,17 +18,17 @@
             <div class="lg:col-span-7 text-center lg:text-left min-w-0">
                 <div class="mb-4 sm:mb-5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-[11px] sm:text-xs text-emerald-300 gap-2">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Monitor · Alert · Deploy — one dashboard
+                    VPS-first deploys over SSH
                 </div>
 
                 <h1 class="mx-auto lg:mx-0 max-w-[22rem] sm:max-w-4xl lg:max-w-none text-[2.05rem] leading-[1.12] sm:text-5xl sm:leading-[1.08] xl:text-6xl xl:leading-[1.06] font-bold tracking-tight text-slate-50">
-                    Know when your VPS needs you
-                    <span class="block sm:inline text-emerald-400">then ship fixes fast</span>
+                    Deploy to your VPS in minutes
+                    <span class="block sm:inline text-emerald-400">without DevOps drama</span>
                 </h1>
 
                 <p class="mx-auto lg:mx-0 mt-5 sm:mt-7 max-w-[26rem] sm:max-w-2xl text-base sm:text-lg text-slate-400 leading-relaxed">
-                    <span class="text-slate-300">Metrics, threshold alerts, and log tooling from Starter upward</span> — deploy from Git or a <code class="text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded text-sm">.zip</code> on every plan with the same SSH-based pipeline.
-                    Your apps stay on your VPS; sshship is the control plane.
+                    sshship.cloud connects to your servers over SSH and gives you a clean way to deploy, run commands, and manage apps from one place.
+                    <span class="text-slate-300">Your apps run on your VPS</span> — not Kubernetes.
                 </p>
 
                 <div class="mt-8 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 sm:gap-4">

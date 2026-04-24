@@ -93,6 +93,20 @@ return [
         'stripe_price_pro_yearly'        => env('STRIPE_PRICE_PRO_YEARLY', ''),
         'stripe_price_business_monthly'  => env('STRIPE_PRICE_BUSINESS_MONTHLY', ''),
         'stripe_price_business_yearly'   => env('STRIPE_PRICE_BUSINESS_YEARLY', ''),
+
+        /*
+        | Tranzak (Cameroon MTN/Orange Mobile Money)
+        | Base plan pricing is stored in USD in the database; Tranzak collections are typically in XAF.
+        */
+        'tranzak_base_url' => env('TRANZAK_BASE_URL', 'https://docs.developer.tranzak.me'), // placeholder; override in env
+        'tranzak_app_id'   => env('TRANZAK_APP_ID', ''),
+        'tranzak_api_key'  => env('TRANZAK_API_KEY', ''),
+        'tranzak_webhook_auth_key' => env('TRANZAK_WEBHOOK_AUTH_KEY', ''),
+
+        // FX provider for USD→(EUR,GBP) display conversion.
+        // Provide a URL template that returns JSON with rates keyed by currency code.
+        // Default is open.er-api.com which is simple and unauthenticated.
+        'fx_usd_url' => env('FX_USD_URL', 'https://open.er-api.com/v6/latest/USD'),
     ],
 
 ];
