@@ -12,6 +12,7 @@ use App\Services\Billing\BillingService;
 use App\Services\Billing\TranzakClient;
 use App\Services\PlanLimits;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Str;
 use Laravel\Cashier\Cashier;
 
@@ -81,6 +82,32 @@ class BillingController extends Controller
             'billTeam'   => $team,
             'ownedTeams' => $owned,
             'payments'   => $payments,
+        ]);
+    }
+
+    public function receipt(Request $request, BillingPayment $payment)
+    {
+        $user = $request->user();
+        abort_if(! $user, 403);
+
+        $team = $user->ownedTeams()->where('id', $payment->team_id)->first();
+        abort_if(! $team, 403);
+
+        $filename = sprintf(
+            'sshship-receipt-%d-%s.html',
+            $payment->id,
+            now()->format('Ymd-His')
+        );
+
+        $html = view('billing.receipt', [
+            'team' => $team,
+            'payment' => $payment,
+        ])->render();
+
+        // HTML download (users can "Print to PDF" in browser).
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
     }
 

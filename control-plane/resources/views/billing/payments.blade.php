@@ -43,6 +43,7 @@
                         <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Status</th>
                         <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Plan</th>
                         <th class="px-4 py-3 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">Amount</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">Receipt</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800/60">
@@ -80,6 +81,12 @@
                             </td>
                             <td class="px-4 py-3.5 text-right text-slate-200 font-medium tabular-nums">
                                 {{ $amt }} {{ strtoupper((string) $p->currency) }}
+                            </td>
+                            <td class="px-4 py-3.5 text-right">
+                                <a href="{{ route('billing.payments.receipt', $p) }}"
+                                   class="text-xs text-emerald-400 hover:text-emerald-300 transition-colors">
+                                    Download
+                                </a>
                             </td>
                         </tr>
                     @endforeach
