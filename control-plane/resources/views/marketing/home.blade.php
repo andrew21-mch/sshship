@@ -31,6 +31,20 @@
                     <span class="text-slate-300">Your apps run on your VPS</span> — not Kubernetes.
                 </p>
 
+                <div class="mt-6 flex items-center justify-center lg:justify-start">
+                    <a href="https://saasbrowser.com/en/saas/1485030/sshship"
+                       target="_blank"
+                       rel="noopener"
+                       class="inline-flex items-center rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2 hover:border-slate-700 hover:bg-slate-900 transition-colors">
+                        <img src="https://files.saasbrowser.com/l6fy24da1cwum82nqmrsrkzaqz00"
+                             alt="sshship - SaaS database verified badge"
+                             width="200"
+                             height="133"
+                             loading="lazy"
+                             class="h-12 w-auto opacity-90 hover:opacity-100 transition-opacity" />
+                    </a>
+                </div>
+
                 <div class="mt-8 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 sm:gap-4">
                     @auth
                         <a href="{{ route('dashboard') }}"
