@@ -9,10 +9,10 @@ use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Team;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\ReceiptPdfRenderer;
 use App\Services\Billing\TranzakClient;
 use App\Services\PlanLimits;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Str;
 use Laravel\Cashier\Cashier;
 
@@ -85,7 +85,7 @@ class BillingController extends Controller
         ]);
     }
 
-    public function receipt(Request $request, BillingPayment $payment)
+    public function receipt(Request $request, BillingPayment $payment, ReceiptPdfRenderer $pdf)
     {
         $user = $request->user();
         abort_if(! $user, 403);
@@ -93,22 +93,31 @@ class BillingController extends Controller
         $team = $user->ownedTeams()->where('id', $payment->team_id)->first();
         abort_if(! $team, 403);
 
-        $filename = sprintf(
-            'sshship-receipt-%d-%s.html',
-            $payment->id,
-            now()->format('Ymd-His')
+        $filename = sprintf('sshship-receipt-%d.pdf', $payment->id);
+
+        $rendered = $pdf->render($team, $payment);
+        if (! ($rendered['ok'] ?? false) || ! is_string($rendered['pdf'] ?? null)) {
+            // Fallback: render HTML with a helpful message (should only happen if dompdf not installed).
+            $html = view('billing.receipt', [
+                'team' => $team,
+                'payment' => $payment,
+                'pdfError' => $rendered['message'] ?? 'PDF renderer unavailable.',
+            ])->render();
+
+            return response($html, 200, [
+                'Content-Type' => 'text/html; charset=UTF-8',
+            ]);
+        }
+
+        $bytes = (string) $rendered['pdf'];
+
+        return response()->streamDownload(
+            static function () use ($bytes): void {
+                echo $bytes;
+            },
+            $filename,
+            ['Content-Type' => 'application/pdf']
         );
-
-        $html = view('billing.receipt', [
-            'team' => $team,
-            'payment' => $payment,
-        ])->render();
-
-        // HTML download (users can "Print to PDF" in browser).
-        return response($html, 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-        ]);
     }
 
     public function checkout(Request $request, Team $team, string $plan, string $interval = 'monthly')

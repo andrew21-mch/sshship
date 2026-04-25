@@ -27,6 +27,11 @@
 </head>
 <body>
 <div class="wrap">
+    @if(!empty($pdfError))
+        <div class="no-print" style="margin-bottom: 14px; border: 1px solid #f59e0b; background: #fffbeb; padding: 10px 12px; border-radius: 10px; color: #92400e; font-size: 13px;">
+            PDF download is not available yet on this server: <strong>{{ $pdfError }}</strong>
+        </div>
+    @endif
     <div class="row" style="align-items:center; margin-bottom: 14px;">
         <div>
             <p class="muted" style="margin:0; font-size:12px;">sshship.cloud</p>

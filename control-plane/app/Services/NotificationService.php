@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Deployment;
 use App\Models\Project;
+use App\Mail\DeploymentNotificationMail;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -39,17 +40,9 @@ class NotificationService
             return;
         }
 
-        $subject = $success
-            ? "✅ [{$project->name}] Deployment #{$deployment->id} succeeded"
-            : "❌ [{$project->name}] Deployment #{$deployment->id} failed";
-
-        $body = $this->buildEmailBody($project, $deployment, $success);
-
         try {
             foreach (array_unique($emails) as $email) {
-                Mail::raw($body, function ($msg) use ($email, $subject): void {
-                    $msg->to($email)->subject($subject);
-                });
+                Mail::to($email)->send(new DeploymentNotificationMail($project, $deployment, $success));
             }
         } catch (\Throwable $e) {
             Log::warning("Notification email failed for deployment #{$deployment->id}: {$e->getMessage()}");
@@ -126,23 +119,5 @@ class NotificationService
         }
     }
 
-    private function buildEmailBody(Project $project, Deployment $deployment, bool $success): string
-    {
-        $status = $success ? 'SUCCEEDED' : 'FAILED';
-        $sha    = $deployment->deployed_sha ? substr($deployment->deployed_sha, 0, 7) : 'n/a';
-        $dur    = $deployment->duration() ?? 'n/a';
-        $url    = url("/projects/{$project->id}/deployments/{$deployment->id}");
-
-        return implode("\n", [
-            "Deployment #{$deployment->id} {$status}",
-            "",
-            "Project : {$project->name}",
-            "Server  : ".($project->server?->name ?? '—'),
-            "SHA     : {$sha}",
-            "Duration: {$dur}",
-            $deployment->error_message ? "Error   : {$deployment->error_message}" : '',
-            "",
-            "View logs: {$url}",
-        ]);
-    }
+    // Note: deployment emails are now sent via a styled Mailable (HTML + text).
 }
