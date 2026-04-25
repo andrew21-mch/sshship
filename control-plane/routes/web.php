@@ -50,6 +50,35 @@ Route::view('/', 'marketing.home')->name('home');
 Route::view('/features', 'marketing.features')->name('features');
 Route::view('/docs', 'marketing.docs')->name('docs');
 Route::view('/pricing', 'marketing.pricing')->name('pricing');
+Route::get('/sitemap.xml', function () {
+    $urls = [
+        url('/'),
+        url('/features'),
+        url('/docs'),
+        url('/pricing'),
+        url('/vps'),
+        url('/contact'),
+        url('/terms'),
+        url('/privacy'),
+    ];
+
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
+    $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+    foreach ($urls as $u) {
+        $xml .= "  <url>\n";
+        $xml .= '    <loc>'.e($u)."</loc>\n";
+        $xml .= '    <changefreq>weekly</changefreq>'."\n";
+        $xml .= "  </url>\n";
+    }
+    $xml .= "</urlset>\n";
+
+    return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+})->name('sitemap');
+
+Route::get('/robots.txt', function () {
+    $txt = "User-agent: *\nAllow: /\n\nSitemap: ".url('/sitemap.xml')."\n";
+    return response($txt, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+})->name('robots');
 Route::get('/vps', [MarketingVpsController::class, 'show'])->name('vps');
 Route::view('/terms', 'marketing.terms')->name('terms');
 Route::view('/privacy', 'marketing.privacy')->name('privacy');
