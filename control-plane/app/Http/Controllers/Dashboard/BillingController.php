@@ -61,6 +61,29 @@ class BillingController extends Controller
         ]);
     }
 
+    public function payments(Request $request)
+    {
+        $user  = $request->user();
+        $owned = $user->ownedTeams()->orderBy('name')->get();
+        $tid   = (int) $request->query('team', $owned->first()?->id ?? 0);
+        $team  = $owned->firstWhere('id', $tid) ?? $owned->first();
+
+        if (! $team) {
+            return redirect()->route('teams.create')->with('error', 'Create a workspace before viewing payments.');
+        }
+
+        $payments = BillingPayment::query()
+            ->where('team_id', $team->id)
+            ->orderByDesc('id')
+            ->paginate(25);
+
+        return view('billing.payments', [
+            'billTeam'   => $team,
+            'ownedTeams' => $owned,
+            'payments'   => $payments,
+        ]);
+    }
+
     public function checkout(Request $request, Team $team, string $plan, string $interval = 'monthly')
     {
         abort_if($team->owner_id !== $request->user()->id, 403);
@@ -233,6 +256,7 @@ class BillingController extends Controller
     {
         $sessionId = (string) $request->query('stripe_session_id', '');
         $teamId    = (int) $request->query('team', 0);
+        $paymentId = (int) $request->query('p', 0);
 
         // If Stripe checkout success, sync plan immediately.
         if ($sessionId !== '' && $teamId > 0 && $request->user()) {
@@ -267,8 +291,23 @@ class BillingController extends Controller
             }
         }
 
-        $paymentId = (int) $request->query('p', 0);
-        return view('billing.success', ['teamId' => $teamId, 'paymentId' => $paymentId]);
+        $team = null;
+        if ($teamId > 0 && $request->user()) {
+            $team = Team::query()->where('id', $teamId)->where('owner_id', $request->user()->id)->first();
+        }
+
+        $payment = null;
+        if ($paymentId > 0 && $teamId > 0) {
+            $payment = BillingPayment::query()
+                ->where('id', $paymentId)
+                ->where('team_id', $teamId)
+                ->first();
+        }
+
+        return view('billing.success', [
+            'team' => $team,
+            'payment' => $payment,
+        ]);
     }
 
     public function portal(Request $request, Team $team)

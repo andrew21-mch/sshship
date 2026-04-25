@@ -310,6 +310,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Billing
     Route::prefix('billing')->name('billing.')->group(function () {
         Route::get('/',                                              [BillingController::class, 'index'])->name('index');
+        Route::get('/payments',                                      [BillingController::class, 'payments'])->name('payments');
         Route::get('/quick/{plan}/{interval?}',                       [BillingController::class, 'quickCheckout'])->name('quick');
         Route::get('/checkout/{team}/{plan}/{interval}',             [BillingController::class, 'checkout'])->name('checkout');
         Route::post('/checkout/{team}/{plan}/{interval}',            [BillingController::class, 'checkoutStart'])->name('checkout.start');

@@ -9,16 +9,23 @@
             <h1 class="text-xl font-semibold text-slate-50">Billing & subscription</h1>
             <p class="mt-1 text-sm text-slate-400">Subscriptions are per <strong class="text-slate-300">workspace</strong> (team). Limits for the app follow your <a href="{{ route('dashboard') }}" class="text-emerald-400 hover:underline">active workspace</a>.</p>
         </div>
-        @if($ownedTeams->count() > 1)
-        <form method="get" action="{{ route('billing.index') }}" class="shrink-0">
-            <label class="sr-only">Workspace</label>
-            <select name="team" onchange="this.form.submit()" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200">
-                @foreach($ownedTeams as $t)
-                    <option value="{{ $t->id }}" @selected($t->id === $billTeam->id)>{{ $t->name }}</option>
-                @endforeach
-            </select>
-        </form>
-        @endif
+        <div class="flex items-center gap-3">
+            @if($ownedTeams->count() > 1)
+            <form method="get" action="{{ route('billing.index') }}" class="shrink-0">
+                <label class="sr-only">Workspace</label>
+                <select name="team" onchange="this.form.submit()" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200">
+                    @foreach($ownedTeams as $t)
+                        <option value="{{ $t->id }}" @selected($t->id === $billTeam->id)>{{ $t->name }}</option>
+                    @endforeach
+                </select>
+            </form>
+            @endif
+
+            <a href="{{ route('billing.payments', ['team' => $billTeam->id]) }}"
+               class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 transition-colors">
+                Payments →
+            </a>
+        </div>
     </div>
 
     @if (session('error'))
