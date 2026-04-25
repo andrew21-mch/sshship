@@ -2,9 +2,12 @@
 
 namespace App\Services\Billing;
 
+use App\Mail\BillingPaymentReceiptMail;
 use App\Models\BillingPayment;
 use App\Models\Team;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class BillingService
 {
@@ -34,6 +37,20 @@ class BillingService
             'plan' => $plan,
             'plan_expires_at' => $newExpiry,
         ]);
+
+        // Email receipt (best-effort; non-fatal).
+        $email = $team->owner?->email;
+        if (is_string($email) && $email !== '') {
+            try {
+                Mail::to($email)->send(new BillingPaymentReceiptMail($team, $payment));
+            } catch (\Throwable $e) {
+                Log::warning('Payment receipt email failed', [
+                    'payment_id' => $payment->id,
+                    'team_id' => $team->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }
 
