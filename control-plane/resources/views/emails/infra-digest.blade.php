@@ -28,8 +28,8 @@
         <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
             <thead style="background:#0b1220;">
             <tr>
-                <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 140px;">Server</th>
-                <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 86px;">Type</th>
+                <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 110px;">Server</th>
+                <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 74px;">Type</th>
                 <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word;">Details</th>
             </tr>
             </thead>
@@ -45,7 +45,7 @@
                         {{ $server }}
                     </td>
                     <td style="padding: 10px 10px; font-size: 11px; vertical-align: top; word-break: break-word; white-space: normal;">
-                        <span style="display:inline-block; border-radius: 999px; padding: 3px 8px; background: {{ $kindColor($kind) }}20; border: 1px solid {{ $kindColor($kind) }}55; color: {{ $kindColor($kind) }}; font-weight: 700;">
+                        <span style="display:inline-block; border-radius: 999px; padding: 3px 7px; background: {{ $kindColor($kind) }}20; border: 1px solid {{ $kindColor($kind) }}55; color: {{ $kindColor($kind) }}; font-weight: 700;">
                             {{ $kindLabel($kind) }}
                         </span>
                     </td>
