@@ -9,6 +9,7 @@ use App\Models\InAppNotification;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\PlanLimits;
+use App\Mail\InfraDigestMail;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -482,29 +483,8 @@ BASH;
                 continue;
             }
 
-            $out = [];
-            $out[] = "sshship infra alerts summary";
-            $out[] = "Generated: " . now()->toDateTimeString();
-            $out[] = '';
-
-            foreach ($items as $item) {
-                $server = (string) ($item['server'] ?? 'Server');
-                $kind = (string) ($item['kind'] ?? 'infra');
-                $lines = $item['lines'] ?? [];
-
-                $out[] = strtoupper($kind) . " — {$server}";
-                foreach ($lines as $ln) {
-                    // strip markdown for email plaintext
-                    $out[] = '  ' . trim(str_replace(['**', '`'], '', (string) $ln));
-                }
-                $out[] = '';
-            }
-
-            $body = trim(implode("\n", $out)) . "\n";
-            $subject = '⚠ sshship infra alerts summary';
-
             try {
-                Mail::raw($body, fn ($m) => $m->to($email)->subject($subject));
+                Mail::to($email)->send(new InfraDigestMail(now()->toDateTimeString(), $items));
             } catch (\Throwable $e) {
                 Log::warning('infra digest email failed', ['user_id' => $userId, 'email' => $email, 'error' => $e->getMessage()]);
             }
