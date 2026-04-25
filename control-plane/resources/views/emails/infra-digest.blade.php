@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
-<body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #0f172a; max-width: 680px; margin: 0 auto; padding: 24px;">
+<body style="font-family: system-ui, sans-serif; line-height: 1.4; color: #0f172a; max-width: 760px; margin: 0 auto; padding: 18px;">
 @php
     $kindLabel = fn(string $k) => match($k) {
         'systemd' => 'Systemd',
@@ -19,18 +19,18 @@
 @endphp
 
     <div style="margin-bottom: 18px;">
-        <div style="font-size: 12px; color: #64748b;">sshship.cloud</div>
-        <h1 style="font-size: 18px; margin: 6px 0 0;">Infra alerts summary</h1>
-        <p style="margin: 8px 0 0; color: #64748b; font-size: 13px;">Generated: {{ $generatedAt }}</p>
+        <div style="font-size: 11px; color: #64748b;">sshship.cloud</div>
+        <h1 style="font-size: 17px; margin: 6px 0 0;">Infra alerts summary</h1>
+        <p style="margin: 6px 0 0; color: #64748b; font-size: 12px;">Generated: {{ $generatedAt }}</p>
     </div>
 
     <div style="border: 1px solid #e2e8f0; border-radius: 12px;">
         <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
             <thead style="background:#0b1220;">
             <tr>
-                <th style="text-align:left; padding: 12px 12px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word;">Server</th>
-                <th style="text-align:left; padding: 12px 12px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 110px;">Type</th>
-                <th style="text-align:left; padding: 12px 12px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word;">Details</th>
+                <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 140px;">Server</th>
+                <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 86px;">Type</th>
+                <th style="text-align:left; padding: 10px 10px; font-size: 11px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word;">Details</th>
             </tr>
             </thead>
             <tbody>
@@ -41,24 +41,24 @@
                     $lines = (array) ($item['lines'] ?? []);
                 @endphp
                 <tr style="border-top: 1px solid #e2e8f0;">
-                    <td style="padding: 12px 12px; font-size: 13px; color: #0f172a; font-weight: 700; vertical-align: top; word-break: break-word; white-space: normal;">
+                    <td style="padding: 10px 10px; font-size: 12px; color: #0f172a; font-weight: 700; vertical-align: top; word-break: break-word; white-space: normal;">
                         {{ $server }}
                     </td>
-                    <td style="padding: 12px 12px; font-size: 12px; vertical-align: top; word-break: break-word; white-space: normal;">
-                        <span style="display:inline-block; border-radius: 999px; padding: 4px 10px; background: {{ $kindColor($kind) }}20; border: 1px solid {{ $kindColor($kind) }}55; color: {{ $kindColor($kind) }}; font-weight: 700;">
+                    <td style="padding: 10px 10px; font-size: 11px; vertical-align: top; word-break: break-word; white-space: normal;">
+                        <span style="display:inline-block; border-radius: 999px; padding: 3px 8px; background: {{ $kindColor($kind) }}20; border: 1px solid {{ $kindColor($kind) }}55; color: {{ $kindColor($kind) }}; font-weight: 700;">
                             {{ $kindLabel($kind) }}
                         </span>
                     </td>
-                    <td style="padding: 12px 12px; font-size: 13px; color: #334155; word-break: break-word; white-space: normal;">
+                    <td style="padding: 10px 10px; font-size: 12px; color: #334155; word-break: break-word; white-space: normal;">
                         @if(empty($lines))
                             <span style="color:#64748b;">—</span>
                         @else
-                            <ul style="margin: 0; padding-left: 18px;">
+                            <ul style="margin: 0; padding-left: 14px;">
                                 @foreach($lines as $ln)
                                     @php
                                         $t = trim(str_replace(['**', '`'], '', (string) $ln));
                                     @endphp
-                                    <li style="margin: 2px 0;">{{ $t }}</li>
+                                    <li style="margin: 1px 0;">{{ $t }}</li>
                                 @endforeach
                             </ul>
                         @endif
@@ -69,7 +69,7 @@
         </table>
     </div>
 
-    <p style="margin: 14px 0 0; font-size: 12px; color: #64748b;">
+    <p style="margin: 12px 0 0; font-size: 11px; color: #64748b;">
         You’re receiving this because infra alerts are enabled for your servers.
     </p>
 </body>
