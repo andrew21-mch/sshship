@@ -199,6 +199,26 @@
                 </div>
 
                 <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-slate-300" for="nginx_upstream_port">
+                        Upstream port <span class="text-slate-600 font-normal">(Node/Next only)</span>
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <input id="nginx_upstream_port" name="nginx_upstream_port" type="number" min="1" max="65535"
+                               value="{{ old('nginx_upstream_port', $project->nginx_upstream_port ?? 3000) }}"
+                               placeholder="3000"
+                               class="w-32 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                        <button type="button" id="suggest-port-btn"
+                                class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                            Suggest free port
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">
+                        If you have multiple Node apps on one server, give each one a different port, and make sure your app listens on the same <code class="text-slate-400">PORT</code>.
+                    </p>
+                    @error('nginx_upstream_port')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                </div>
+
+                <div class="space-y-1.5">
                     <div class="flex items-center justify-between">
                         <label class="block text-xs font-medium text-slate-300" for="nginx_config">
                             NGINX config <span class="text-slate-600 font-normal">(optional — auto-generated if blank)</span>
@@ -347,6 +367,28 @@
 
 <script>
 (function () {
+    const SUGGEST_PORT_URL = @json(route('servers.suggest-port', $project->server));
+
+    async function suggestFreePort() {
+        const portEl = document.getElementById('nginx_upstream_port');
+        if (!portEl) return;
+        const btn = document.getElementById('suggest-port-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+        try {
+            const r = await fetch(SUGGEST_PORT_URL + '?start=3000&step=10', { headers: { 'Accept': 'application/json' }});
+            const j = await r.json();
+            if (!r.ok || !j.ok) throw new Error(j.message || 'Failed to check ports.');
+            portEl.value = String(j.port || 3000);
+            portEl.dispatchEvent(new Event('change'));
+        } catch (e) {
+            alert(e.message || 'Failed to suggest a port.');
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'Suggest free port'; }
+        }
+    }
+
+    document.getElementById('suggest-port-btn')?.addEventListener('click', suggestFreePort);
+
     const nginxToggle = document.getElementById('nginx_enabled');
     const nginxFields = document.getElementById('nginx-fields');
     function toggleNginx() {
@@ -364,7 +406,18 @@
     document.getElementById('nginx-preview-btn').addEventListener('click', function () {
         const domain = document.getElementById('nginx_domain').value.trim() || 'example.com';
         const deployPath = document.getElementById('deploy_path').value.trim() || '/opt/deploys/my-app';
-        const cfg = `server {\n    listen 80;\n    server_name ${domain};\n\n    root ${deployPath};\n    index index.html index.htm;\n\n    location / {\n        try_files $uri $uri/ =404;\n    }\n\n    access_log /var/log/nginx/${domain}-access.log;\n    error_log  /var/log/nginx/${domain}-error.log;\n}`;
+        const upstreamPort = (document.getElementById('nginx_upstream_port')?.value || '3000').trim();
+        const build = (document.getElementById('build_commands')?.value || '').toLowerCase();
+        const restart = (document.getElementById('restart_command')?.value || '').toLowerCase();
+        const looksLikeNode = build.includes('npm ') || build.includes('pnpm ') || build.includes('yarn ') || restart.includes('pm2') || restart.includes('node ');
+
+        let cfg = '';
+        if (looksLikeNode) {
+            cfg = `server {\n    listen 80;\n    server_name ${domain};\n\n    location / {\n        proxy_pass http://127.0.0.1:${upstreamPort};\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection $connection_upgrade;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n        proxy_cache_bypass $http_upgrade;\n    }\n\n    access_log /var/log/nginx/${domain}-access.log;\n    error_log  /var/log/nginx/${domain}-error.log;\n}`;
+            cfg = `map $http_upgrade $connection_upgrade {\n    default upgrade;\n    '' close;\n}\n\n` + cfg;
+        } else {
+            cfg = `server {\n    listen 80;\n    server_name ${domain};\n\n    root ${deployPath};\n    index index.html index.htm;\n\n    location / {\n        try_files $uri $uri/ =404;\n    }\n\n    access_log /var/log/nginx/${domain}-access.log;\n    error_log  /var/log/nginx/${domain}-error.log;\n}`;
+        }
         const ta = document.getElementById('nginx_config');
         if (!ta.value.trim()) {
             ta.value = cfg;

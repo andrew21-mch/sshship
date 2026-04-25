@@ -507,13 +507,15 @@ jobs:
     steps:
       - name: Trigger StackPilot deployment
         run: |
+          set -euo pipefail
+
           RESPONSE=$(curl -sf -X POST \
             "{{ $deployUrl }}" \
             -H "Authorization: Bearer $@{{ secrets.STACKPILOT_TOKEN }}" \
             -H "Accept: application/json")
           echo "Deployment queued: $RESPONSE"
-          ID=$(echo "$RESPONSE" | grep -o '"id":[0-9]*' | grep -o '[0-9]*')
-          echo "View: {{ $viewBase }}$ID"</pre>
+          ID=$(echo "$RESPONSE" | jq -r '.id')
+          echo "View: {{ $viewBase }}${ID}"</pre>
                         <button type="button" data-copy-ci-yaml
                                 class="absolute top-2 right-2 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] text-slate-400 hover:text-slate-200 transition-colors">
                             Copy

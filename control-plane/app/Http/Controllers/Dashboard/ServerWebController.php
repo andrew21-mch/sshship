@@ -1014,6 +1014,69 @@ BASH;
         ], $result['ok'] ? 200 : 422);
     }
 
+    public function suggestPortJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $validated = $request->validate([
+            'start' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'step'  => ['sometimes', 'integer', 'min:1', 'max:1000'],
+        ]);
+
+        $start = (int) ($validated['start'] ?? 3000);
+        $step = (int) ($validated['step'] ?? 10);
+
+        // List listening TCP ports and suggest the first free port in the sequence.
+        // Uses ss when available; falls back to netstat.
+        $script = <<<BASH
+set -euo pipefail
+
+START={$start}
+STEP={$step}
+
+ports=""
+if command -v ss >/dev/null 2>&1; then
+  ports="$(ss -lntH 2>/dev/null | awk '{print \$4}' | awk -F: '{print \$NF}' | grep -E '^[0-9]+$' | sort -n | uniq | tr '\n' ' ')"
+elif command -v netstat >/dev/null 2>&1; then
+  ports="$(netstat -lnt 2>/dev/null | awk 'NR>2 {print \$4}' | awk -F: '{print \$NF}' | grep -E '^[0-9]+$' | sort -n | uniq | tr '\n' ' ')"
+fi
+
+is_taken() {
+  local p="\$1"
+  for x in \$ports; do
+    if [ "\$x" = "\$p" ]; then return 0; fi
+  done
+  return 1
+}
+
+candidate="\$START"
+tries=0
+while [ "\$tries" -lt 200 ]; do
+  if ! is_taken "\$candidate"; then
+    echo "\$candidate"
+    exit 0
+  fi
+  candidate="\$((candidate + STEP))"
+  tries="\$((tries + 1))"
+done
+
+echo "0"
+exit 0
+BASH;
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 20);
+        if (! ($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Could not check ports.'], 502);
+        }
+
+        $port = (int) trim((string) ($res['output'] ?? ''));
+        if ($port <= 0 || $port > 65535) {
+            return response()->json(['ok' => false, 'message' => 'Could not suggest a free port.'], 422);
+        }
+
+        return response()->json(['ok' => true, 'port' => $port]);
+    }
+
     public function reset(Request $request, Server $server)
     {
         abort_if($server->user_id !== $request->user()->id, 404);

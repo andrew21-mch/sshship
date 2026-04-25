@@ -34,6 +34,7 @@ class Project extends Model
         'webhook_secret',
         'nginx_enabled',
         'nginx_domain',
+        'nginx_upstream_port',
         'nginx_config',
         'load_balance_enabled',
         'load_balance_entry_server_id',
@@ -69,6 +70,7 @@ class Project extends Model
         return [
             'build_commands'          => 'array',
             'nginx_enabled'           => 'boolean',
+            'nginx_upstream_port'     => 'integer',
             'load_balance_enabled'    => 'boolean',
             'load_balance_sticky'     => 'boolean',
             'load_balance_backend_port' => 'integer',

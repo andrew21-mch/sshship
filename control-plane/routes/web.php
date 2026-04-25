@@ -139,6 +139,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('servers/{server}/discover-apps.json', [ServerWebController::class, 'discoverApps'])->name('servers.discover-apps');
     Route::get('servers/{server}/inspect-app.json', [ServerWebController::class, 'inspectApp'])->name('servers.inspect-app');
     Route::get('servers/{server}/nginx-sites.json', [ServerWebController::class, 'nginxSitesJson'])->name('servers.nginx-sites');
+    Route::get('servers/{server}/suggest-port.json', [ServerWebController::class, 'suggestPortJson'])->name('servers.suggest-port');
     Route::post('servers/{server}/collect-metrics', [ServerWebController::class, 'collectMetrics'])->name('servers.collect-metrics')->middleware('plan:metrics');
     Route::get('servers/{server}/metrics.json',     [ServerWebController::class, 'metricsJson'])->name('servers.metrics-json')->middleware('plan:metrics');
     Route::resource('servers', ServerWebController::class);

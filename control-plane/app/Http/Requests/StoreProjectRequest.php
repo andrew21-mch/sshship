@@ -105,6 +105,7 @@ class StoreProjectRequest extends FormRequest
             'git_http_token'  => ['nullable', 'string'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
             'nginx_domain'     => ['required_if:nginx_enabled,true', 'nullable', 'string', 'max:255'],
+            'nginx_upstream_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'nginx_config'     => ['nullable', 'string'],
             'health_check_url'  => ['nullable', 'url', 'max:2048', new PublicEndpoint()],
             'ssl_enabled'       => ['sometimes', 'boolean'],

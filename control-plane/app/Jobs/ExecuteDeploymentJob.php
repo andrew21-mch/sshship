@@ -12,6 +12,7 @@ use App\Services\LogSanitizer;
 use App\Services\NotificationService;
 use App\Services\Openclaw\OpenclawClient;
 use App\Services\PlanLimits;
+use App\Services\ServerNginxDiscoveryService;
 use App\Support\Openclaw;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -36,6 +37,7 @@ class ExecuteDeploymentJob implements ShouldQueue
         ExecutorClient $executor,
         NotificationService $notifications,
         OpenclawClient $openclaw,
+        ServerNginxDiscoveryService $nginxDiscovery,
     ): void {
         $deployment = Deployment::query()->with('project')->find($this->deploymentId);
         if (! $deployment) {
@@ -133,6 +135,7 @@ class ExecuteDeploymentJob implements ShouldQueue
 
             if ($status === 'success') {
                 $this->runHealthCheck($deployment->project);
+                $this->refreshProjectNginxConfigFromServer($deployment, $nginxDiscovery);
             }
 
             $notifications->notifyDeployment($deployment);
@@ -207,5 +210,37 @@ class ExecuteDeploymentJob implements ShouldQueue
             'health_check_status'     => $status,
             'health_check_checked_at' => now(),
         ]);
+    }
+
+    private function refreshProjectNginxConfigFromServer(Deployment $deployment, ServerNginxDiscoveryService $nginxDiscovery): void
+    {
+        $project = $deployment->project;
+        $server = $deployment->server;
+        if (! $project || ! $server) {
+            return;
+        }
+        if (! $project->nginx_enabled || ! is_string($project->nginx_domain) || trim($project->nginx_domain) === '') {
+            return;
+        }
+
+        // Only auto-sync when the user left nginx_config blank (meaning: "use what's on the server / auto").
+        $dbCfg = is_string($project->nginx_config) ? trim($project->nginx_config) : '';
+        if ($dbCfg !== '') {
+            return;
+        }
+
+        $res = $nginxDiscovery->fetchSiteConfig($server, (string) $project->nginx_domain, 25);
+        if (! ($res['ok'] ?? false) || ! is_string($res['content'] ?? null)) {
+            return;
+        }
+
+        $content = trim((string) $res['content']);
+        if ($content === '') {
+            return;
+        }
+
+        $project->forceFill([
+            'nginx_config' => $content,
+        ])->save();
     }
 }

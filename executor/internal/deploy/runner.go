@@ -859,7 +859,14 @@ func runNginx(ctx context.Context, client *ssh.Client, p *Payload, workDir strin
 
 	siteName := sanitizeSiteName(p.NginxDomain)
 	configContent := p.NginxConfig
-	if configContent == "" {
+	// IMPORTANT: If nginx_config is blank, we should not overwrite an existing vhost on
+	// subsequent deploys. Users (or certbot --nginx) may have modified the live file
+	// (e.g. added SSL blocks). In that case, we only test + reload.
+	//
+	// If there's no existing vhost file yet, we fall back to our default template.
+	usingDefault := false
+	if strings.TrimSpace(configContent) == "" {
+		usingDefault = true
 		configContent = defaultNginxConfig(p.NginxDomain, workDir)
 	}
 
@@ -875,9 +882,22 @@ func runNginx(ctx context.Context, client *ssh.Client, p *Payload, workDir strin
 	}
 
 	script := fmt.Sprintf(`set -euo pipefail
-echo "==> Writing NGINX config for %s"
+echo "==> NGINX: site=%s"
 %s
-echo %s | base64 -d > %s
+# Only write the vhost file when content actually changes.
+desired="$(echo %s | base64 -d)"
+current=""
+if [ -f %s ]; then
+  current="$(cat %s)"
+fi
+if [ %d -eq 1 ] && [ -f %s ]; then
+  echo "==> NGINX: nginx_config is blank; preserving existing vhost (no rewrite)"
+elif [ "$current" != "$desired" ]; then
+  echo "==> NGINX: config changed; writing vhost"
+  echo "$desired" > %s
+else
+  echo "==> NGINX: config unchanged; not rewriting"
+fi
 ln -sf %s %s
 if [ "$(id -u)" -eq 0 ]; then
   nginx -t
@@ -910,7 +930,7 @@ echo "==> NGINX reload failed; attempting start"
 nginx 2>/dev/null || true
 nginx -s reload 2>/dev/null || true
 echo "==> NGINX configured"
-`, p.NginxDomain, acmeSetup, configLine, siteAvail, siteAvail, siteEnabled)
+`, p.NginxDomain, acmeSetup, configLine, siteAvail, siteAvail, boolToInt(usingDefault), siteAvail, siteAvail, siteAvail, siteEnabled)
 
 	log.WriteString("--- nginx ---\n")
 	out, err := sshclient.RunScript(client, script)
@@ -919,6 +939,13 @@ echo "==> NGINX configured"
 		return fmt.Errorf("nginx setup failed: %w", err)
 	}
 	return nil
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // runCertbot obtains/renews an SSL certificate via certbot.

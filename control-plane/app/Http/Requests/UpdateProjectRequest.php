@@ -138,6 +138,7 @@ class UpdateProjectRequest extends FormRequest
             'clear_git_http_token' => ['sometimes', 'boolean'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
             'nginx_domain'     => ['sometimes', 'nullable', 'string', 'max:255'],
+            'nginx_upstream_port' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:65535'],
             'nginx_config'     => ['sometimes', 'nullable', 'string'],
             'health_check_url'  => ['sometimes', 'nullable', 'url', 'max:2048', new PublicEndpoint()],
             'ssl_enabled'       => ['sometimes', 'boolean'],
