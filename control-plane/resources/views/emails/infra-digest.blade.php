@@ -24,13 +24,13 @@
         <p style="margin: 8px 0 0; color: #64748b; font-size: 13px;">Generated: {{ $generatedAt }}</p>
     </div>
 
-    <div style="border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-        <table style="width: 100%; border-collapse: collapse;">
+    <div style="border: 1px solid #e2e8f0; border-radius: 12px;">
+        <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
             <thead style="background:#0b1220;">
             <tr>
-                <th style="text-align:left; padding: 12px 14px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase;">Server</th>
-                <th style="text-align:left; padding: 12px 14px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase;">Type</th>
-                <th style="text-align:left; padding: 12px 14px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase;">Details</th>
+                <th style="text-align:left; padding: 12px 12px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word;">Server</th>
+                <th style="text-align:left; padding: 12px 12px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word; width: 110px;">Type</th>
+                <th style="text-align:left; padding: 12px 12px; font-size: 12px; color:#94a3b8; letter-spacing: .06em; text-transform: uppercase; word-break: break-word;">Details</th>
             </tr>
             </thead>
             <tbody>
@@ -41,15 +41,15 @@
                     $lines = (array) ($item['lines'] ?? []);
                 @endphp
                 <tr style="border-top: 1px solid #e2e8f0;">
-                    <td style="padding: 12px 14px; font-size: 13px; color: #0f172a; font-weight: 700; vertical-align: top;">
+                    <td style="padding: 12px 12px; font-size: 13px; color: #0f172a; font-weight: 700; vertical-align: top; word-break: break-word; white-space: normal;">
                         {{ $server }}
                     </td>
-                    <td style="padding: 12px 14px; font-size: 12px; vertical-align: top;">
+                    <td style="padding: 12px 12px; font-size: 12px; vertical-align: top; word-break: break-word; white-space: normal;">
                         <span style="display:inline-block; border-radius: 999px; padding: 4px 10px; background: {{ $kindColor($kind) }}20; border: 1px solid {{ $kindColor($kind) }}55; color: {{ $kindColor($kind) }}; font-weight: 700;">
                             {{ $kindLabel($kind) }}
                         </span>
                     </td>
-                    <td style="padding: 12px 14px; font-size: 13px; color: #334155;">
+                    <td style="padding: 12px 12px; font-size: 13px; color: #334155; word-break: break-word; white-space: normal;">
                         @if(empty($lines))
                             <span style="color:#64748b;">—</span>
                         @else
