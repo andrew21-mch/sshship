@@ -16,7 +16,19 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'current_team_id', 'is_admin', 'plan', 'plan_expires_at', 'deployments_this_month', 'deployments_month'];
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'current_team_id',
+        'is_admin',
+        'infra_email_enabled',
+        'infra_email_digest_minutes',
+        'plan',
+        'plan_expires_at',
+        'deployments_this_month',
+        'deployments_month',
+    ];
 
     protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
@@ -29,6 +41,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'deployments_month'        => 'date',
             'password'                 => 'hashed',
             'is_admin'                 => 'boolean',
+            'infra_email_enabled'      => 'boolean',
+            'infra_email_digest_minutes' => 'integer',
         ];
     }
 

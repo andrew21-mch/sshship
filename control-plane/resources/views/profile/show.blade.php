@@ -90,6 +90,31 @@
                 @error('email')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
             </div>
 
+            <div class="border-t border-slate-800 pt-4 space-y-4">
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Infra alerts email</h3>
+                    <p class="mt-1 text-[11px] text-slate-500">Summary emails for docker/systemd issues found during metrics collection.</p>
+                </div>
+
+                <label class="flex items-center gap-2.5 cursor-pointer">
+                    <input type="checkbox" name="infra_email_enabled" value="1"
+                           @checked(old('infra_email_enabled', $user->infra_email_enabled ?? true))
+                           class="h-4 w-4 rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500/50">
+                    <span class="text-sm text-slate-300">Email me infra alerts summary</span>
+                </label>
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-slate-300" for="infra_email_digest_minutes">
+                        Minimum minutes between emails
+                    </label>
+                    <input id="infra_email_digest_minutes" name="infra_email_digest_minutes" type="number" min="1" max="1440"
+                           value="{{ old('infra_email_digest_minutes', $user->infra_email_digest_minutes ?? 30) }}"
+                           class="w-32 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                    <p class="text-[11px] text-slate-500">Example: 30 means at most one infra summary email every 30 minutes.</p>
+                    @error('infra_email_digest_minutes')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                </div>
+            </div>
+
             <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                 Save changes
             </button>

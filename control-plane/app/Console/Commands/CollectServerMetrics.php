@@ -10,7 +10,9 @@ use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\PlanLimits;
 use App\Mail\InfraDigestMail;
+use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -483,8 +485,33 @@ BASH;
                 continue;
             }
 
+            $user = User::query()->find((int) $userId);
+            if (! $user) {
+                continue;
+            }
+            if (! ($user->infra_email_enabled ?? true)) {
+                continue;
+            }
+
+            $minMinutes = (int) ($user->infra_email_digest_minutes ?? 30);
+            $minMinutes = max(1, min(1440, $minMinutes));
+
+            $throttleKey = "infra:digest:last_sent:user:{$userId}";
+            $last = Cache::get($throttleKey);
+            if (is_string($last) && $last !== '') {
+                try {
+                    $lastAt = Carbon::parse($last);
+                    if ($lastAt->diffInMinutes(now()) < $minMinutes) {
+                        continue;
+                    }
+                } catch (\Throwable) {
+                    // ignore parse failures; treat as not throttled
+                }
+            }
+
             try {
                 Mail::to($email)->send(new InfraDigestMail(now()->toDateTimeString(), $items));
+                Cache::forever($throttleKey, now()->toIso8601String());
             } catch (\Throwable $e) {
                 Log::warning('infra digest email failed', ['user_id' => $userId, 'email' => $email, 'error' => $e->getMessage()]);
             }

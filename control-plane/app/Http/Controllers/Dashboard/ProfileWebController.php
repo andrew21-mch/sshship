@@ -26,7 +26,12 @@ class ProfileWebController extends Controller
         $data = $request->validate([
             'name'  => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
+            'infra_email_enabled' => ['sometimes', 'boolean'],
+            'infra_email_digest_minutes' => ['sometimes', 'integer', 'min:1', 'max:1440'],
         ]);
+
+        // checkbox default (unchecked => false)
+        $data['infra_email_enabled'] = $request->boolean('infra_email_enabled');
 
         $user->fill($data)->save();
 
