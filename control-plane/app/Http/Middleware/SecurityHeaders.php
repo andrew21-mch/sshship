@@ -48,7 +48,7 @@ class SecurityHeaders
             "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net",
             "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net fonts.bunny.net",
             "font-src 'self' fonts.bunny.net fonts.gstatic.com",
-            "img-src 'self' data: blob: ip-api.com",
+            "img-src 'self' data: blob: ip-api.com files.saasbrowser.com saasbrowser.com",
             "connect-src 'self' ws://127.0.0.1:9090 wss://127.0.0.1:9090 https://ip-api.com",
             "frame-ancestors 'none'",
             "base-uri 'self'",
