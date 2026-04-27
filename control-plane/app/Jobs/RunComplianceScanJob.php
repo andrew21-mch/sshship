@@ -48,9 +48,15 @@ class RunComplianceScanJob implements ShouldQueue
         $res = $executor->exec($payload, $script, 120);
 
         if (! ($res['ok'] ?? false)) {
+            $out = trim((string) ($res['output'] ?? ''));
+            $tail = $out !== '' ? mb_substr($out, max(0, mb_strlen($out) - 900)) : '';
             $scan->update([
                 'status' => 'failed',
-                'message' => (string) ($res['message'] ?? 'Compliance scan failed.'),
+                'message' => trim(implode("\n", array_filter([
+                    (string) ($res['message'] ?? 'Compliance scan failed.'),
+                    $tail !== '' ? '--- output ---' : null,
+                    $tail !== '' ? $tail : null,
+                ]))),
                 'finished_at' => now(),
             ]);
             return;
@@ -162,6 +168,14 @@ class RunComplianceScanJob implements ShouldQueue
 set -euo pipefail
 
 APP_DIR="$(echo '__PATH_B64__' | base64 -d | tr -d '\r')"
+if [ -z "$APP_DIR" ]; then
+  echo "ERROR: deploy_path is empty" >&2
+  exit 2
+fi
+if [ ! -d "$APP_DIR" ]; then
+  echo "ERROR: deploy_path does not exist: $APP_DIR" >&2
+  exit 2
+fi
 cd "$APP_DIR"
 
 have() { command -v "$1" >/dev/null 2>&1; }
