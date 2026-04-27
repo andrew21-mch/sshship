@@ -28,6 +28,8 @@ class PlanLimits
         'status_pages'   => [false, false, true, true],
         // Docker/systemd UI, live logs, log-pattern alerts (Pro+). Starter = metrics + SSH terminal + threshold alerts.
         'docker_monitoring' => [false, false, true, true],
+        'compliance_scanning' => [false, false, true, true],
+        'downtime_risk' => [false, false, true, true],
         'rollback'       => [false, true, true, true],
         'log_viewer'     => [false, true, true, true],
         'cron_jobs'      => [false, true, true, true],

@@ -9,6 +9,8 @@ use App\Models\InAppNotification;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\PlanLimits;
+use App\Services\DowntimeRiskService;
+use App\Models\ServerDowntimeRisk;
 use App\Mail\InfraDigestMail;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -239,6 +241,7 @@ BASH;
 
         // Infrastructure health checks (container restarts / failed services)
         $this->checkInfraHealth($server);
+        $this->checkDowntimeRisk($server);
 
         foreach ($server->alertRules->where('enabled', true) as $rule) {
             if ($rule->snoozed_until && $rule->snoozed_until->isFuture()) {
@@ -454,6 +457,74 @@ BASH;
                 try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
             }
         }
+    }
+
+    private function checkDowntimeRisk(Server $server): void
+    {
+        $owner = $server->user;
+        if (! $owner || PlanLimits::for($owner)->cannot('downtime_risk')) {
+            return;
+        }
+
+        $m = $server->latestMetric()->first();
+        $eval = app(DowntimeRiskService::class)->evaluate($m);
+
+        /** @var ServerDowntimeRisk $row */
+        $row = ServerDowntimeRisk::query()->firstOrCreate(['server_id' => $server->id], [
+            'score' => 0,
+            'level' => 'ok',
+        ]);
+
+        $row->forceFill([
+            'score' => (int) $eval['score'],
+            'level' => (string) $eval['level'],
+            'reasons' => $eval['reasons'],
+            'last_computed_at' => now(),
+        ])->save();
+
+        if (($eval['level'] ?? 'ok') === 'ok') {
+            return;
+        }
+
+        // Notify at most once per 60 minutes per server (and always when level escalates).
+        $cooldownKey = "downtime:risk:last:{$server->id}";
+        $cooldown = Cache::has($cooldownKey);
+
+        $escalated = $row->last_notified_level && $row->last_notified_level !== $row->level;
+        $shouldNotify = (! $cooldown) || $escalated;
+
+        if (! $shouldNotify) {
+            return;
+        }
+
+        Cache::put($cooldownKey, true, now()->addMinutes(60));
+
+        $title = "Downtime risk: {$server->name}";
+        $lines = array_slice($eval['reasons'] ?? [], 0, 8);
+        $body = "Signals indicate this server may be at risk soon:\n\n- ".implode("\n- ", $lines)."\n\nScore: ".((int) $eval['score'])."/100";
+
+        InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+
+        // Reuse infra email digest (respects user throttle settings).
+        $ownerEmail = $owner->email;
+        if (is_string($ownerEmail) && $ownerEmail !== '' && $lines !== []) {
+            $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'downtime_risk', $lines);
+        }
+
+        // Optional: Slack/Discord if configured on any project on this server
+        $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
+        $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
+        if ($slackUrl) {
+            try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+        }
+        if ($discordUrl) {
+            try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+        }
+
+        $row->forceFill([
+            'last_notified_at' => now(),
+            'last_notified_level' => $row->level,
+        ])->save();
     }
 
     private function queueInfraEmailLineItems(int $userId, string $email, string $serverName, string $kind, array $lines): void

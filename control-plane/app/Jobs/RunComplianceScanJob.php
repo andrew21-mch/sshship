@@ -1,0 +1,295 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\ComplianceScan;
+use App\Models\ComplianceScanItem;
+use App\Models\ComplianceScanPolicyViolation;
+use App\Models\Project;
+use App\Services\Compliance\CompliancePolicyService;
+use App\Services\Executor\ExecutorClient;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
+
+class RunComplianceScanJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public function __construct(public int $scanId) {}
+
+    public function handle(ExecutorClient $executor, CompliancePolicyService $policy): void
+    {
+        $scan = ComplianceScan::query()->find($this->scanId);
+        if (! $scan) {
+            return;
+        }
+
+        $project = Project::query()->with('server')->find($scan->project_id);
+        if (! $project || ! $project->server) {
+            $scan->update(['status' => 'failed', 'message' => 'Project/server not found.', 'finished_at' => now()]);
+            return;
+        }
+
+        $scan->update(['status' => 'running', 'started_at' => now(), 'message' => null]);
+
+        $payload = $project->server->executorSshPayload();
+        $deployPath = trim((string) $project->deploy_path);
+
+        if ($deployPath === '') {
+            $scan->update(['status' => 'failed', 'message' => 'Project deploy path is empty.', 'finished_at' => now()]);
+            return;
+        }
+
+        $script = str_replace('__PATH_B64__', base64_encode($deployPath), self::SCRIPT);
+        $res = $executor->exec($payload, $script, 120);
+
+        if (! ($res['ok'] ?? false)) {
+            $scan->update([
+                'status' => 'failed',
+                'message' => (string) ($res['message'] ?? 'Compliance scan failed.'),
+                'finished_at' => now(),
+            ]);
+            return;
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        $marker = "__COMPLIANCE_JSON__\n";
+        $pos = strrpos($out, $marker);
+        if ($pos === false) {
+            $scan->update([
+                'status' => 'failed',
+                'message' => 'Scanner did not return JSON output.',
+                'finished_at' => now(),
+            ]);
+            return;
+        }
+
+        $json = trim(substr($out, $pos + strlen($marker)));
+        $items = json_decode($json, true);
+        if (! is_array($items)) {
+            $scan->update([
+                'status' => 'failed',
+                'message' => 'Invalid JSON returned by scanner.',
+                'finished_at' => now(),
+            ]);
+            return;
+        }
+
+        // Replace existing results if re-run (safety)
+        ComplianceScanItem::query()->where('scan_id', $scan->id)->delete();
+        ComplianceScanPolicyViolation::query()->where('scan_id', $scan->id)->delete();
+
+        $total = 0;
+        $unknown = 0;
+        $flagged = 0;
+
+        foreach ($items as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $name = (string) ($row['name'] ?? '');
+            if ($name === '') {
+                continue;
+            }
+
+            $license = isset($row['license']) ? (string) $row['license'] : null;
+            $eval = $policy->evaluate($license);
+
+            $isFlagged = (bool) ($eval['flag'] ?? false);
+            if (! $eval['normalized_license']) {
+                $unknown++;
+            }
+            if ($isFlagged) {
+                $flagged++;
+            }
+
+            $item = ComplianceScanItem::query()->create([
+                'scan_id' => $scan->id,
+                'ecosystem' => (string) ($row['ecosystem'] ?? 'unknown'),
+                'name' => $name,
+                'version' => isset($row['version']) ? (string) $row['version'] : null,
+                'license' => $eval['normalized_license'] ?? $license,
+                'license_source' => isset($row['license_source']) ? (string) $row['license_source'] : null,
+                'homepage' => isset($row['homepage']) ? (string) $row['homepage'] : null,
+                'repository' => isset($row['repository']) ? (string) $row['repository'] : null,
+                'path' => isset($row['path']) ? (string) $row['path'] : null,
+                'is_flagged' => $isFlagged,
+                'flag_reason' => $eval['reason'] ?? null,
+            ]);
+
+            if ($isFlagged) {
+                ComplianceScanPolicyViolation::query()->create([
+                    'scan_id' => $scan->id,
+                    'item_id' => $item->id,
+                    'rule' => (string) ($eval['rule'] ?? 'custom'),
+                    'severity' => (string) ($eval['severity'] ?? 'warn'),
+                    'message' => (string) ($eval['reason'] ?? 'Policy violation.'),
+                ]);
+            }
+
+            $total++;
+        }
+
+        $scan->update([
+            'status' => 'succeeded',
+            'packages_total' => $total,
+            'packages_unknown_license' => $unknown,
+            'packages_flagged' => $flagged,
+            'finished_at' => now(),
+        ]);
+    }
+
+    public function failed(\Throwable $e): void
+    {
+        try {
+            ComplianceScan::query()->where('id', $this->scanId)->update([
+                'status' => 'failed',
+                'message' => $e->getMessage(),
+                'finished_at' => now(),
+            ]);
+        } catch (\Throwable) {
+            // ignore
+        }
+
+        Log::warning('Compliance scan job failed', ['scan_id' => $this->scanId, 'error' => $e->getMessage()]);
+    }
+
+    private const SCRIPT = <<<'BASH'
+set -euo pipefail
+
+APP_DIR="$(echo '__PATH_B64__' | base64 -d | tr -d '\r')"
+cd "$APP_DIR"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+emit_py() {
+  if ! have python3; then
+    echo "__COMPLIANCE_JSON__"
+    echo "[]"
+    exit 0
+  fi
+
+  python3 - <<'PY'
+import json, os, sys
+
+items = []
+
+def add(ecosystem, name, version=None, license=None, source=None, homepage=None, repo=None, path=None):
+    items.append({
+        "ecosystem": ecosystem,
+        "name": name,
+        "version": version,
+        "license": license,
+        "license_source": source,
+        "homepage": homepage,
+        "repository": repo,
+        "path": path,
+    })
+
+# Composer (best effort): composer licenses, else composer.lock
+if os.path.exists("composer.json"):
+    if os.path.exists("vendor/autoload.php"):
+        # vendor present: the most accurate way is `composer licenses`
+        pass
+
+if os.path.exists("composer.lock"):
+    try:
+        lock = json.load(open("composer.lock", "r", encoding="utf-8"))
+        for sec in ("packages", "packages-dev"):
+            for p in lock.get(sec, []) or []:
+                name = p.get("name")
+                if not name:
+                    continue
+                version = p.get("version")
+                lic = None
+                lics = p.get("license")
+                if isinstance(lics, list) and lics:
+                    lic = " OR ".join([str(x) for x in lics if x])
+                add("composer", name, version=version, license=lic, source="lockfile",
+                    homepage=p.get("homepage"),
+                    repo=(p.get("source") or {}).get("url") if isinstance(p.get("source"), dict) else None,
+                    path="composer.lock")
+    except Exception:
+        pass
+
+# npm package-lock.json (npm v7+ has "packages" section with license sometimes)
+if os.path.exists("package-lock.json"):
+    try:
+        lock = json.load(open("package-lock.json", "r", encoding="utf-8"))
+        pkgs = lock.get("packages")
+        if isinstance(pkgs, dict):
+            for pth, meta in pkgs.items():
+                if not isinstance(meta, dict):
+                    continue
+                name = meta.get("name")
+                if not name or name == "":  # root may be ""
+                    continue
+                add("npm", name, version=meta.get("version"), license=meta.get("license"), source="lockfile",
+                    homepage=meta.get("homepage"), repo=meta.get("repository"), path="package-lock.json:"+pth)
+        else:
+            # fallback: dependencies tree (less metadata)
+            deps = lock.get("dependencies") or {}
+            def walk(d):
+                if not isinstance(d, dict):
+                    return
+                for n, meta in d.items():
+                    if not isinstance(meta, dict):
+                        continue
+                    add("npm", n, version=meta.get("version"), license=meta.get("license"), source="lockfile",
+                        path="package-lock.json:dependencies")
+                    walk(meta.get("dependencies"))
+            walk(deps)
+    except Exception:
+        pass
+
+print("__COMPLIANCE_JSON__")
+print(json.dumps(items, ensure_ascii=False))
+PY
+}
+
+# If composer is present and vendor is installed, use composer licenses (more accurate),
+# then fall back to python lock parsing for other ecosystems.
+if [ -f "composer.json" ] && [ -f "vendor/autoload.php" ] && have composer; then
+  set +e
+  CJ="$(composer licenses --format=json --no-interaction 2>/dev/null)"
+  RC=$?
+  set -e
+  if [ "$RC" = "0" ] && [ -n "$CJ" ]; then
+    python3 - <<'PY'
+import json, sys
+
+raw = sys.stdin.read()
+data = json.loads(raw)
+items = []
+for name, meta in (data or {}).items():
+    if not isinstance(meta, dict):
+        continue
+    lic = meta.get("license")
+    if isinstance(lic, list):
+        lic = " OR ".join([str(x) for x in lic if x])
+    items.append({
+        "ecosystem": "composer",
+        "name": name,
+        "version": meta.get("version"),
+        "license": lic,
+        "license_source": "tool",
+        "homepage": meta.get("homepage"),
+        "repository": meta.get("source"),
+        "path": "composer licenses",
+    })
+print("__COMPLIANCE_JSON__")
+print(json.dumps(items, ensure_ascii=False))
+PY <<<"$CJ"
+    exit 0
+  fi
+fi
+
+# Default best-effort scanner
+emit_py
+BASH;
+}
+

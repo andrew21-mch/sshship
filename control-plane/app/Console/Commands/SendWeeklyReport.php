@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\WeeklyReportMail;
 use App\Models\AuditLog;
 use App\Models\Server;
 use App\Models\ServerMetricRollup;
@@ -18,6 +19,7 @@ class SendWeeklyReport extends Command
     public function handle(): int
     {
         $since = now()->subDays(7);
+        $until = now();
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $users */
         $users = User::query()->whereNotNull('email')->get();
@@ -56,25 +58,29 @@ class SendWeeklyReport extends Command
                 ->where('period_start', '>=', $since)
                 ->max('cpu_max');
 
-            $subject = "sshship weekly report — {$since->toDateString()} to ".now()->toDateString();
-            $body = implode("\n", array_filter([
-                "Weekly summary",
-                "Range: {$since->toDayDateTimeString()} → ".now()->toDayDateTimeString(),
-                "",
-                "Deployments:",
-                "- Success: {$deploySuccess}",
-                "- Failed : {$deployFailed}",
-                "",
-                "Monitoring:",
-                "- Open uptime incidents: {$openIncidents}",
-                "- Alerts triggered     : {$alertsTriggered}",
-                "- Peak CPU (hourly max): ".($cpuPeak !== null ? round((float) $cpuPeak, 1).'%' : 'n/a'),
-                "",
-                "Open dashboard: ".url('/dashboard'),
-            ]));
+            $subject = "sshship weekly report — {$since->toDateString()} to {$until->toDateString()}";
+
+            $report = [
+                'range' => [
+                    'since' => $since->toDayDateTimeString(),
+                    'until' => $until->toDayDateTimeString(),
+                ],
+                'deployments' => [
+                    'success' => (int) $deploySuccess,
+                    'failed' => (int) $deployFailed,
+                ],
+                'monitoring' => [
+                    'open_incidents' => (int) $openIncidents,
+                    'alerts_triggered' => (int) $alertsTriggered,
+                    'cpu_peak_hourly_max' => $cpuPeak !== null ? (float) $cpuPeak : null,
+                ],
+                'links' => [
+                    'dashboard' => url('/dashboard'),
+                ],
+            ];
 
             try {
-                Mail::raw($body, fn ($m) => $m->to($user->email)->subject($subject));
+                Mail::to($user->email)->send(new WeeklyReportMail($subject, $report));
             } catch (\Throwable) {
                 // non-fatal
             }

@@ -217,6 +217,30 @@
                         <svg class="h-4 w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
                     </a>
                 @endif
+
+                {{-- Compliance scanning (pro+) --}}
+                @if($limits->can('compliance_scanning'))
+                    <a href="{{ route('projects.compliance.index', $project) }}"
+                       class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex items-center justify-between hover:border-slate-700 transition-colors group">
+                        <div>
+                            <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Compliance</h2>
+                            <p class="text-[11px] text-slate-500 mt-0.5">SBOM, licenses, and policy flags</p>
+                        </div>
+                        <svg class="h-4 w-4 text-slate-600 group-hover:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                    </a>
+                @else
+                    <a href="{{ route('pricing') }}"
+                       class="rounded-xl border border-dashed border-slate-700 bg-slate-900/30 p-4 flex items-center justify-between hover:border-slate-600 transition-colors group opacity-60">
+                        <div>
+                            <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75"/><rect x="3" y="10.5" width="18" height="11.25" rx="2.25"/></svg>
+                                Compliance
+                            </h2>
+                            <p class="text-[11px] text-slate-600 mt-0.5">Pro plan</p>
+                        </div>
+                        <svg class="h-4 w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                    </a>
+                @endif
             </div>
 
             {{-- Multi-server deploy (primary + attached; matches deploy pipeline) --}}

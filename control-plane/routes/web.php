@@ -11,6 +11,7 @@ use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Dashboard\DeploymentWebController;
 use App\Http\Controllers\Dashboard\EnvVarWebController;
 use App\Http\Controllers\Dashboard\ProfileWebController;
+use App\Http\Controllers\Dashboard\ProjectComplianceController;
 use App\Http\Controllers\Dashboard\ProjectWebController;
 use App\Http\Controllers\Dashboard\ServerWebController;
 use App\Http\Controllers\Dashboard\TeamWebController;
@@ -245,6 +246,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put(   'projects/{project}/backups/{backup}',                  [DatabaseBackupController::class, 'update'])->name('backups.update');
         Route::delete('projects/{project}/backups/{backup}',                  [DatabaseBackupController::class, 'destroy'])->name('backups.destroy');
         Route::post(  'projects/{project}/backups/{backup}/run-now',          [DatabaseBackupController::class, 'runNow'])->name('backups.run-now');
+    });
+
+    // Compliance scanning (pro+)
+    Route::middleware('plan:compliance_scanning')->group(function () {
+        Route::get( 'projects/{project}/compliance',                [ProjectComplianceController::class, 'index'])->name('projects.compliance.index');
+        Route::post('projects/{project}/compliance/run',            [ProjectComplianceController::class, 'run'])->name('projects.compliance.run');
+        Route::get( 'projects/{project}/compliance/scans/{scan}',   [ProjectComplianceController::class, 'show'])->name('projects.compliance.show');
+        Route::get( 'projects/{project}/compliance/scans/{scan}/report',      [ProjectComplianceController::class, 'reportHtml'])->name('projects.compliance.report.html');
+        Route::get( 'projects/{project}/compliance/scans/{scan}/report.pdf',  [ProjectComplianceController::class, 'reportPdf'])->name('projects.compliance.report.pdf');
+        Route::get( 'projects/{project}/compliance/{scan}.json',    [ProjectComplianceController::class, 'exportJson'])->name('projects.compliance.export');
     });
 
     // SSL check / renew
