@@ -44,7 +44,7 @@ class RunComplianceScanJob implements ShouldQueue
             return;
         }
 
-        $script = str_replace('__PATH_B64__', base64_encode($deployPath), self::SCRIPT);
+        $script = str_replace('__APP_DIR_ESC__', $this->bashSingleQuote($deployPath), self::SCRIPT);
         $res = $executor->exec($payload, $script, 120);
 
         if (! ($res['ok'] ?? false)) {
@@ -167,7 +167,7 @@ class RunComplianceScanJob implements ShouldQueue
     private const SCRIPT = <<<'BASH'
 set -euo pipefail
 
-APP_DIR="$(echo '__PATH_B64__' | base64 -d | tr -d '\r')"
+APP_DIR=__APP_DIR_ESC__
 if [ -z "$APP_DIR" ]; then
   echo "ERROR: deploy_path is empty" >&2
   exit 2
@@ -180,11 +180,38 @@ cd "$APP_DIR"
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+try_install() {
+  # Best-effort install when passwordless sudo is available.
+  # We only try the common packages needed for scanning.
+  if ! command -v sudo >/dev/null 2>&1; then return 1; fi
+  if ! sudo -n true >/dev/null 2>&1; then return 1; fi
+
+  if command -v apt-get >/dev/null 2>&1; then
+    sudo -n apt-get update -y >/dev/null 2>&1 || true
+    sudo -n apt-get install -y python3 coreutils >/dev/null 2>&1 || true
+    return 0
+  fi
+  if command -v yum >/dev/null 2>&1; then
+    sudo -n yum install -y python3 coreutils >/dev/null 2>&1 || true
+    return 0
+  fi
+  if command -v dnf >/dev/null 2>&1; then
+    sudo -n dnf install -y python3 coreutils >/dev/null 2>&1 || true
+    return 0
+  fi
+  return 1
+}
+
 emit_py() {
   if ! have python3; then
+    try_install || true
+  fi
+
+  if ! have python3; then
+    echo "ERROR: python3 is not available on this server, and auto-install failed (no passwordless sudo or unsupported package manager)." >&2
     echo "__COMPLIANCE_JSON__"
     echo "[]"
-    exit 0
+    exit 2
   fi
 
   python3 - <<'PY'
@@ -305,5 +332,11 @@ fi
 # Default best-effort scanner
 emit_py
 BASH;
+
+    private function bashSingleQuote(string $value): string
+    {
+        // Safely embed arbitrary string in bash: 'foo'"'"'bar'
+        return "'".str_replace("'", "'\"'\"'", $value)."'";
+    }
 }
 
