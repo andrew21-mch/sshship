@@ -145,7 +145,7 @@
                             <th class="px-3 py-2">Package</th>
                             <th class="px-3 py-2 w-32">Version</th>
                             <th class="px-3 py-2 w-48">License</th>
-                            <th class="px-3 py-2 w-24">Flag</th>
+                            <th class="px-3 py-2 w-28">Safety</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
@@ -164,7 +164,7 @@
                                 <td class="px-3 py-2">
                                     @if ($it->is_flagged)
                                         <span class="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">
-                                            Flagged
+                                            Needs review
                                         </span>
                                     @else
                                         <span class="inline-flex items-center rounded-full border border-slate-700 bg-slate-800/40 px-2 py-0.5 text-[11px] font-medium text-slate-300">

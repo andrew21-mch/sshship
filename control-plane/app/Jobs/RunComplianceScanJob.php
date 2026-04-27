@@ -257,20 +257,87 @@ if os.path.exists("composer.lock"):
     except Exception:
         pass
 
-# npm package-lock.json (npm v7+ has "packages" section with license sometimes)
+# npm package-lock.json (npm v7+ has "packages" section; names may be missing except root)
 if os.path.exists("package-lock.json"):
     try:
         lock = json.load(open("package-lock.json", "r", encoding="utf-8"))
         pkgs = lock.get("packages")
+
+        def infer_name_from_path(pth: str):
+            # pth examples:
+            #   "" (root)
+            #   "node_modules/@swc/helpers"
+            #   "node_modules/react"
+            #   "node_modules/foo/node_modules/bar"
+            if not pth:
+                return lock.get("name") or None
+            if "node_modules/" not in pth:
+                return None
+            seg = pth.split("node_modules/")[-1].strip("/")
+            if not seg:
+                return None
+            # handle scoped packages
+            parts = [p for p in seg.split("/") if p]
+            if len(parts) >= 2 and parts[0].startswith("@"):
+                return parts[0] + "/" + parts[1]
+            return parts[0] if parts else None
+
+        def read_pkg_json_for_path(pth: str):
+            # Try to read license/homepage/repository from installed node_modules.
+            # Root uses ./package.json.
+            if pth == "" or pth is None:
+                f = "package.json"
+            else:
+                f = os.path.join(pth, "package.json")
+            if not os.path.exists(f):
+                return None
+            try:
+                data = json.load(open(f, "r", encoding="utf-8"))
+            except Exception:
+                return None
+
+            lic = data.get("license")
+            # sometimes it's { "type": "MIT" }
+            if isinstance(lic, dict):
+                lic = lic.get("type") or lic.get("name")
+            home = data.get("homepage")
+            repo = data.get("repository")
+            if isinstance(repo, dict):
+                repo = repo.get("url")
+            return {
+                "license": lic,
+                "homepage": home,
+                "repository": repo,
+            }
+
         if isinstance(pkgs, dict):
             for pth, meta in pkgs.items():
                 if not isinstance(meta, dict):
                     continue
-                name = meta.get("name")
-                if not name or name == "":  # root may be ""
+                name = meta.get("name") or infer_name_from_path(pth)
+                if not name or name == "":
                     continue
-                add("npm", name, version=meta.get("version"), license=meta.get("license"), source="lockfile",
-                    homepage=meta.get("homepage"), repo=meta.get("repository"), path="package-lock.json:"+pth)
+
+                version = meta.get("version")
+                lic = meta.get("license")
+                src = "lockfile"
+                home = meta.get("homepage")
+                repo = meta.get("repository")
+
+                # If node_modules exists, prefer installed metadata (more accurate)
+                if os.path.isdir("node_modules"):
+                    info = read_pkg_json_for_path(pth)
+                    if info:
+                        if info.get("license"):
+                            lic = info.get("license")
+                            src = "node_modules"
+                        if info.get("homepage") and not home:
+                            home = info.get("homepage")
+                        if info.get("repository") and not repo:
+                            repo = info.get("repository")
+
+                add("npm", name, version=version, license=lic, source=src,
+                    homepage=home, repo=repo, path="package-lock.json:"+pth)
         else:
             # fallback: dependencies tree (less metadata)
             deps = lock.get("dependencies") or {}

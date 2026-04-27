@@ -32,7 +32,7 @@ class ProjectComplianceController extends Controller
 
         $latest = $scans->first();
         if ($latest) {
-            $latest->load(['items' => fn ($q) => $q->orderByDesc('is_flagged')->orderBy('ecosystem')->orderBy('name')->limit(250)]);
+            $latest->load(['items' => fn ($q) => $q->orderByDesc('is_flagged')->orderBy('ecosystem')->orderBy('name')->limit(1000)]);
         }
 
         return view('projects.compliance.index', [
