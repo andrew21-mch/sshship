@@ -300,11 +300,11 @@ if [ -f "composer.json" ] && [ -f "vendor/autoload.php" ] && have composer; then
   RC=$?
   set -e
   if [ "$RC" = "0" ] && [ -n "$CJ" ]; then
-    python3 - <<'PY'
+    python3 - <<'PY' "$CJ"
 import json, sys
 
-raw = sys.stdin.read()
-data = json.loads(raw)
+raw = sys.argv[1]
+data = json.loads(raw) if raw else {}
 items = []
 for name, meta in (data or {}).items():
     if not isinstance(meta, dict):
@@ -324,7 +324,7 @@ for name, meta in (data or {}).items():
     })
 print("__COMPLIANCE_JSON__")
 print(json.dumps(items, ensure_ascii=False))
-PY <<<"$CJ"
+PY
     exit 0
   fi
 fi
