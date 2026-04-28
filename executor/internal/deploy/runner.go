@@ -871,8 +871,6 @@ func runNginx(ctx context.Context, client *ssh.Client, p *Payload, workDir strin
 	}
 
 	configB64 := base64.StdEncoding.EncodeToString([]byte(configContent))
-	siteAvail := bashSingleQuoted("/etc/nginx/sites-available/" + siteName)
-	siteEnabled := bashSingleQuoted("/etc/nginx/sites-enabled/" + siteName)
 	configLine := bashSingleQuoted(configB64)
 
 	acmeSetup := ""
@@ -886,19 +884,65 @@ echo "==> NGINX: site=%s"
 %s
 # Only write the vhost file when content actually changes.
 desired="$(echo %s | base64 -d)"
-current=""
-if [ -f %s ]; then
-  current="$(cat %s)"
+site_name=%s
+default_avail=%s
+default_enabled=%s
+
+find_match() {
+  local domain="$1"
+  local d="$2"
+  [ -d "$d" ] || return 1
+  for f in "$d"/*; do
+    [ -e "$f" ] || continue
+    [ -f "$f" ] || continue
+    if grep -E "^[[:space:]]*server_name[[:space:]]+.*(^|[[:space:]])${domain}([[:space:]]|;)" "$f" >/dev/null 2>&1; then
+      echo "$f"
+      return 0
+    fi
+  done
+  return 1
+}
+
+domain_lc="$(echo %s | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+match=""
+real=""
+if [ %d -eq 1 ]; then
+  match="$(find_match "$domain_lc" /etc/nginx/sites-enabled || true)"
+  if [ -z "$match" ]; then
+    match="$(find_match "$domain_lc" /etc/nginx/sites-available || true)"
+  fi
+  if [ -n "$match" ]; then
+    if command -v readlink >/dev/null 2>&1; then
+      real="$(readlink -f "$match" 2>/dev/null || echo "$match")"
+    else
+      real="$match"
+    fi
+  fi
 fi
-if [ %d -eq 1 ] && [ -f %s ]; then
+
+target="$default_avail"
+if [ -n "$real" ] && [ -f "$real" ]; then
+  target="$real"
+fi
+
+current=""
+if [ -f "$target" ]; then
+  current="$(cat "$target")"
+fi
+
+if [ %d -eq 1 ] && [ -n "$real" ] && [ -f "$real" ]; then
   echo "==> NGINX: nginx_config is blank; preserving existing vhost (no rewrite)"
 elif [ "$current" != "$desired" ]; then
   echo "==> NGINX: config changed; writing vhost"
-  echo "$desired" > %s
+  echo "$desired" > "$default_avail"
+  ln -sf "$default_avail" "$default_enabled"
 else
   echo "==> NGINX: config unchanged; not rewriting"
+  # Ensure it's enabled when using managed config
+  if [ %d -eq 0 ]; then
+    ln -sf "$default_avail" "$default_enabled"
+  fi
 fi
-ln -sf %s %s
 if [ "$(id -u)" -eq 0 ]; then
   nginx -t
 else
@@ -930,7 +974,17 @@ echo "==> NGINX reload failed; attempting start"
 nginx 2>/dev/null || true
 nginx -s reload 2>/dev/null || true
 echo "==> NGINX configured"
-`, p.NginxDomain, acmeSetup, configLine, siteAvail, siteAvail, boolToInt(usingDefault), siteAvail, siteAvail, siteAvail, siteEnabled)
+`, p.NginxDomain,
+		acmeSetup,
+		configLine,
+		bashSingleQuoted(siteName),
+		bashSingleQuoted("/etc/nginx/sites-available/"+siteName),
+		bashSingleQuoted("/etc/nginx/sites-enabled/"+siteName),
+		bashSingleQuoted(p.NginxDomain),
+		boolToInt(usingDefault),
+		boolToInt(usingDefault),
+		boolToInt(usingDefault),
+	)
 
 	log.WriteString("--- nginx ---\n")
 	out, err := sshclient.RunScript(client, script)
