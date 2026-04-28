@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Services\DeploymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class DeploymentController extends Controller
@@ -40,6 +41,20 @@ class DeploymentController extends Controller
             $deployment = $this->deployments->queueDeploy($request->user(), $project, 'api', $createPath);
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $rid = (string) str()->uuid();
+            Log::error('API deployment trigger failed', [
+                'request_id' => $rid,
+                'project_id' => $project->id,
+                'user_id' => $request->user()?->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'message' => 'Deployment trigger failed.',
+                'request_id' => $rid,
+                'error' => $e->getMessage(),
+            ], 500);
         }
 
         return response()->json([

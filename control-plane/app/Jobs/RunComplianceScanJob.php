@@ -188,18 +188,104 @@ try_install() {
 
   if command -v apt-get >/dev/null 2>&1; then
     sudo -n apt-get update -y >/dev/null 2>&1 || true
-    sudo -n apt-get install -y python3 coreutils >/dev/null 2>&1 || true
+    # python3 for parsing, coreutils for base utils, nodejs/npm for richer JS license scans (when possible)
+    sudo -n apt-get install -y python3 coreutils nodejs npm >/dev/null 2>&1 || true
     return 0
   fi
   if command -v yum >/dev/null 2>&1; then
-    sudo -n yum install -y python3 coreutils >/dev/null 2>&1 || true
+    sudo -n yum install -y python3 coreutils nodejs npm >/dev/null 2>&1 || true
     return 0
   fi
   if command -v dnf >/dev/null 2>&1; then
-    sudo -n dnf install -y python3 coreutils >/dev/null 2>&1 || true
+    sudo -n dnf install -y python3 coreutils nodejs npm >/dev/null 2>&1 || true
     return 0
   fi
   return 1
+}
+
+emit_npm_license_checker() {
+  # Uses license-checker via npx to get full dependency license inventory (best-effort).
+  # Requires node/npm (npx).
+  if [ ! -f "package.json" ] || [ ! -f "package-lock.json" ]; then
+    return 1
+  fi
+
+  if ! have node || ! have npm; then
+    try_install || true
+  fi
+  if ! have node || ! have npm; then
+    return 1
+  fi
+  if ! have npx; then
+    return 1
+  fi
+
+  set +e
+  # --yes avoids prompts; --production focuses on runtime deps (smaller, safer)
+  LCJSON="$(npx --yes license-checker --json --production 2>/dev/null)"
+  RC=$?
+  set -e
+
+  if [ "$RC" != "0" ] || [ -z "$LCJSON" ]; then
+    return 1
+  fi
+
+  if ! have python3; then
+    try_install || true
+  fi
+  if ! have python3; then
+    return 1
+  fi
+
+  python3 - <<'PY' "$LCJSON"
+import json, sys
+
+raw = sys.argv[1]
+data = json.loads(raw) if raw else {}
+items = []
+
+def to_str(v):
+    if v is None:
+        return None
+    if isinstance(v, str):
+        return v
+    return str(v)
+
+for key, meta in (data or {}).items():
+    if not isinstance(meta, dict):
+        continue
+    # key looks like: "react@18.2.0" or "@scope/pkg@1.2.3"
+    name = key
+    version = None
+    if "@" in key:
+        # split on last @ to keep scoped package names intact
+        i = key.rfind("@")
+        if i > 0:
+            name = key[:i]
+            version = key[i+1:] or None
+
+    lic = meta.get("licenses")
+    # license-checker may return array or string
+    if isinstance(lic, list):
+        lic = " OR ".join([str(x) for x in lic if x])
+
+    repo = meta.get("repository")
+    items.append({
+        "ecosystem": "npm",
+        "name": to_str(name),
+        "version": to_str(version),
+        "license": to_str(lic),
+        "license_source": "license-checker",
+        "homepage": to_str(meta.get("homepage")),
+        "repository": to_str(repo),
+        "path": to_str(meta.get("path")),
+    })
+
+print("__COMPLIANCE_JSON__")
+print(json.dumps(items, ensure_ascii=False))
+PY
+
+  exit 0
 }
 
 emit_py() {
@@ -396,7 +482,10 @@ PY
   fi
 fi
 
-# Default best-effort scanner
+# Prefer richer JS scanning first (when possible)
+emit_npm_license_checker || true
+
+# Default best-effort scanner (lockfile/node_modules parsing)
 emit_py
 BASH;
 
