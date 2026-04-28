@@ -665,7 +665,6 @@
         },
         nodejs: {
             build: [
-                'cp -n .env.example .env 2>/dev/null || true',
                 'npm ci',
                 'npm run build 2>/dev/null || true',
                 'chown -R www-data:www-data .',
@@ -717,7 +716,6 @@
         },
         spa: {
             build: [
-                'cp -n .env.example .env 2>/dev/null || true',
                 'npm ci',
                 'npm run build',
                 'chown -R www-data:www-data .',
@@ -778,7 +776,6 @@
         },
         nextjs: {
             build: [
-                'cp -n .env.example .env 2>/dev/null || true',
                 'npm ci',
                 'npm run build',
                 'chown -R www-data:www-data .',

@@ -769,10 +769,16 @@ func runWriteEnv(ctx context.Context, client *ssh.Client, workDir string, envVar
 	b64 := bashSingleQuoted(envB64)
 
 	script := fmt.Sprintf(`set -euo pipefail
+marker=%s/.sshship_env_bootstrapped
+if [ -f %s/.env ]; then
+  echo "==> .env: exists; not overwriting"
+  exit 0
+fi
 echo "==> Writing .env (%d vars)"
 echo %s | base64 -d > %s/.env
 chmod 600 %s/.env
-`, len(envVars), b64, dp, dp)
+touch "$marker" || true
+`, dp, dp, len(envVars), b64, dp, dp)
 
 	log.WriteString("--- env vars ---\n")
 	out, err := sshclient.RunScript(client, script)
@@ -786,20 +792,29 @@ chmod 600 %s/.env
 func ensureEnvExists(client *ssh.Client, workDir string, log *joblog.Buffer) error {
 	dp := bashSingleQuoted(workDir)
 	script := fmt.Sprintf(`set -euo pipefail
+# Only bootstrap from .env.example once (first-time init).
+# If .env gets deleted later, do NOT recreate it automatically.
+marker=%s/.sshship_env_bootstrapped
 if [ -f %s/.env ]; then
   echo "==> .env: found"
   exit 0
+fi
+if [ -f "$marker" ]; then
+  echo "ERROR: .env is missing. (bootstrap already ran once; not recreating)"
+  echo "Fix: restore .env (or add env vars in sshship so it can generate .env), then redeploy."
+  exit 1
 fi
 if [ -f %s/.env.example ]; then
   echo "==> .env: missing, copying from .env.example"
   cp -n %s/.env.example %s/.env 2>/dev/null || cp %s/.env.example %s/.env
   chmod 600 %s/.env || true
+  touch "$marker" || true
   exit 0
 fi
 echo "ERROR: .env is missing and sshship did not provide env vars."
 echo "Fix: add env vars in the sshship project so it can generate .env, then redeploy."
 exit 1
-`, dp, dp, dp, dp, dp, dp, dp)
+`, dp, dp, dp, dp, dp, dp, dp, dp)
 	log.WriteString("--- env vars ---\n")
 	out, err := sshclient.RunScript(client, script)
 	log.Write(out)
@@ -933,9 +948,14 @@ fi
 if [ %d -eq 1 ] && [ -n "$real" ] && [ -f "$real" ]; then
   echo "==> NGINX: nginx_config is blank; preserving existing vhost (no rewrite)"
 elif [ "$current" != "$desired" ]; then
-  echo "==> NGINX: config changed; writing vhost"
-  echo "$desired" > "$default_avail"
-  ln -sf "$default_avail" "$default_enabled"
+  # If a vhost already exists (often modified by certbot), never overwrite it on redeploy.
+  if [ -n "$real" ] && [ -f "$real" ]; then
+    echo "==> NGINX: existing vhost detected; preserving (no rewrite)"
+  else
+    echo "==> NGINX: config changed; writing vhost"
+    echo "$desired" > "$default_avail"
+    ln -sf "$default_avail" "$default_enabled"
+  fi
 else
   echo "==> NGINX: config unchanged; not rewriting"
   # Ensure it's enabled when using managed config
