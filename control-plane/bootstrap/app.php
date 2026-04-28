@@ -23,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'plan'  => \App\Http\Middleware\RequirePlanFeature::class,
             'admin' => \App\Http\Middleware\RequireAdmin::class,
             'openclaw' => \App\Http\Middleware\OpenclawTokenAuth::class,
+            // Sanctum token abilities (API access control)
+            'ability' => \Laravel\Sanctum\Http\Middleware\CheckForAnyAbility::class,
+            'abilities' => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
