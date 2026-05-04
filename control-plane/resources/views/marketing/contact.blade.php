@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
-@section('title', 'Contact & support')
-@section('description', 'Get help with sshship: open a support ticket from your account or reach us by email.')
+@section('title', 'Contact and support')
+@section('description', 'Contact sshship support: open a ticket from your account after sign-in, or reach the team by email for sales and general questions.')
 
 @section('content')
 <section class="relative mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">

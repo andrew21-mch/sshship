@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
 @section('title', 'Privacy Policy')
-@section('description', 'Privacy Policy for sshship.')
+@section('description', 'How sshship collects, uses, and protects personal data when you use the dashboard, deploy pipeline, and VPS monitoring features.')
 
 @section('content')
 
