@@ -1,7 +1,7 @@
 @extends('layouts.marketing')
 
 @section('title', 'Terms of Service')
-@section('description', 'Terms of Service for sshship.cloud: acceptable use, accounts, billing, liability, and changes to the service.')
+@section('description', 'Terms of Service for sshship.')
 
 @section('content')
 

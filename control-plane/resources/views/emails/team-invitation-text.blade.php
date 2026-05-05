@@ -1,3 +1,6 @@
+@php $name = isset($recipientName) ? trim((string) $recipientName) : ''; @endphp
+Hello {{ $name !== '' ? $name : 'there' }},
+
 You have been invited to join the workspace "{{ $team->name }}" on sshship as {{ $roleLabel }}.
 
 Accept the invitation here:

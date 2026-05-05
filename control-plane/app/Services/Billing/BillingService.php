@@ -42,7 +42,7 @@ class BillingService
         $email = $team->owner?->email;
         if (is_string($email) && $email !== '') {
             try {
-                Mail::to($email)->send(new BillingPaymentReceiptMail($team, $payment));
+                Mail::to($email)->send(new BillingPaymentReceiptMail($team, $payment, $team->owner?->name));
             } catch (\Throwable $e) {
                 Log::warning('Payment receipt email failed', [
                     'payment_id' => $payment->id,

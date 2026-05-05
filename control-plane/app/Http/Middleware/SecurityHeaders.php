@@ -45,11 +45,11 @@ class SecurityHeaders
         // Production CSP — tight, no Vite origins needed
         $csp = implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net https://www.googletagmanager.com",
+            "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net",
             "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net fonts.bunny.net",
             "font-src 'self' fonts.bunny.net fonts.gstatic.com",
-            "img-src 'self' data: blob: ip-api.com files.saasbrowser.com saasbrowser.com https://www.google-analytics.com https://www.googletagmanager.com",
-            "connect-src 'self' ws://127.0.0.1:9090 wss://127.0.0.1:9090 https://ip-api.com https://www.google-analytics.com https://region1.google-analytics.com https://region2.google-analytics.com https://www.googletagmanager.com https://analytics.google.com https://stats.g.doubleclick.net",
+            "img-src 'self' data: blob: ip-api.com files.saasbrowser.com saasbrowser.com",
+            "connect-src 'self' ws://127.0.0.1:9090 wss://127.0.0.1:9090 https://ip-api.com",
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",

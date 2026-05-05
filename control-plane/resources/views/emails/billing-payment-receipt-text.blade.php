@@ -4,7 +4,10 @@
     $status = strtoupper((string) $payment->status);
     $date = $payment->paid_at ?? $payment->created_at;
     $receiptUrl = route('billing.payments.receipt', $payment);
+    $name = isset($recipientName) ? trim((string) $recipientName) : '';
 @endphp
+Hello {{ $name !== '' ? $name : 'there' }},
+
 Payment receipt — sshship.cloud
 
 Workspace: {{ $team->name }}

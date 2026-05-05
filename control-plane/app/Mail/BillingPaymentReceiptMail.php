@@ -18,6 +18,7 @@ class BillingPaymentReceiptMail extends Mailable
     public function __construct(
         public Team $team,
         public BillingPayment $payment,
+        public ?string $recipientName = null,
     ) {}
 
     public function envelope(): Envelope
@@ -32,6 +33,9 @@ class BillingPaymentReceiptMail extends Mailable
         return new Content(
             html: 'emails.billing-payment-receipt',
             text: 'emails.billing-payment-receipt-text',
+            with: [
+                'recipientName' => $this->recipientName,
+            ],
         );
     }
 

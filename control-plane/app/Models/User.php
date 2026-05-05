@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Services\PlanLimits;
+use App\Notifications\ResetPasswordNotification;
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -110,6 +112,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return Team::whereHas('members', fn ($q) => $q->where('user_id', $this->id)->whereNotNull('accepted_at'))
             ->orWhere('owner_id', $this->id)
             ->get();
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
     }
 
     public function roleInTeam(Team $team): ?string

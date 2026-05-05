@@ -10,6 +10,7 @@ use App\Services\PlanLimits;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use App\Mail\SimpleAlertMail;
 
 class ScanLogAlerts extends Command
 {
@@ -64,7 +65,15 @@ class ScanLogAlerts extends Command
             InAppNotification::notify($user->id, 'alert', $title, $body, $link);
 
             if ($rule->notify_email && $user->email) {
-                try { Mail::raw($body."\n\n".$link, fn ($m) => $m->to($user->email)->subject("⚠ {$title}")); } catch (\Throwable) {}
+                try {
+                    Mail::to($user->email)->send(new SimpleAlertMail(
+                        subjectLine: "⚠ {$title}",
+                        title: $title,
+                        body: trim(str_replace(['**', '`'], '', $body)),
+                        link: $link,
+                        recipientName: $user->name ?? null,
+                    ));
+                } catch (\Throwable) {}
             }
 
             if ($rule->notify_slack) {

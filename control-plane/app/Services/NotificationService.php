@@ -42,7 +42,8 @@ class NotificationService
 
         try {
             foreach (array_unique($emails) as $email) {
-                Mail::to($email)->send(new DeploymentNotificationMail($project, $deployment, $success));
+                $name = ($project->user?->email && $email === $project->user?->email) ? $project->user?->name : null;
+                Mail::to($email)->send(new DeploymentNotificationMail($project, $deployment, $success, $name));
             }
         } catch (\Throwable $e) {
             Log::warning("Notification email failed for deployment #{$deployment->id}: {$e->getMessage()}");

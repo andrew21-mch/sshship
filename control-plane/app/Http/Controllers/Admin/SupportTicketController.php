@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\SupportTicketReplyMail;
 use App\Models\InAppNotification;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
@@ -192,19 +193,14 @@ class SupportTicketController extends Controller
             return;
         }
 
-        $bodyBlock = $body !== ''
-            ? $body
-            : ($attachmentCount > 0 ? '(See attachments in the support thread.)' : '');
-
-        $text = "We replied to your ticket #{$ticket->id} ({$ticket->subject}):\n\n"
-            .$bodyBlock
-            .($attachmentCount > 0 ? "\n\n{$attachmentCount} attachment(s) — open the thread to download.\n" : '')
-            ."\nView the thread: ".url('/support/'.$ticket->id)."\n";
-
         try {
-            Mail::raw($text, function ($message) use ($user, $ticket): void {
-                $message->to($user->email)->subject("[sshship] Reply: {$ticket->subject}");
-            });
+            Mail::to($user->email)->send(new SupportTicketReplyMail(
+                ticket: $ticket,
+                body: $body,
+                threadUrl: url('/support/'.$ticket->id),
+                attachmentCount: $attachmentCount,
+                recipientName: $user->name ?? null,
+            ));
         } catch (\Throwable) {
         }
     }

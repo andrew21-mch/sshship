@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Mail\SupportTicketNewMail;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
 use App\Models\SupportTicketMessage;
@@ -145,17 +146,14 @@ class SupportTicketController extends Controller
         }
 
         $url = url('/admin/support-tickets/'.$ticket->id);
-        $extra = $attachmentCount > 0 ? "\nAttachments: {$attachmentCount} file(s)\n" : "\n";
-        $text = "New support ticket #{$ticket->id}\n"
-            ."From: {$userEmail}\n"
-            ."Subject: {$ticket->subject}\n"
-            .$extra
-            ."Open in admin: {$url}\n";
 
         try {
-            Mail::raw($text, function ($message) use ($to, $ticket): void {
-                $message->to($to)->subject("[sshship] New ticket #{$ticket->id}: {$ticket->subject}");
-            });
+            Mail::to($to)->send(new SupportTicketNewMail(
+                ticket: $ticket,
+                fromEmail: $userEmail,
+                adminUrl: $url,
+                attachmentCount: $attachmentCount,
+            ));
         } catch (\Throwable) {
         }
     }

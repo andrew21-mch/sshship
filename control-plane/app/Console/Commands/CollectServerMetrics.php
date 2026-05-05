@@ -12,6 +12,7 @@ use App\Services\PlanLimits;
 use App\Services\DowntimeRiskService;
 use App\Models\ServerDowntimeRisk;
 use App\Mail\InfraDigestMail;
+use App\Mail\SimpleAlertMail;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -291,7 +292,13 @@ BASH;
             ], $owner);
             if ($rule->notify_email && $owner?->email) {
                 try {
-                    \Illuminate\Support\Facades\Mail::raw($body, fn ($m) => $m->to($owner->email)->subject($subject));
+                    Mail::to($owner->email)->send(new SimpleAlertMail(
+                        subjectLine: $subject,
+                        title: $subject,
+                        body: trim(str_replace(['**', '`'], '', $body)),
+                        link: url("/servers/{$server->id}"),
+                        recipientName: $owner->name ?? null,
+                    ));
                 } catch (\Throwable) {}
             }
             if ($rule->notify_slack) {
@@ -581,7 +588,7 @@ BASH;
             }
 
             try {
-                Mail::to($email)->send(new InfraDigestMail(now()->toDateTimeString(), $items));
+                Mail::to($email)->send(new InfraDigestMail(now()->toDateTimeString(), $items, $user->name ?? null));
                 Cache::forever($throttleKey, now()->toIso8601String());
             } catch (\Throwable $e) {
                 Log::warning('infra digest email failed', ['user_id' => $userId, 'email' => $email, 'error' => $e->getMessage()]);

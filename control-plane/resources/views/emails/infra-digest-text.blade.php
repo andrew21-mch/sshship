@@ -1,3 +1,6 @@
+@php $name = isset($recipientName) ? trim((string) $recipientName) : ''; @endphp
+Hello {{ $name !== '' ? $name : 'there' }},
+
 Infra alerts summary — sshship.cloud
 Generated: {{ $generatedAt }}
 

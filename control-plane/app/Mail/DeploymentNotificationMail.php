@@ -18,6 +18,7 @@ class DeploymentNotificationMail extends Mailable
         public Project $project,
         public Deployment $deployment,
         public bool $success,
+        public ?string $recipientName = null,
     ) {}
 
     public function envelope(): Envelope
@@ -33,6 +34,9 @@ class DeploymentNotificationMail extends Mailable
         return new Content(
             html: 'emails.deployment-notification',
             text: 'emails.deployment-notification-text',
+            with: [
+                'recipientName' => $this->recipientName,
+            ],
         );
     }
 }

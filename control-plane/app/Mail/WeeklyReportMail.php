@@ -23,6 +23,7 @@ class WeeklyReportMail extends Mailable
     public function __construct(
         public string $subjectLine,
         public array $report,
+        public ?string $recipientName = null,
     ) {}
 
     public function envelope(): Envelope
@@ -35,6 +36,11 @@ class WeeklyReportMail extends Mailable
         return new Content(
             html: 'emails.weekly-report',
             text: 'emails.weekly-report-text',
+            with: [
+                'recipientName' => $this->recipientName,
+                'subject' => $this->subjectLine,
+                'preheader' => 'Your weekly monitoring and deploy summary.',
+            ],
         );
     }
 }

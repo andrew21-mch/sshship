@@ -18,6 +18,7 @@ class TeamInvitationMail extends Mailable
         public Team $team,
         public TeamMember $member,
         public string $roleLabel,
+        public ?string $recipientName = null,
     ) {}
 
     public function envelope(): Envelope
@@ -32,6 +33,9 @@ class TeamInvitationMail extends Mailable
         return new Content(
             html: 'emails.team-invitation',
             text: 'emails.team-invitation-text',
+            with: [
+                'recipientName' => $this->recipientName,
+            ],
         );
     }
 }

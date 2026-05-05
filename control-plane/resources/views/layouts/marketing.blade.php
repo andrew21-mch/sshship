@@ -3,63 +3,28 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    @php
-        $gaMeasurementId = (string) config('stackpilot.marketing.google_analytics_measurement_id', '');
-    @endphp
-    @if($gaMeasurementId !== '')
-        <script async src="https://www.googletagmanager.com/gtag/js?id={{ urlencode($gaMeasurementId) }}"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', @json($gaMeasurementId));
-        </script>
-    @endif
 
     @php
-        $appName = (string) config('app.name', 'sshship');
         $sectionTitle = trim((string) $__env->yieldContent('title'));
         $sectionDescription = trim((string) $__env->yieldContent('description'));
-        $ogImageSection = trim((string) $__env->yieldContent('og_image'));
 
         $baseTitle = $sectionTitle !== '' ? $sectionTitle : trim((string) ($title ?? ''));
         $baseDescription = $sectionDescription !== '' ? $sectionDescription : (string) ($description ?? '');
 
-        if ($baseTitle === '') {
-            $pageTitle = $appName.' — VPS monitoring, deploys & alerts over SSH';
-        } else {
-            $lowerTitle = mb_strtolower($baseTitle);
-            $lowerName = mb_strtolower($appName);
-            $pageTitle = str_contains($lowerTitle, $lowerName) ? $baseTitle : $baseTitle.' | '.$appName;
-        }
-
+        $pageTitle = trim($baseTitle . ' – ' . config('app.name', 'sshship'), ' –');
         $pageDescription = $baseDescription !== ''
             ? $baseDescription
-            : 'Monitor your VPS, run Git or .zip deploys, and get alerts from sshship — a hosted dashboard for metrics, logs, and SSH automation. Your workloads stay on your servers.';
+            : 'sshship monitors your VPS and runs your deploys: metrics, alerts, logs, and Git or .zip pipelines — connect over SSH; your workloads stay on your servers.';
         $canonical = $canonical ?? url()->current();
-        $ogImageUrl = $ogImageSection !== ''
-            ? (str_starts_with($ogImageSection, 'http://') || str_starts_with($ogImageSection, 'https://')
-                ? $ogImageSection
-                : url($ogImageSection))
-            : url(asset('brand/sshship-mark.svg'));
     @endphp
 
     <title>{{ $pageTitle }}</title>
     <meta name="description" content="{{ $pageDescription }}">
-    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
-    <meta name="theme-color" content="#020617">
     <link rel="canonical" href="{{ $canonical }}">
-    <meta property="og:site_name" content="{{ $appName }}">
     <meta property="og:title" content="{{ $pageTitle }}">
     <meta property="og:description" content="{{ $pageDescription }}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ $canonical }}">
-    <meta property="og:image" content="{{ $ogImageUrl }}">
-    <meta property="og:locale" content="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{{ $pageTitle }}">
-    <meta name="twitter:description" content="{{ $pageDescription }}">
-    <meta name="twitter:image" content="{{ $ogImageUrl }}">
 
     {{-- Structured data (helps Google understand site + can enable sitelinks) --}}
     <script type="application/ld+json">

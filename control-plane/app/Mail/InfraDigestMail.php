@@ -18,6 +18,7 @@ class InfraDigestMail extends Mailable
     public function __construct(
         public string $generatedAt,
         public array $items,
+        public ?string $recipientName = null,
     ) {}
 
     public function envelope(): Envelope
@@ -32,6 +33,11 @@ class InfraDigestMail extends Mailable
         return new Content(
             html: 'emails.infra-digest',
             text: 'emails.infra-digest-text',
+            with: [
+                'recipientName' => $this->recipientName,
+                'subject' => '⚠ sshship infra alerts summary',
+                'preheader' => 'Infra alerts grouped by server.',
+            ],
         );
     }
 }

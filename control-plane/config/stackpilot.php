@@ -109,17 +109,4 @@ return [
         'fx_usd_url' => env('FX_USD_URL', 'https://open.er-api.com/v6/latest/USD'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Public marketing site (layout + analytics)
-    |--------------------------------------------------------------------------
-    |
-    | Google Analytics 4 measurement ID (G-XXXXXXXX). Leave empty to disable gtag
-    | on marketing pages. Self-hosters should set their own ID or leave unset.
-    |
-    */
-    'marketing' => [
-        'google_analytics_measurement_id' => env('GOOGLE_ANALYTICS_MEASUREMENT_ID', ''),
-    ],
-
 ];

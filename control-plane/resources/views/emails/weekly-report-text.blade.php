@@ -1,3 +1,6 @@
+@php $name = isset($recipientName) ? trim((string) $recipientName) : ''; @endphp
+Hello {{ $name !== '' ? $name : 'there' }},
+
 sshship weekly report
 
 Range: {{ $report['range']['since'] ?? '' }} → {{ $report['range']['until'] ?? '' }}
