@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\DatabaseBackup;
 use App\Models\Project;
+use App\Models\StorageService;
 use App\Services\ServerService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Http\Request;
@@ -16,10 +17,21 @@ class DatabaseBackupController extends Controller
     {
         abort_if($project->user_id !== $request->user()->id, 404);
 
+        $user            = $request->user();
+        $storageServices = StorageService::query()
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id)
+                  ->orWhere('team_id', $user->current_team_id);
+            })
+            ->where('status', 'active')
+            ->with('buckets')
+            ->get();
+
         return view('backups.index', [
-            'title'   => 'DB Backups — '.$project->name,
-            'project' => $project->loadMissing('server'),
-            'backups' => $project->databaseBackups()->latest()->get(),
+            'title'           => 'DB Backups — '.$project->name,
+            'project'         => $project->loadMissing('server'),
+            'backups'         => $project->databaseBackups()->latest()->get(),
+            'storageServices' => $storageServices,
         ]);
     }
 
@@ -36,12 +48,14 @@ class DatabaseBackupController extends Controller
             'db_user'      => ['nullable', 'string', 'max:100'],
             'db_password'  => ['nullable', 'string', 'max:500'],
             'schedule'     => ['required', 'string', 'max:100'],
-            'storage_type' => ['required', 'in:server,s3'],
-            'storage_path' => ['required', 'string', 'max:500'],
-            's3_bucket'    => ['nullable', 'string', 'max:200'],
-            's3_region'    => ['nullable', 'string', 'max:50'],
-            's3_key'       => ['nullable', 'string', 'max:500'],
-            's3_secret'    => ['nullable', 'string', 'max:500'],
+            'storage_type'       => ['required', 'in:server,s3,storage_service'],
+            'storage_path'       => ['required', 'string', 'max:500'],
+            's3_bucket'          => ['nullable', 'string', 'max:200'],
+            's3_region'          => ['nullable', 'string', 'max:50'],
+            's3_key'             => ['nullable', 'string', 'max:500'],
+            's3_secret'          => ['nullable', 'string', 'max:500'],
+            's3_endpoint'        => ['nullable', 'string', 'max:500'],
+            'storage_service_id' => ['nullable', 'integer'],
         ]);
 
         $project->databaseBackups()->create($data + ['enabled' => true]);
@@ -63,9 +77,11 @@ class DatabaseBackupController extends Controller
             'db_user'      => ['nullable', 'string'],
             'db_password'  => ['nullable', 'string'],
             'schedule'     => ['required', 'string'],
-            'storage_type' => ['required', 'in:server,s3'],
-            'storage_path' => ['required', 'string'],
-            'enabled'      => ['boolean'],
+            'storage_type'       => ['required', 'in:server,s3,storage_service'],
+            'storage_path'       => ['required', 'string'],
+            'storage_service_id' => ['nullable', 'integer'],
+            's3_bucket'          => ['nullable', 'string'],
+            'enabled'            => ['boolean'],
         ]);
 
         $backup->update($data);

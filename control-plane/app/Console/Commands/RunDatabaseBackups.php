@@ -17,7 +17,7 @@ class RunDatabaseBackups extends Command
     {
         $now = now();
 
-        $query = DatabaseBackup::query()->where('enabled', true)->with('project.server');
+        $query = DatabaseBackup::query()->where('enabled', true)->with('project.server', 'storageService');
         if ($id = $this->option('backup')) {
             $query->where('id', $id);
         }
@@ -104,21 +104,44 @@ class RunDatabaseBackups extends Command
         };
 
         $s3Upload = '';
-        if ($backup->storage_type === 's3' && $backup->s3_bucket) {
-            $key    = $backup->s3_key ?? '';
-            $secret = $backup->s3_secret ?? '';
-            $region = $backup->s3_region ?? 'us-east-1';
-            $bucket = $backup->s3_bucket;
+        $usesS3   = $backup->storage_type === 's3' || $backup->storage_type === 'storage_service';
+
+        if ($usesS3 && $backup->s3_bucket) {
+            // When using a StackPilot storage service, pull credentials from it
+            if ($backup->storage_type === 'storage_service' && $backup->storageService) {
+                $svc    = $backup->storageService;
+                $key    = $svc->access_key ?? '';
+                $secret = $svc->secret_key ?? '';
+                $region = 'us-east-1';
+                $bucket = $backup->s3_bucket;
+                $endpoint = rtrim($svc->endpoint_url ?? '', '/');
+            } else {
+                $key      = $backup->s3_key ?? '';
+                $secret   = $backup->s3_secret ?? '';
+                $region   = $backup->s3_region ?? 'us-east-1';
+                $bucket   = $backup->s3_bucket;
+                $endpoint = $backup->s3_endpoint ? rtrim($backup->s3_endpoint, '/') : '';
+            }
+
+            // Path-style URL for MinIO / custom endpoint; virtual-hosted for AWS
+            if ($endpoint !== '') {
+                $uploadUrl = "{$endpoint}/{$bucket}/{$safeName}_{$date}.gz";
+                $hostHeader = parse_url($endpoint, PHP_URL_HOST) . ':' . (parse_url($endpoint, PHP_URL_PORT) ?? '');
+                $resource   = "/{$bucket}/{$safeName}_{$date}.gz";
+            } else {
+                $uploadUrl  = "https://{$bucket}.s3.{$region}.amazonaws.com/{$safeName}_{$date}.gz";
+                $hostHeader = "{$bucket}.s3.{$region}.amazonaws.com";
+                $resource   = "/{$bucket}/{$safeName}_{$date}.gz";
+            }
+
             $s3Upload = <<<BASH
 
-# Upload to S3 using curl (no aws CLI needed)
-TIMESTAMP=\$(date +%s)
+# Upload to S3-compatible storage using curl
 CONTENT_TYPE="application/octet-stream"
 DATE=\$(date -u +"%a, %d %b %Y %T GMT")
-RESOURCE="/{$bucket}/{$safeName}_{$date}.gz"
-SIGN=\$(echo -en "PUT\n\n\${CONTENT_TYPE}\n\${DATE}\n\${RESOURCE}" | openssl sha1 -hmac "{$secret}" -binary | base64)
-curl -sS -X PUT "https://{$bucket}.s3.{$region}.amazonaws.com/{$safeName}_{$date}.gz" \
-  -H "Host: {$bucket}.s3.{$region}.amazonaws.com" \
+SIGN=\$(echo -en "PUT\n\n\${CONTENT_TYPE}\n\${DATE}\n{$resource}" | openssl sha1 -hmac "{$secret}" -binary | base64)
+curl -sS -X PUT "{$uploadUrl}" \
+  -H "Host: {$hostHeader}" \
   -H "Date: \${DATE}" \
   -H "Content-Type: \${CONTENT_TYPE}" \
   -H "Authorization: AWS {$key}:\${SIGN}" \

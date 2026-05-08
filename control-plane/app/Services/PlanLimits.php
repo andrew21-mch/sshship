@@ -37,6 +37,7 @@ class PlanLimits
         'multi_server'   => [false, false, true, true],
         'environments'   => [false, false, true, true],
         'db_backups'     => [false, false, true, true],
+        'object_storage' => [false, false, true, true],
         'migration'      => [false, false, true, true],
         'audit_log'      => [false, false, true, true],
         'audit_export'   => [false, false, false, true],

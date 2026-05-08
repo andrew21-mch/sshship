@@ -12,7 +12,8 @@ class DatabaseBackup extends Model
         'project_id', 'name', 'db_type', 'db_host', 'db_port', 'db_name',
         'db_user', 'db_password', 'schedule', 'enabled',
         'storage_type', 'storage_path',
-        's3_bucket', 's3_region', 's3_key', 's3_secret',
+        's3_bucket', 's3_region', 's3_key', 's3_secret', 's3_endpoint',
+        'storage_service_id',
         'last_run_at', 'last_status', 'last_file', 'last_size_bytes', 'last_output',
     ];
 
@@ -32,6 +33,11 @@ class DatabaseBackup extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function storageService(): BelongsTo
+    {
+        return $this->belongsTo(StorageService::class);
     }
 
     public function lastSizeHuman(): string

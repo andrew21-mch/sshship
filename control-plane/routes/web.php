@@ -33,6 +33,7 @@ use App\Http\Controllers\Dashboard\DatabaseMigrationWebController;
 use App\Http\Controllers\Dashboard\StatusPagesController;
 use App\Http\Controllers\Dashboard\SupportTicketController;
 use App\Http\Controllers\Dashboard\UptimeChecksController;
+use App\Http\Controllers\Dashboard\StorageServiceController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\SupportCannedReplyController;
@@ -237,6 +238,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put(   'projects/{project}/environments/{environment}',        [ProjectEnvironmentController::class, 'update'])->name('environments.update');
         Route::delete('projects/{project}/environments/{environment}',        [ProjectEnvironmentController::class, 'destroy'])->name('environments.destroy');
         Route::post(  'projects/{project}/environments/{environment}/deploy', [ProjectEnvironmentController::class, 'deploy'])->name('environments.deploy');
+    });
+
+    // Object storage (pro+)
+    Route::middleware('plan:object_storage')->group(function () {
+        Route::get(   'storage',                                                    [StorageServiceController::class, 'index'])->name('storage.index');
+        Route::get(   'storage/create',                                             [StorageServiceController::class, 'create'])->name('storage.create');
+        Route::post(  'storage',                                                    [StorageServiceController::class, 'store'])->name('storage.store');
+        Route::get(   'storage/{storageService}',                                   [StorageServiceController::class, 'show'])->name('storage.show');
+        Route::post(  'storage/{storageService}/reprovision',                       [StorageServiceController::class, 'reprovision'])->name('storage.reprovision');
+        Route::delete('storage/{storageService}',                                   [StorageServiceController::class, 'destroy'])->name('storage.destroy');
+        Route::post(  'storage/{storageService}/buckets',                           [StorageServiceController::class, 'bucketsStore'])->name('storage.buckets.store');
+        Route::delete('storage/{storageService}/buckets/{bucket}',                  [StorageServiceController::class, 'bucketsDestroy'])->name('storage.buckets.destroy');
     });
 
     // Database backups (pro+)

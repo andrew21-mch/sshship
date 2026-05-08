@@ -76,6 +76,10 @@ class AuditLog extends Model
             return [$p?->user_id, $p?->team_id];
         }
 
+        if ($subject instanceof StorageService) {
+            return [$subject->user_id, $subject->team_id];
+        }
+
         if ($subject instanceof ServerAlertRule) {
             $subject->loadMissing('server');
             $s = $subject->server;

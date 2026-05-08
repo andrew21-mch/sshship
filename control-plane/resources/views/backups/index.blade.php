@@ -93,25 +93,35 @@
             {{-- Storage --}}
             <div class="border-t border-slate-800 pt-4 space-y-3">
                 <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Storage</p>
-                <div class="flex gap-4">
+                <div class="flex flex-wrap gap-4">
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="radio" name="storage_type" value="server" checked
-                               onchange="document.getElementById('s3-fields').classList.add('hidden')"
+                               onchange="onStorageTypeChange('server')"
                                class="text-emerald-500">
                         <span class="text-sm text-slate-300">Save on server</span>
                     </label>
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="radio" name="storage_type" value="s3"
-                               onchange="document.getElementById('s3-fields').classList.remove('hidden')"
+                               onchange="onStorageTypeChange('s3')"
                                class="text-emerald-500">
                         <span class="text-sm text-slate-300">Upload to S3</span>
                     </label>
+                    @if (isset($storageServices) && $storageServices->isNotEmpty())
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="storage_type" value="storage_service"
+                               onchange="onStorageTypeChange('storage_service')"
+                               class="text-emerald-500">
+                        <span class="text-sm text-slate-300">StackPilot Storage</span>
+                        <span class="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] text-emerald-400 font-medium">New</span>
+                    </label>
+                    @endif
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Backup directory on server</label>
                     <input name="storage_path" type="text" value="/var/backups/stackpilot"
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
                 </div>
+                {{-- External S3 fields --}}
                 <div id="s3-fields" class="hidden grid md:grid-cols-2 gap-4">
                     <div class="space-y-1.5">
                         <label class="text-xs font-medium text-slate-300">S3 Bucket</label>
@@ -134,6 +144,36 @@
                                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 transition">
                     </div>
                 </div>
+
+                {{-- StackPilot Storage Service fields --}}
+                @if (isset($storageServices) && $storageServices->isNotEmpty())
+                <div id="storage-service-fields" class="hidden space-y-3">
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-medium text-slate-300">Storage service</label>
+                            <select name="storage_service_id" id="storage-service-select"
+                                    onchange="onStorageServiceSelect(this.value)"
+                                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                                <option value="">— pick a service —</option>
+                                @foreach ($storageServices as $svc)
+                                    <option value="{{ $svc->id }}"
+                                            data-buckets="{{ $svc->buckets->pluck('name')->implode(',') }}">
+                                        {{ $svc->name }} ({{ $svc->endpoint_url }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-medium text-slate-300">Bucket</label>
+                            <select name="s3_bucket" id="storage-service-bucket"
+                                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                                <option value="">— pick a service first —</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500">Credentials are pulled automatically from the storage service.</p>
+                </div>
+                @endif
             </div>
 
             <div class="flex gap-3 pt-1">
@@ -281,6 +321,27 @@
 
 <script>
 const CSRF = document.querySelector('meta[name=csrf-token]')?.content ?? '{{ csrf_token() }}';
+
+function onStorageTypeChange(type) {
+    document.getElementById('s3-fields')?.classList.add('hidden');
+    document.getElementById('storage-service-fields')?.classList.add('hidden');
+    if (type === 's3') document.getElementById('s3-fields')?.classList.remove('hidden');
+    if (type === 'storage_service') document.getElementById('storage-service-fields')?.classList.remove('hidden');
+}
+
+function onStorageServiceSelect(svcId) {
+    const sel = document.getElementById('storage-service-select');
+    const opt = sel?.querySelector(`option[value="${svcId}"]`);
+    const bucketSel = document.getElementById('storage-service-bucket');
+    if (!bucketSel) return;
+    bucketSel.innerHTML = '<option value="">— pick a bucket —</option>';
+    const buckets = (opt?.dataset.buckets ?? '').split(',').filter(Boolean);
+    for (const b of buckets) {
+        const o = document.createElement('option');
+        o.value = o.textContent = b;
+        bucketSel.appendChild(o);
+    }
+}
 
 // Update port default when db type changes
 document.getElementById('db-type')?.addEventListener('change', function() {
