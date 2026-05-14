@@ -194,19 +194,17 @@
                     Workloads run <strong class="text-slate-200">on the VPS you connect</strong> — we don’t host your application data or runtime on our side.
                 </p>
 
-                <dl class="mt-8 space-y-5">
+                <dl class="mt-8">
                     @foreach([
                         ['Health you can see', 'Resource metrics and optional log alerts surface issues early — with Slack, Discord, or email when something crosses the line.'],
                         ['One pipeline for Git and uploads', 'Prepare on your server, then run your build commands in order — same flow whether you use Git or a .zip.'],
                         ['Reliable runs & full logs', 'Deploys are tracked end-to-end; stdout and stderr are saved so you can audit what shipped and when.'],
                     ] as [$title, $desc])
-                    <div class="flex gap-3">
-                        <span class="mt-0.5 flex-shrink-0 h-5 w-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px]">✓</span>
-                        <div>
-                            <dt class="text-sm font-medium text-slate-200">{{ $title }}</dt>
-                            <dd class="mt-0.5 text-sm text-slate-400">{{ $desc }}</dd>
-                        </div>
-                    </div>
+                    <dt class="flex gap-3 text-sm font-medium text-slate-200 {{ $loop->first ? '' : 'mt-5' }}">
+                        <span class="mt-0.5 flex-shrink-0 h-5 w-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px]" aria-hidden="true">✓</span>
+                        <span>{{ $title }}</span>
+                    </dt>
+                    <dd class="mt-0.5 pl-8 text-sm text-slate-400">{{ $desc }}</dd>
                     @endforeach
                 </dl>
 
