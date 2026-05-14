@@ -265,9 +265,15 @@
                         </td>
                         <td class="px-4 py-3.5">
                             @if ($backup->last_status === 'success')
-                                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-xs text-emerald-400">✓ Success</span>
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-xs text-emerald-400">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                                    Success
+                                </span>
                             @elseif ($backup->last_status === 'failed')
-                                <span class="inline-flex items-center gap-1 rounded-full bg-red-500/10 border border-red-500/30 px-2 py-0.5 text-xs text-red-400">✗ Failed</span>
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 border border-red-500/30 px-2 py-0.5 text-xs text-red-400">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-red-400" aria-hidden="true"></span>
+                                    Failed
+                                </span>
                             @else
                                 <span class="text-xs text-slate-600">Never run</span>
                             @endif
@@ -276,18 +282,21 @@
                             <div class="flex items-center justify-end gap-2">
                                 <button type="button"
                                         onclick="toggleFiles({{ $backup->id }})"
-                                        class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
-                                    📁 Files
+                                        class="inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-3.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 9v.75m18 3v.75a2.25 2.25 0 0 1-2.25 2.25h-5.379a1.5 1.5 0 0 1-1.06-.44l-2.122-2.12m0 0-1.94 1.939a1.5 1.5 0 0 0 0 2.122l1.939 1.94"/></svg>
+                                    Files
                                 </button>
                                 @if($server)
                                     <a href="{{ route('servers.files', ['server' => $server->id, 'path' => $backup->storage_path]) }}"
-                                       class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
-                                        Open folder ↗
+                                       class="inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                                        Open folder
+                                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"/></svg>
                                     </a>
                                 @endif
                                 <button type="button" onclick="runBackup({{ $backup->id }}, this)"
-                                        class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
-                                    ▶ Run now
+                                        class="inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653v12.694c0 .54.59.87 1.06.607l10.11-5.673a.75.75 0 0 0 0-1.32L6.31 5.045a.75.75 0 0 0-1.06.608Z"/></svg>
+                                    Run now
                                 </button>
                                 <form method="POST" action="{{ str_replace('__ID__', (string) $backup->id, $backupRoutes['destroy']) }}"
                                       onsubmit="return confirm('Delete this backup config?')" class="inline">
@@ -347,7 +356,9 @@
     <div id="backup-toast" class="hidden fixed bottom-6 right-6 z-50 w-96 rounded-xl border border-slate-700 bg-slate-900 shadow-2xl p-4 space-y-2">
         <div class="flex items-center justify-between">
             <p id="backup-toast-title" class="text-sm font-semibold text-slate-200">Running…</p>
-            <button onclick="document.getElementById('backup-toast').classList.add('hidden')" class="text-slate-500 hover:text-slate-300">✕</button>
+            <button type="button" onclick="document.getElementById('backup-toast').classList.add('hidden')" class="text-slate-500 hover:text-slate-300" aria-label="Close">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+            </button>
         </div>
         <pre id="backup-toast-output" class="text-xs font-mono text-slate-400 bg-slate-950 rounded p-2 max-h-40 overflow-y-auto whitespace-pre-wrap"></pre>
     </div>
@@ -406,12 +417,12 @@ async function runBackup(id, btn) {
         const url = @json($backupRoutes['run_now']).replace('__ID__', id);
         const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' } });
         const data = await res.json();
-        title.textContent = data.ok ? `✓ Backup complete · ${data.size ?? ''}` : '✗ Backup failed';
+        title.textContent = data.ok ? `Backup complete${data.size ? ' · ' + data.size : ''}` : 'Backup failed';
         title.className = 'text-sm font-semibold ' + (data.ok ? 'text-emerald-400' : 'text-red-400');
         output.textContent = data.output || data.error || '(no output)';
         if (data.ok) setTimeout(() => location.reload(), 3000);
     } catch (e) {
-        title.textContent = '✗ Error';
+        title.textContent = 'Error';
         output.textContent = e.message;
     }
     btn.disabled = false;
