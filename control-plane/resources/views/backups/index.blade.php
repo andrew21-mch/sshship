@@ -1,10 +1,16 @@
 @extends('layouts.app')
-@section('title', 'DB Backups — '.$project->name)
+@section('title', $title)
 
 @section('breadcrumb')
-    <a href="{{ route('projects.index') }}" class="text-sm text-slate-500 hover:text-slate-300">Projects</a>
-    <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-    <a href="{{ route('projects.show', $project) }}" class="text-sm text-slate-500 hover:text-slate-300">{{ $project->name }}</a>
+    @if (($scope ?? 'project') === 'server')
+        <a href="{{ route('servers.index') }}" class="text-sm text-slate-500 hover:text-slate-300">Servers</a>
+        <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+        <a href="{{ route('servers.show', $server) }}" class="text-sm text-slate-500 hover:text-slate-300">{{ $server->name }}</a>
+    @else
+        <a href="{{ route('projects.index') }}" class="text-sm text-slate-500 hover:text-slate-300">Projects</a>
+        <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+        <a href="{{ route('projects.show', $project) }}" class="text-sm text-slate-500 hover:text-slate-300">{{ $project->name }}</a>
+    @endif
     <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
     <span class="text-sm text-slate-400">DB Backups</span>
 @endsection
@@ -15,7 +21,13 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Database Backups</h1>
-            <p class="mt-1 text-sm text-slate-400">Scheduled SSH database dumps — MySQL, PostgreSQL, or SQLite. Stored on the server or uploaded to S3.</p>
+            <p class="mt-1 text-sm text-slate-400">
+                @if (($scope ?? 'project') === 'server')
+                    Protect databases on this VPS before you import or deploy the app in sshship. Dumps run over SSH and stay on the server unless you choose S3.
+                @else
+                    Scheduled SSH database dumps — MySQL, PostgreSQL, or SQLite. Stored on the server or uploaded to S3.
+                @endif
+            </p>
         </div>
         <button onclick="document.getElementById('new-backup-form').classList.toggle('hidden')"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
@@ -34,8 +46,25 @@
     {{-- New backup form --}}
     <div id="new-backup-form" class="hidden rounded-xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
         <h2 class="text-sm font-semibold text-slate-200">New backup configuration</h2>
-        <form method="POST" action="{{ route('backups.store', $project) }}" class="space-y-4">
+        <form method="POST" action="{{ $backupRoutes['store'] }}" class="space-y-4">
             @csrf
+            @if (($scope ?? 'project') === 'server' && $inspectAppUrl)
+                <div class="rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-3">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-300">Detect from app folder</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Read a local <code class="text-slate-400">.env</code> on this server and prefill database settings. No deploy project is required.</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="detect-app-path" type="text" placeholder="/var/www/myapp"
+                               class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                        <button type="button" onclick="detectBackupDb()"
+                                class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+                            Detect database
+                        </button>
+                    </div>
+                    <p id="detect-app-status" class="hidden text-xs"></p>
+                </div>
+            @endif
             <div class="grid md:grid-cols-2 gap-4">
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Name</label>
@@ -215,6 +244,12 @@
                                 <div>
                                     <p class="font-medium text-slate-200">{{ $backup->name }}</p>
                                     <p class="text-[10px] text-slate-500">{{ strtoupper($backup->storage_type) }} · {{ $backup->lastSizeHuman() }}</p>
+                                    @if ($backup->storage_type === 'server' && $backup->last_status === 'success' && $backup->last_file)
+                                        <a href="{{ str_replace('__ID__', (string) $backup->id, $backupRoutes['download']) }}?path={{ urlencode((string) $backup->last_file) }}"
+                                           class="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors">
+                                            Download latest
+                                        </a>
+                                    @endif
                                 </div>
                             </div>
                         </td>
@@ -244,8 +279,8 @@
                                         class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
                                     📁 Files
                                 </button>
-                                @if($project->server)
-                                    <a href="{{ route('servers.files', ['server' => $project->server->id, 'path' => $backup->storage_path]) }}"
+                                @if($server)
+                                    <a href="{{ route('servers.files', ['server' => $server->id, 'path' => $backup->storage_path]) }}"
                                        class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
                                         Open folder ↗
                                     </a>
@@ -254,7 +289,7 @@
                                         class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
                                     ▶ Run now
                                 </button>
-                                <form method="POST" action="{{ route('backups.destroy', [$project, $backup]) }}"
+                                <form method="POST" action="{{ str_replace('__ID__', (string) $backup->id, $backupRoutes['destroy']) }}"
                                       onsubmit="return confirm('Delete this backup config?')" class="inline">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-red-400 hover:border-red-500/40 transition-colors">
@@ -281,7 +316,7 @@
                                 <div class="mt-3">
                                     @if($backup->storage_type === 's3')
                                         <p class="text-xs text-slate-400">S3 listing is not enabled yet on this instance.</p>
-                                    @elseif(! $project->server)
+                                    @elseif(! $server)
                                         <p class="text-xs text-slate-400">No server is attached to this project.</p>
                                     @else
                                         <div id="files-loading-{{ $backup->id }}" class="text-xs text-slate-500">Loading…</div>
@@ -368,7 +403,7 @@ async function runBackup(id, btn) {
     toast.classList.remove('hidden');
 
     try {
-        const url = '{{ route('backups.run-now', [$project, '__ID__']) }}'.replace('__ID__', id);
+        const url = @json($backupRoutes['run_now']).replace('__ID__', id);
         const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' } });
         const data = await res.json();
         title.textContent = data.ok ? `✓ Backup complete · ${data.size ?? ''}` : '✗ Backup failed';
@@ -383,9 +418,9 @@ async function runBackup(id, btn) {
     btn.textContent = orig;
 }
 
-const BACKUP_SERVER_ID = {{ (int) ($project->server?->id ?? 0) }};
-const FILES_LIST_URL = {{ $project->server ? json_encode(route('servers.files.list', $project->server)) : '""' }};
-const FILES_DOWNLOAD_URL = {{ $project->server ? json_encode(route('servers.files.download', $project->server)) : '""' }};
+const BACKUP_FILES_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['files'])]));
+const BACKUP_DOWNLOAD_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['download'])]));
+const INSPECT_APP_URL = @json($inspectAppUrl);
 
 function humanBytes(bytes) {
     const b = Number(bytes || 0);
@@ -418,34 +453,33 @@ async function loadFiles(id) {
     body.innerHTML = '';
 
     const storagePath = document.querySelector('#files-row-' + id + ' .font-mono')?.textContent?.trim() || '';
-    if (!FILES_LIST_URL || !storagePath) {
+    const listUrl = BACKUP_FILES_URL[id];
+    if (!listUrl) {
         loading.textContent = 'File listing is not available.';
         return;
     }
 
     try {
-        const url = new URL(FILES_LIST_URL, window.location.origin);
-        url.searchParams.set('path', storagePath);
-        const r = await fetch(url.toString(), { headers: { 'Accept': 'application/json' }});
+        const r = await fetch(listUrl, { headers: { 'Accept': 'application/json' }});
         const j = await r.json();
         if (!r.ok || !j.ok) {
             throw new Error(j.message || 'Could not list directory.');
         }
 
-        const items = Array.isArray(j.items) ? j.items : [];
-        // Show only backup archives
+        const items = Array.isArray(j.items) ? j.items : (Array.isArray(j.entries) ? j.entries : []);
         const files = items
-            .filter(it => it && it.type === 'file' && typeof it.name === 'string' && it.name.endsWith('.gz'))
-            .sort((a,b) => (b.mtime || 0) - (a.mtime || 0));
+            .filter(it => it && (it.type === 'file' || it.type === 'f') && typeof it.name === 'string' && it.name.endsWith('.gz'))
+            .sort((a,b) => String(b.name || '').localeCompare(String(a.name || '')));
 
         if (!files.length) {
-            loading.textContent = 'No backup files found in this folder.';
+            loading.textContent = 'No backup files found in this folder yet. Run a backup first, then refresh this list.';
             return;
         }
 
+        const downloadBase = BACKUP_DOWNLOAD_URL[id];
         for (const f of files) {
             const fullPath = storagePath.endsWith('/') ? (storagePath + f.name) : (storagePath + '/' + f.name);
-            const dl = new URL(FILES_DOWNLOAD_URL, window.location.origin);
+            const dl = new URL(downloadBase, window.location.origin);
             dl.searchParams.set('path', fullPath);
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -469,6 +503,66 @@ async function loadFiles(id) {
         loading.classList.add('hidden');
         errEl.textContent = e.message || 'Failed to list files.';
         errEl.classList.remove('hidden');
+    }
+}
+
+async function detectBackupDb() {
+    const pathInput = document.getElementById('detect-app-path');
+    const statusEl = document.getElementById('detect-app-status');
+    if (!pathInput || !statusEl || !INSPECT_APP_URL) return;
+
+    const path = pathInput.value.trim();
+    if (!path) {
+        statusEl.textContent = 'Enter the app folder path on this server.';
+        statusEl.className = 'text-xs text-red-400';
+        statusEl.classList.remove('hidden');
+        return;
+    }
+
+    statusEl.textContent = 'Reading .env on the server…';
+    statusEl.className = 'text-xs text-slate-400';
+    statusEl.classList.remove('hidden');
+
+    try {
+        const url = new URL(INSPECT_APP_URL, window.location.origin);
+        url.searchParams.set('path', path);
+        const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.message || 'Could not inspect that folder.');
+        }
+
+        const db = data.db || {};
+        if (!db.engine || db.engine === 'mongo') {
+            statusEl.textContent = 'No local MySQL or PostgreSQL database was found in .env for that folder.';
+            statusEl.className = 'text-xs text-amber-300';
+            return;
+        }
+
+        const typeEl = document.getElementById('db-type');
+        const portEl = document.getElementById('db-port');
+        const nameInput = document.querySelector('input[name="db_name"]');
+        const hostInput = document.querySelector('input[name="db_host"]');
+        const userInput = document.querySelector('input[name="db_user"]');
+        const passInput = document.querySelector('input[name="db_password"]');
+        const nameField = document.querySelector('input[name="name"]');
+
+        if (typeEl) typeEl.value = db.engine === 'postgres' ? 'postgres' : 'mysql';
+        if (typeEl) typeEl.dispatchEvent(new Event('change'));
+        if (portEl && db.port) portEl.value = String(db.port);
+        if (hostInput && db.host) hostInput.value = db.host;
+        if (nameInput && db.name) nameInput.value = db.name;
+        if (userInput && db.user) userInput.value = db.user;
+        if (passInput && db.password) passInput.value = db.password;
+        if (nameField && !nameField.value && db.name) {
+            nameField.value = `${db.name} backup`;
+        }
+
+        statusEl.textContent = `Detected ${db.engine} database “${db.name || 'database'}” from .env. Review the fields, then save.`;
+        statusEl.className = 'text-xs text-emerald-400';
+    } catch (e) {
+        statusEl.textContent = e.message || 'Detection failed.';
+        statusEl.className = 'text-xs text-red-400';
     }
 }
 </script>

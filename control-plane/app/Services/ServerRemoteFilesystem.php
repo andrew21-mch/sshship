@@ -72,9 +72,9 @@ class ServerRemoteFilesystem
     /**
      * @return array{ok: bool, entries?: list<array{type: string, name: string, size: int}>, message?: string}
      */
-    public function listDirectory(Server $server, string $absolutePath): array
+    public function listDirectory(Server $server, string $absolutePath, ?array $roots = null): array
     {
-        $roots = $this->rootsOrFail();
+        $roots = $roots ?? $this->rootsOrFail();
         $pathB64 = base64_encode($this->validateRequestPath($absolutePath));
         $rootsB64 = base64_encode($this->rootsPayloadForRemote($roots));
 
@@ -105,10 +105,10 @@ BASH;
     /**
      * @return array{ok: bool, content?: string, binary?: bool, message?: string}
      */
-    public function readFile(Server $server, string $absolutePath): array
+    public function readFile(Server $server, string $absolutePath, ?int $maxBytes = null, ?array $roots = null): array
     {
-        $roots = $this->rootsOrFail();
-        $max = (int) config('server_remote_files.max_read_bytes', 524_288);
+        $roots = $roots ?? $this->rootsOrFail();
+        $max = $maxBytes ?? (int) config('server_remote_files.max_read_bytes', 524_288);
         $pathB64 = base64_encode($this->validateRequestPath($absolutePath));
         $rootsB64 = base64_encode($this->rootsPayloadForRemote($roots));
 

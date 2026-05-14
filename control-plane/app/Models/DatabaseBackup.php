@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class DatabaseBackup extends Model
 {
     protected $fillable = [
-        'project_id', 'name', 'db_type', 'db_host', 'db_port', 'db_name',
+        'project_id', 'server_id', 'name', 'db_type', 'db_host', 'db_port', 'db_name',
         'db_user', 'db_password', 'schedule', 'enabled',
         'storage_type', 'storage_path',
         's3_bucket', 's3_region', 's3_key', 's3_secret', 's3_endpoint',
@@ -33,6 +33,18 @@ class DatabaseBackup extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function server(): BelongsTo
+    {
+        return $this->belongsTo(Server::class);
+    }
+
+    public function targetServer(): ?Server
+    {
+        $this->loadMissing('server', 'project.server');
+
+        return $this->server ?? $this->project?->server;
     }
 
     public function storageService(): BelongsTo

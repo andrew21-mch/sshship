@@ -259,6 +259,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put(   'projects/{project}/backups/{backup}',                  [DatabaseBackupController::class, 'update'])->name('backups.update');
         Route::delete('projects/{project}/backups/{backup}',                  [DatabaseBackupController::class, 'destroy'])->name('backups.destroy');
         Route::post(  'projects/{project}/backups/{backup}/run-now',          [DatabaseBackupController::class, 'runNow'])->name('backups.run-now');
+        Route::get(   'projects/{project}/backups/{backup}/files',            [DatabaseBackupController::class, 'files'])->name('backups.files');
+        Route::get(   'projects/{project}/backups/{backup}/files/download',  [DatabaseBackupController::class, 'downloadFile'])->name('backups.files.download');
+        Route::get(   'servers/{server}/backups',                            [DatabaseBackupController::class, 'serverIndex'])->name('servers.backups.index');
+        Route::post(  'servers/{server}/backups',                            [DatabaseBackupController::class, 'serverStore'])->name('servers.backups.store');
+        Route::put(   'servers/{server}/backups/{backup}',                   [DatabaseBackupController::class, 'serverUpdate'])->name('servers.backups.update');
+        Route::delete('servers/{server}/backups/{backup}',                   [DatabaseBackupController::class, 'serverDestroy'])->name('servers.backups.destroy');
+        Route::post(  'servers/{server}/backups/{backup}/run-now',           [DatabaseBackupController::class, 'serverRunNow'])->name('servers.backups.run-now');
+        Route::get(   'servers/{server}/backups/{backup}/files',             [DatabaseBackupController::class, 'serverFiles'])->name('servers.backups.files');
+        Route::get(   'servers/{server}/backups/{backup}/files/download',    [DatabaseBackupController::class, 'serverDownloadFile'])->name('servers.backups.files.download');
     });
 
     // Compliance scanning (pro+)

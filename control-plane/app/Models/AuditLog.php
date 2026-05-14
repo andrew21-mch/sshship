@@ -70,10 +70,11 @@ class AuditLog extends Model
         }
 
         if ($subject instanceof DatabaseBackup) {
-            $subject->loadMissing('project');
+            $subject->loadMissing('project', 'server');
             $p = $subject->project;
+            $s = $subject->server ?? $p?->server;
 
-            return [$p?->user_id, $p?->team_id];
+            return [$s?->user_id ?? $p?->user_id, $s?->team_id ?? $p?->team_id];
         }
 
         if ($subject instanceof StorageService) {

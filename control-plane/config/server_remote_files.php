@@ -22,6 +22,8 @@ return [
 
     'max_read_bytes' => max(1024, (int) env('SERVER_REMOTE_FILE_MAX_READ', 524_288)),
 
+    'max_backup_download_bytes' => max(1048576, (int) env('SERVER_REMOTE_FILE_MAX_BACKUP_DOWNLOAD_BYTES', 536_870_912)),
+
     'max_write_bytes' => max(1024, (int) env('SERVER_REMOTE_FILE_MAX_WRITE', 524_288)),
 
     /*

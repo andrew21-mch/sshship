@@ -311,6 +311,20 @@
     </div>
     @endif
 
+    @if($limits->can('db_backups'))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-sm font-semibold text-slate-200">Database backups</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Back up databases on this VPS even before the app is imported or deployed in sshship.</p>
+        </div>
+        <a href="{{ route('servers.backups.index', $server) }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+            Manage backups
+            <span class="rounded-full bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-400">{{ $server->databaseBackups()->whereNull('project_id')->count() }}</span>
+        </a>
+    </div>
+    @endif
+
     {{-- Projects on this server --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5">

@@ -17,7 +17,7 @@ class RunDatabaseBackups extends Command
     {
         $now = now();
 
-        $query = DatabaseBackup::query()->where('enabled', true)->with('project.server', 'storageService');
+        $query = DatabaseBackup::query()->where('enabled', true)->with('project.server', 'server', 'storageService');
         if ($id = $this->option('backup')) {
             $query->where('id', $id);
         }
@@ -41,7 +41,7 @@ class RunDatabaseBackups extends Command
                 }
             }
 
-            $server = $backup->project?->server;
+            $server = $backup->targetServer();
             if (! $server) {
                 continue;
             }

@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\DatabaseBackup;
 use App\Models\Project;
+use App\Models\Server;
 use App\Models\StorageService;
+use App\Services\ServerRemoteFilesystem;
 use App\Services\ServerService;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DatabaseBackupController extends Controller
 {
@@ -17,37 +20,194 @@ class DatabaseBackupController extends Controller
     {
         abort_if($project->user_id !== $request->user()->id, 404);
 
-        $user            = $request->user();
+        return $this->renderIndex(
+            $request,
+            $project->loadMissing('server'),
+            $project->databaseBackups()->latest()->get(),
+            $this->projectRoutes($project),
+        );
+    }
+
+    public function serverIndex(Request $request, Server $server)
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        return $this->renderIndex(
+            $request,
+            null,
+            $server->databaseBackups()->whereNull('project_id')->latest()->get(),
+            $this->serverRoutes($server),
+            $server,
+        );
+    }
+
+  public function store(Request $request, Project $project)
+    {
+        abort_if($project->user_id !== $request->user()->id, 404);
+
+        $data = $this->validatedBackupData($request);
+        $project->databaseBackups()->create($data + [
+            'enabled'   => true,
+            'server_id' => $project->server_id,
+        ]);
+
+        return back()->with('status', 'Backup configuration saved.');
+    }
+
+    public function serverStore(Request $request, Server $server)
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $this->validatedBackupData($request);
+        $server->databaseBackups()->create($data + ['enabled' => true]);
+
+        return back()->with('status', 'Backup configuration saved.');
+    }
+
+    public function update(Request $request, Project $project, DatabaseBackup $backup)
+    {
+        $this->authorizeProjectBackup($request, $project, $backup);
+
+        $backup->update($this->validatedBackupData($request, true));
+
+        return back()->with('status', 'Backup updated.');
+    }
+
+    public function serverUpdate(Request $request, Server $server, DatabaseBackup $backup)
+    {
+        $this->authorizeServerBackup($request, $server, $backup);
+
+        $backup->update($this->validatedBackupData($request, true));
+
+        return back()->with('status', 'Backup updated.');
+    }
+
+    public function destroy(Request $request, Project $project, DatabaseBackup $backup)
+    {
+        $this->authorizeProjectBackup($request, $project, $backup);
+
+        $backup->delete();
+
+        return back()->with('status', 'Backup deleted.');
+    }
+
+    public function serverDestroy(Request $request, Server $server, DatabaseBackup $backup)
+    {
+        $this->authorizeServerBackup($request, $server, $backup);
+
+        $backup->delete();
+
+        return back()->with('status', 'Backup deleted.');
+    }
+
+    public function runNow(Request $request, Project $project, DatabaseBackup $backup)
+    {
+        $this->authorizeProjectBackup($request, $project, $backup);
+
+        return $this->runBackupNow($request, $backup);
+    }
+
+    public function serverRunNow(Request $request, Server $server, DatabaseBackup $backup)
+    {
+        $this->authorizeServerBackup($request, $server, $backup);
+
+        return $this->runBackupNow($request, $backup);
+    }
+
+    public function files(Request $request, Project $project, DatabaseBackup $backup, ServerRemoteFilesystem $fs)
+    {
+        $this->authorizeProjectBackup($request, $project, $backup);
+
+        return $this->backupFilesResponse($backup, $fs);
+    }
+
+    public function serverFiles(Request $request, Server $server, DatabaseBackup $backup, ServerRemoteFilesystem $fs)
+    {
+        $this->authorizeServerBackup($request, $server, $backup);
+
+        return $this->backupFilesResponse($backup, $fs);
+    }
+
+    public function downloadFile(Request $request, Project $project, DatabaseBackup $backup, ServerRemoteFilesystem $fs): StreamedResponse|\Illuminate\Http\Response
+    {
+        $this->authorizeProjectBackup($request, $project, $backup);
+
+        return $this->downloadBackupFile($request, $backup, $fs);
+    }
+
+    public function serverDownloadFile(Request $request, Server $server, DatabaseBackup $backup, ServerRemoteFilesystem $fs): StreamedResponse|\Illuminate\Http\Response
+    {
+        $this->authorizeServerBackup($request, $server, $backup);
+
+        return $this->downloadBackupFile($request, $backup, $fs);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, DatabaseBackup>|\Illuminate\Database\Eloquent\Collection<int, DatabaseBackup>  $backups
+     * @param  array<string, string>  $routes
+     */
+    private function renderIndex(Request $request, ?Project $project, $backups, array $routes, ?Server $server = null)
+    {
+        $user = $request->user();
         $storageServices = StorageService::query()
             ->where(function ($q) use ($user) {
                 $q->where('user_id', $user->id)
-                  ->orWhere('team_id', $user->current_team_id);
+                    ->orWhere('team_id', $user->current_team_id);
             })
             ->where('status', 'active')
             ->with('buckets')
             ->get();
 
+        $activeServer = $server ?? $project?->server;
+
         return view('backups.index', [
-            'title'           => 'DB Backups — '.$project->name,
-            'project'         => $project->loadMissing('server'),
-            'backups'         => $project->databaseBackups()->latest()->get(),
+            'title'           => $server ? 'DB Backups — '.$server->name : 'DB Backups — '.$project->name,
+            'scope'           => $server ? 'server' : 'project',
+            'project'         => $project,
+            'server'          => $activeServer,
+            'backups'         => $backups,
             'storageServices' => $storageServices,
+            'backupRoutes'    => $routes,
+            'inspectAppUrl'   => $activeServer ? route('servers.inspect-app', $activeServer) : null,
         ]);
     }
 
-    public function store(Request $request, Project $project)
+    /** @return array<string, string> */
+    private function projectRoutes(Project $project): array
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        return [
+            'store'     => route('backups.store', $project),
+            'run_now'   => route('backups.run-now', [$project, '__ID__']),
+            'files'     => route('backups.files', [$project, '__ID__']),
+            'download'  => route('backups.files.download', [$project, '__ID__']),
+            'destroy'   => route('backups.destroy', [$project, '__ID__']),
+        ];
+    }
 
-        $data = $request->validate([
-            'name'         => ['required', 'string', 'max:100'],
-            'db_type'      => ['required', 'in:mysql,mariadb,postgres,sqlite'],
-            'db_host'      => ['required', 'string', 'max:255'],
-            'db_port'      => ['required', 'string', 'max:10'],
-            'db_name'      => ['required', 'string', 'max:255'],
-            'db_user'      => ['nullable', 'string', 'max:100'],
-            'db_password'  => ['nullable', 'string', 'max:500'],
-            'schedule'     => ['required', 'string', 'max:100'],
+    /** @return array<string, string> */
+    private function serverRoutes(Server $server): array
+    {
+        return [
+            'store'     => route('servers.backups.store', $server),
+            'run_now'   => route('servers.backups.run-now', [$server, '__ID__']),
+            'files'     => route('servers.backups.files', [$server, '__ID__']),
+            'download'  => route('servers.backups.files.download', [$server, '__ID__']),
+            'destroy'   => route('servers.backups.destroy', [$server, '__ID__']),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedBackupData(Request $request, bool $updating = false): array
+    {
+        $rules = [
+            'name'               => ['required', 'string', 'max:100'],
+            'db_type'            => ['required', 'in:mysql,mariadb,postgres,sqlite'],
+            'db_host'            => ['required', 'string', 'max:255'],
+            'db_port'            => ['required', 'string', 'max:10'],
+            'db_name'            => ['required', 'string', 'max:255'],
+            'db_user'            => ['nullable', 'string', 'max:100'],
+            'db_password'        => ['nullable', 'string', 'max:500'],
+            'schedule'           => ['required', 'string', 'max:100'],
             'storage_type'       => ['required', 'in:server,s3,storage_service'],
             'storage_path'       => ['required', 'string', 'max:500'],
             's3_bucket'          => ['nullable', 'string', 'max:200'],
@@ -56,55 +216,31 @@ class DatabaseBackupController extends Controller
             's3_secret'          => ['nullable', 'string', 'max:500'],
             's3_endpoint'        => ['nullable', 'string', 'max:500'],
             'storage_service_id' => ['nullable', 'integer'],
-        ]);
+        ];
 
-        $project->databaseBackups()->create($data + ['enabled' => true]);
+        if ($updating) {
+            $rules['enabled'] = ['boolean'];
+        }
 
-        return back()->with('status', 'Backup configuration saved.');
+        return $request->validate($rules);
     }
 
-    public function update(Request $request, Project $project, DatabaseBackup $backup)
+    private function authorizeProjectBackup(Request $request, Project $project, DatabaseBackup $backup): void
     {
         abort_if($project->user_id !== $request->user()->id, 404);
         abort_if($backup->project_id !== $project->id, 404);
-
-        $data = $request->validate([
-            'name'         => ['required', 'string', 'max:100'],
-            'db_type'      => ['required', 'in:mysql,mariadb,postgres,sqlite'],
-            'db_host'      => ['required', 'string'],
-            'db_port'      => ['required', 'string'],
-            'db_name'      => ['required', 'string'],
-            'db_user'      => ['nullable', 'string'],
-            'db_password'  => ['nullable', 'string'],
-            'schedule'     => ['required', 'string'],
-            'storage_type'       => ['required', 'in:server,s3,storage_service'],
-            'storage_path'       => ['required', 'string'],
-            'storage_service_id' => ['nullable', 'integer'],
-            's3_bucket'          => ['nullable', 'string'],
-            'enabled'            => ['boolean'],
-        ]);
-
-        $backup->update($data);
-        return back()->with('status', 'Backup updated.');
     }
 
-    public function destroy(Request $request, Project $project, DatabaseBackup $backup)
+    private function authorizeServerBackup(Request $request, Server $server, DatabaseBackup $backup): void
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
-        abort_if($backup->project_id !== $project->id, 404);
-
-        $backup->delete();
-        return back()->with('status', 'Backup deleted.');
+        abort_if($server->user_id !== $request->user()->id, 404);
+        abort_if($backup->server_id !== $server->id, 404);
+        abort_if($backup->project_id !== null, 404);
     }
 
-    public function runNow(Request $request, Project $project, DatabaseBackup $backup, ServerService $serverService)
+    private function runBackupNow(Request $request, DatabaseBackup $backup)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
-        abort_if($backup->project_id !== $project->id, 404);
-
         try {
-            $command = app(\App\Console\Commands\RunDatabaseBackups::class);
-            // Trigger via artisan programmatically
             Artisan::call('db-backups:run', ['--backup' => $backup->id]);
             $backup->refresh();
             AuditLog::record('database_backup.run_now', $backup, [
@@ -120,5 +256,119 @@ class DatabaseBackupController extends Controller
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
         }
+    }
+
+    private function backupFilesResponse(DatabaseBackup $backup, ServerRemoteFilesystem $fs)
+    {
+        $server = $backup->targetServer();
+        if (! $server) {
+            return response()->json(['ok' => false, 'message' => 'No server is attached to this backup.'], 422);
+        }
+        if ($backup->storage_type !== 'server') {
+            return response()->json(['ok' => false, 'message' => 'Only server-stored backups can be listed here.'], 422);
+        }
+
+        $dir = $this->backupDirectory($backup);
+        try {
+            $result = $fs->listDirectory($server, $dir, $this->backupRoots($backup));
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json($result, 422);
+        }
+
+        $entries = array_values(array_filter(
+            $result['entries'] ?? [],
+            static fn (array $entry): bool => ($entry['type'] ?? '') === 'f'
+                && is_string($entry['name'] ?? null)
+                && str_ends_with($entry['name'], '.gz')
+        ));
+        usort($entries, static fn (array $a, array $b): int => strcasecmp($b['name'] ?? '', $a['name'] ?? ''));
+
+        return response()->json([
+            'ok'      => true,
+            'path'    => $dir,
+            'entries' => $entries,
+            'items'   => $entries,
+        ]);
+    }
+
+    private function downloadBackupFile(Request $request, DatabaseBackup $backup, ServerRemoteFilesystem $fs): StreamedResponse|\Illuminate\Http\Response
+    {
+        $server = $backup->targetServer();
+        if (! $server) {
+            return response('No server is attached to this backup.', 422);
+        }
+        if ($backup->storage_type !== 'server') {
+            return response('Only server-stored backups can be downloaded here.', 422);
+        }
+
+        $path = $this->resolveBackupFilePath(
+            $backup,
+            is_string($request->query('path')) ? (string) $request->query('path') : ''
+        );
+        if ($path === null) {
+            return response('Backup file not found.', 404);
+        }
+
+        $maxBytes = (int) config('server_remote_files.max_backup_download_bytes', 536_870_912);
+        try {
+            $result = $fs->readFile($server, $path, $maxBytes, $this->backupRoots($backup));
+        } catch (\Throwable $e) {
+            return response($e->getMessage(), 422);
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            $message = $result['message'] ?? 'Could not read backup file.';
+            if ($message === 'File is too large to load in the editor.') {
+                $message = 'Backup file exceeds the maximum download size for this instance.';
+            }
+
+            return response($message, 422);
+        }
+
+        $binary = (bool) ($result['binary'] ?? false);
+        $payload = (string) ($result['content'] ?? '');
+        $raw = $binary ? (base64_decode($payload, true) ?: '') : $payload;
+        if ($binary && $raw === '' && $payload !== '') {
+            return response('Could not decode backup file.', 422);
+        }
+
+        $filename = basename($path);
+        if ($filename === '' || $filename === '/') {
+            $filename = 'backup.sql.gz';
+        }
+
+        return response()->streamDownload(
+            static function () use ($raw): void {
+                echo $raw;
+            },
+            $filename,
+            ['Content-Type' => 'application/gzip']
+        );
+    }
+
+    /** @return list<string> */
+    private function backupRoots(DatabaseBackup $backup): array
+    {
+        return [$this->backupDirectory($backup)];
+    }
+
+    private function backupDirectory(DatabaseBackup $backup): string
+    {
+        return ServerRemoteFilesystem::normalizePathString($backup->storage_path);
+    }
+
+    private function resolveBackupFilePath(DatabaseBackup $backup, string $requestedPath): ?string
+    {
+        $base = $this->backupDirectory($backup);
+        $path = ServerRemoteFilesystem::normalizePathString($requestedPath !== '' ? $requestedPath : (string) ($backup->last_file ?? ''));
+        if ($path === '/' || ! ServerRemoteFilesystem::pathMatchesAllowedRoot($path, $base) || ! str_ends_with($path, '.gz')) {
+            return null;
+        }
+
+        return $path;
     }
 }

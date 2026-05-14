@@ -47,6 +47,11 @@ class Server extends Model
         return $this->hasMany(Project::class);
     }
 
+    public function databaseBackups(): HasMany
+    {
+        return $this->hasMany(DatabaseBackup::class);
+    }
+
     public function metrics(): HasMany
     {
         return $this->hasMany(ServerMetric::class)->orderByDesc('recorded_at');
