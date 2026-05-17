@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\CronJob;
 use App\Services\ServerService;
-use Dragonmantank\Cron\CronExpression;
+use Cron\CronExpression;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -26,22 +26,24 @@ class RunCronJobs extends Command
         foreach ($jobs as $job) {
             try {
                 $cron = new CronExpression($job->schedule);
-            } catch (\Throwable) {
-                Log::warning("CronJob #{$job->id} has invalid schedule: {$job->schedule}");
+            } catch (\Throwable $e) {
+                Log::warning("CronJob #{$job->id} has invalid schedule: {$job->schedule}", [
+                    'error' => $e->getMessage(),
+                ]);
                 continue;
             }
 
-            // Skip if not due yet (last_run_at within the current minute window)
             if ($job->last_run_at && $job->last_run_at->gte($now->copy()->startOfMinute())) {
                 continue;
             }
 
-            if (! $cron->isDue($now->toDateTimeString())) {
+            if (! $cron->isDue($now, config('app.timezone', 'UTC'))) {
                 continue;
             }
 
             $server = $job->project?->server;
             if (! $server) {
+                Log::warning("CronJob #{$job->id} skipped: project has no server.");
                 continue;
             }
 

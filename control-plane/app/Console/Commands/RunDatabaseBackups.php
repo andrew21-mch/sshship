@@ -3,8 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\DatabaseBackup;
+use App\Services\NotificationService;
 use App\Services\ServerService;
-use Dragonmantank\Cron\CronExpression;
+use Cron\CronExpression;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -13,7 +14,7 @@ class RunDatabaseBackups extends Command
     protected $signature   = 'db-backups:run {--backup= : Run a specific backup ID}';
     protected $description = 'Run scheduled database backups via SSH.';
 
-    public function handle(ServerService $serverService): int
+    public function handle(ServerService $serverService, NotificationService $notifications): int
     {
         $now = now();
 
@@ -26,23 +27,28 @@ class RunDatabaseBackups extends Command
         $ran = 0;
 
         foreach ($backups as $backup) {
-            // Only run if due (skip if already ran this minute)
             if (! $this->option('backup')) {
                 try {
                     $cron = new CronExpression($backup->schedule);
-                } catch (\Throwable) {
+                } catch (\Throwable $e) {
+                    Log::warning("DB backup #{$backup->id} has invalid schedule: {$backup->schedule}", [
+                        'error' => $e->getMessage(),
+                    ]);
                     continue;
                 }
-                if ($backup->last_run_at && $backup->last_run_at->gte($now->copy()->startOfMinute())) {
+
+                if ($this->alreadyRanCurrentCronSlot($backup, $cron, $now)) {
                     continue;
                 }
-                if (! $cron->isDue($now->toDateTimeString())) {
+
+                if (! $cron->isDue($now, $this->scheduleTimezone())) {
                     continue;
                 }
             }
 
             $server = $backup->targetServer();
             if (! $server) {
+                Log::warning("DB backup #{$backup->id} skipped: no server attached.");
                 continue;
             }
 
@@ -70,6 +76,7 @@ class RunDatabaseBackups extends Command
                     'last_size_bytes' => $sizeBytes,
                     'last_output'     => substr($output, 0, 4000),
                 ]);
+                $notifications->notifyDatabaseBackup($backup->fresh());
 
                 $status = $result['ok'] ? '[ok]' : '[FAIL]';
                 $this->line("  {$status} #{$backup->id} {$backup->name}");
@@ -81,6 +88,7 @@ class RunDatabaseBackups extends Command
                     'last_status'  => 'failed',
                     'last_output'  => $e->getMessage(),
                 ]);
+                $notifications->notifyDatabaseBackup($backup->fresh());
             }
         }
 
@@ -187,5 +195,27 @@ BASH;
 FILE="{$file}.sqlite.gz"
 gzip -c {$b->db_name} > "\${FILE}"
 BASH;
+    }
+
+    private function scheduleTimezone(): string
+    {
+        return (string) config('app.timezone', 'UTC');
+    }
+
+    private function alreadyRanCurrentCronSlot(DatabaseBackup $backup, CronExpression $cron, \Carbon\Carbon $now): bool
+    {
+        if (! $backup->last_run_at) {
+            return false;
+        }
+
+        try {
+            $slot = \Carbon\Carbon::instance(
+                $cron->getPreviousRunDate($now, 0, true, $this->scheduleTimezone())
+            );
+        } catch (\Throwable) {
+            return $backup->last_run_at->gte($now->copy()->startOfMinute());
+        }
+
+        return $backup->last_run_at->gte($slot);
     }
 }

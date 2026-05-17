@@ -14,6 +14,7 @@ class DatabaseBackup extends Model
         'storage_type', 'storage_path',
         's3_bucket', 's3_region', 's3_key', 's3_secret', 's3_endpoint',
         'storage_service_id',
+        'notify_on_success', 'notify_on_failure', 'notify_email',
         'last_run_at', 'last_status', 'last_file', 'last_size_bytes', 'last_output',
     ];
 
@@ -23,6 +24,8 @@ class DatabaseBackup extends Model
     {
         return [
             'enabled'         => 'boolean',
+            'notify_on_success' => 'boolean',
+            'notify_on_failure' => 'boolean',
             'last_run_at'     => 'datetime',
             'db_password'     => SecretsEncrypted::class,
             's3_key'          => SecretsEncrypted::class,
@@ -47,6 +50,26 @@ class DatabaseBackup extends Model
         return $this->server ?? $this->project?->server;
     }
 
+    public function owner(): ?User
+    {
+        $this->loadMissing('project.user', 'server.user');
+
+        return $this->project?->user ?? $this->server?->user;
+    }
+
+    public function dashboardUrl(): string
+    {
+        $this->loadMissing('project', 'server');
+        if ($this->project_id && $this->project) {
+            return route('backups.index', $this->project);
+        }
+        if ($this->server_id && $this->server) {
+            return route('servers.backups.index', $this->server);
+        }
+
+        return url('/dashboard');
+    }
+
     public function storageService(): BelongsTo
     {
         return $this->belongsTo(StorageService::class);
@@ -65,5 +88,17 @@ class DatabaseBackup extends Model
             $bytes /= 1024;
         }
         return round($bytes, 1).' TB';
+    }
+
+    public function nextRunAt(): ?\Carbon\Carbon
+    {
+        try {
+            $cron = new \Cron\CronExpression($this->schedule);
+            $next = $cron->getNextRunDate(now(), 0, false, config('app.timezone', 'UTC'));
+
+            return \Carbon\Carbon::instance($next);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

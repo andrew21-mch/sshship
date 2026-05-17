@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Mail\DatabaseBackupNotificationMail;
+use App\Mail\DeploymentNotificationMail;
+use App\Models\DatabaseBackup;
 use App\Models\Deployment;
 use App\Models\Project;
-use App\Mail\DeploymentNotificationMail;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -27,6 +29,39 @@ class NotificationService
         $this->sendEmail($project, $deployment, $success);
         $this->sendSlack($project, $deployment, $success);
         $this->sendDiscord($project, $deployment, $success);
+    }
+
+    public function notifyDatabaseBackup(DatabaseBackup $backup): void
+    {
+        $backup->loadMissing('project.user', 'project.server', 'server.user');
+        $success = $backup->last_status === 'success';
+
+        if ($success && ! $backup->notify_on_success) {
+            return;
+        }
+        if (! $success && ! $backup->notify_on_failure) {
+            return;
+        }
+
+        $emails = array_filter([
+            $backup->notify_email,
+            $backup->project?->notify_email,
+            $backup->owner()?->email,
+        ]);
+
+        if ($emails === []) {
+            return;
+        }
+
+        try {
+            foreach (array_unique($emails) as $email) {
+                $owner = $backup->owner();
+                $name = ($owner && $owner->email === $email) ? $owner->name : null;
+                Mail::to($email)->send(new DatabaseBackupNotificationMail($backup, $success, $name));
+            }
+        } catch (\Throwable $e) {
+            Log::warning("Notification email failed for database backup #{$backup->id}: {$e->getMessage()}");
+        }
     }
 
     private function sendEmail(Project $project, Deployment $deployment, bool $success): void

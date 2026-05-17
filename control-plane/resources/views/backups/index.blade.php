@@ -205,6 +205,25 @@
                 @endif
             </div>
 
+            <div class="border-t border-slate-800 pt-4 space-y-3">
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Email notifications</p>
+                <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="notify_on_success" value="1" checked class="text-emerald-500">
+                        <span class="text-sm text-slate-300">Email when backup succeeds</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="notify_on_failure" value="1" checked class="text-emerald-500">
+                        <span class="text-sm text-slate-300">Email when backup fails</span>
+                    </label>
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">Notification email</label>
+                    <input name="notify_email" type="email" placeholder="Optional — defaults to your account email"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                </div>
+            </div>
+
             <div class="flex gap-3 pt-1">
                 <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Save backup</button>
                 <button type="button" onclick="document.getElementById('new-backup-form').classList.add('hidden')"
@@ -259,6 +278,9 @@
                         </td>
                         <td class="px-4 py-3.5 hidden lg:table-cell text-xs">
                             <code class="text-slate-400">{{ $backup->schedule }}</code>
+                            @if ($next = $backup->nextRunAt())
+                                <p class="text-[10px] text-slate-500 mt-0.5">Next: {{ $next->timezone(config('app.timezone', 'UTC'))->format('M j, H:i T') }} ({{ $next->diffForHumans() }})</p>
+                            @endif
                         </td>
                         <td class="px-4 py-3.5 hidden lg:table-cell text-xs text-slate-500">
                             {{ $backup->last_run_at ? $backup->last_run_at->diffForHumans() : '—' }}

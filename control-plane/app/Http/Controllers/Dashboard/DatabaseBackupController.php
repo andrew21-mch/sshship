@@ -216,13 +216,20 @@ class DatabaseBackupController extends Controller
             's3_secret'          => ['nullable', 'string', 'max:500'],
             's3_endpoint'        => ['nullable', 'string', 'max:500'],
             'storage_service_id' => ['nullable', 'integer'],
+            'notify_on_success'  => ['sometimes', 'boolean'],
+            'notify_on_failure'  => ['sometimes', 'boolean'],
+            'notify_email'       => ['nullable', 'email', 'max:255'],
         ];
 
         if ($updating) {
             $rules['enabled'] = ['boolean'];
         }
 
-        return $request->validate($rules);
+        $data = $request->validate($rules);
+        $data['notify_on_success'] = $request->boolean('notify_on_success', true);
+        $data['notify_on_failure'] = $request->boolean('notify_on_failure', true);
+
+        return $data;
     }
 
     private function authorizeProjectBackup(Request $request, Project $project, DatabaseBackup $backup): void
