@@ -134,6 +134,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return TeamMember::query()
             ->where('team_id', $team->id)
             ->where('user_id', $this->id)
+            ->whereNotNull('accepted_at')
             ->value('role');
     }
 }

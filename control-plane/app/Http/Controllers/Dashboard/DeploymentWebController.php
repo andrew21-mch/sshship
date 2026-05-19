@@ -16,8 +16,10 @@ class DeploymentWebController extends Controller
 
     public function index(Request $request)
     {
+        $access = $this->teamAccess($request);
+
         $deployments = Deployment::query()
-            ->whereHas('project', fn ($q) => $q->where('user_id', $request->user()->id))
+            ->whereHas('project', fn ($q) => $access->constrainProjects($q))
             ->with('project:id,name')
             ->latest('id')
             ->paginate(25);
@@ -30,7 +32,7 @@ class DeploymentWebController extends Controller
 
     public function status(Request $request, Project $project, Deployment $deployment): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if($deployment->project_id !== $project->id, 404);
 
         return response()->json([
@@ -43,22 +45,25 @@ class DeploymentWebController extends Controller
 
     public function show(Request $request, Project $project, Deployment $deployment)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if($deployment->project_id !== $project->id, 404);
 
         $deployment->load('rolledBackTo');
 
+        $access = $this->teamAccess($request);
+
         return view('deployments.show', [
-            'title'      => 'Deployment #'.$deployment->id,
-            'project'    => $project,
-            'deployment' => $deployment,
+            'title'            => 'Deployment #'.$deployment->id,
+            'project'          => $project,
+            'deployment'     => $deployment,
+            'canDeployProject' => $access->canDeployProject($project),
         ]);
     }
 
     /** SSE stream — pushes log + status until deployment finishes */
     public function stream(Request $request, Project $project, Deployment $deployment): StreamedResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if($deployment->project_id !== $project->id, 404);
 
         return response()->stream(function () use ($deployment): void {
@@ -67,13 +72,11 @@ class DeploymentWebController extends Controller
             $maxTicks = 600; // 10 min cap (600 × 1s)
 
             while ($ticks++ < $maxTicks) {
-                // Re-fetch the latest state
                 $deployment->refresh();
 
                 $currentLog = $deployment->log ?? '';
                 $status     = $deployment->status;
 
-                // Always send on first tick or when log changed
                 if ($ticks === 1 || $currentLog !== $lastLog) {
                     $payload = json_encode([
                         'status' => $status,
@@ -86,14 +89,12 @@ class DeploymentWebController extends Controller
                     $lastLog = $currentLog;
                 }
 
-                // Send a keep-alive comment every 15s to prevent proxy timeouts
                 if ($ticks % 15 === 0) {
                     echo ": keep-alive\n\n";
                     ob_flush();
                     flush();
                 }
 
-                // Stop streaming once the deployment reaches a terminal state
                 if (in_array($status, [Deployment::STATUS_SUCCESS, Deployment::STATUS_FAILED, 'cancelled'], true)) {
                     break;
                 }
@@ -103,14 +104,14 @@ class DeploymentWebController extends Controller
         }, 200, [
             'Content-Type'      => 'text/event-stream',
             'Cache-Control'     => 'no-cache',
-            'X-Accel-Buffering' => 'no', // disable nginx buffering
+            'X-Accel-Buffering' => 'no',
             'Connection'        => 'keep-alive',
         ]);
     }
 
     public function rollback(Request $request, Project $project, Deployment $deployment): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
         abort_if($deployment->project_id !== $project->id, 404);
 
         try {

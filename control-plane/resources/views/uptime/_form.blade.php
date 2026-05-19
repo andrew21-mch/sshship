@@ -27,7 +27,8 @@
             </select>
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-300">Attach to server (optional)</label>
+            <label class="block text-xs font-medium text-slate-300">Attach to server (recommended)</label>
+            <p class="mt-1 text-[11px] text-slate-500 leading-relaxed">Checks run from this server’s network. Without it, probes use the StackPilot host and may time out even when your site is up.</p>
             <select name="server_id" class="mt-2 w-full rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm text-slate-200">
                 <option value="">—</option>
                 @foreach ($servers as $s)
@@ -73,8 +74,10 @@
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-300">Timeout (seconds)</label>
-            <input name="timeout_seconds" value="{{ old('timeout_seconds', $check?->timeout_seconds ?? 10) }}"
+            <input name="timeout_seconds" value="{{ old('timeout_seconds', $check?->timeout_seconds ?? 15) }}"
+                   min="5" max="60"
                    class="mt-2 w-full rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm text-slate-200" />
+            <p class="mt-1 text-[11px] text-slate-500">Use 15–30s for slow DNS or distant hosts.</p>
         </div>
     </div>
 

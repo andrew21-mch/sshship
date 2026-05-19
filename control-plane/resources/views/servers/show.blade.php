@@ -24,7 +24,7 @@
         </a>
     @endif
 
-    @if($limits->can('server_files'))
+    @if(($canOperateServer ?? true) && $limits->can('server_files'))
         <a href="{{ route('servers.files', $server) }}"
            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-3.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 9v.75m18 3v.75a2.25 2.25 0 0 1-2.25 2.25h-5.379a1.5 1.5 0 0 1-1.06-.44l-2.122-2.12m0 0-1.94 1.939a1.5 1.5 0 0 0 0 2.122l1.939 1.94"/></svg>
@@ -38,7 +38,7 @@
         </a>
     @endif
 
-    @if($limits->can('ssh_terminal'))
+    @if(($canOperateServer ?? true) && $limits->can('ssh_terminal'))
         <a href="{{ route('servers.terminal', $server) }}"
            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700 transition-colors">
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0 0 21 18V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
@@ -52,7 +52,7 @@
         </a>
     @endif
 
-    @if($limits->can('ssh_terminal'))
+    @if(($canManageServer ?? true) && $limits->can('ssh_terminal'))
         <a href="{{ route('servers.reset', $server) }}"
            class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/10 transition-colors"
            title="Reboot, Docker prune, server status">
@@ -61,10 +61,12 @@
         </a>
     @endif
 
-    <a href="{{ route('servers.edit', $server) }}"
-       class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
-        Edit
-    </a>
+    @if($canManageServer ?? true)
+        <a href="{{ route('servers.edit', $server) }}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+            Edit
+        </a>
+    @endif
 @endsection
 
 @section('content')
@@ -552,12 +554,15 @@
                 <h2 class="text-sm font-semibold text-slate-200">Log alerts</h2>
                 <p class="text-[11px] text-slate-500 mt-0.5">Alert on patterns in Docker, PM2, or systemd logs.</p>
             </div>
+            @if($canManageServer ?? true)
             <button onclick="document.getElementById('new-log-alert-form').classList.toggle('hidden')"
                     class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
                 + Add rule
             </button>
+            @endif
         </div>
 
+        @if($canManageServer ?? true)
         <div id="new-log-alert-form" class="hidden border-b border-slate-800 px-5 py-4 bg-slate-950/30">
             <form method="POST" action="{{ route('log-alerts.store', $server) }}" class="flex flex-wrap items-end gap-3">
                 @csrf
@@ -613,6 +618,7 @@
                 </button>
             </form>
         </div>
+        @endif
 
         @php $logRules = $server->logAlertRules ?? collect(); @endphp
         @if ($logRules->isEmpty())

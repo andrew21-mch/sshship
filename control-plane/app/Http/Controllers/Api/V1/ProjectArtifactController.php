@@ -14,7 +14,7 @@ class ProjectArtifactController extends Controller
 {
     public function store(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
         abort_if($project->deployment_type !== Project::TYPE_UPLOAD, 422);
 
         $maxKb = (int) config('executor.upload_max_kb', 51200);

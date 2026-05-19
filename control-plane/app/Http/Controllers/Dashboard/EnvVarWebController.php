@@ -18,7 +18,7 @@ class EnvVarWebController extends Controller
 
     public function store(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $data = $request->validate([
             'key'   => ['required', 'string', 'max:255', 'regex:/^[A-Z_][A-Z0-9_]*$/i'],
@@ -35,7 +35,7 @@ class EnvVarWebController extends Controller
 
     public function update(Request $request, Project $project, ProjectEnvVar $envVar): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         abort_if($envVar->project_id !== $project->id, 404);
 
         $data = $request->validate([
@@ -49,7 +49,7 @@ class EnvVarWebController extends Controller
 
     public function destroy(Request $request, Project $project, ProjectEnvVar $envVar): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         abort_if($envVar->project_id !== $project->id, 404);
 
         $envVar->delete();
@@ -59,7 +59,7 @@ class EnvVarWebController extends Controller
 
     public function importFromServer(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
 
         $project->loadMissing('server');
         $server = $project->server;

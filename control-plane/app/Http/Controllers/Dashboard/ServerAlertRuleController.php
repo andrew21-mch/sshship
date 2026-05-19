@@ -11,7 +11,7 @@ class ServerAlertRuleController extends Controller
 {
     public function store(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         $data = $request->validate([
             'kind'             => ['nullable', 'in:threshold,rate_of_change'],
@@ -53,7 +53,7 @@ class ServerAlertRuleController extends Controller
 
     public function update(Request $request, Server $server, ServerAlertRule $rule)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
         abort_if($rule->server_id !== $server->id, 404);
 
         $rule->update(['enabled' => ! $rule->enabled]);
@@ -63,7 +63,7 @@ class ServerAlertRuleController extends Controller
 
     public function destroy(Request $request, Server $server, ServerAlertRule $rule)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
         abort_if($rule->server_id !== $server->id, 404);
 
         $rule->delete();

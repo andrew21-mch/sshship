@@ -299,7 +299,7 @@ class ServerFilesController extends Controller
 
     private function authorizeServer(Request $request, Server $server): void
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
     }
 
     /**

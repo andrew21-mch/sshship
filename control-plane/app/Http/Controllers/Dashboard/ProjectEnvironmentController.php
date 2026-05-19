@@ -12,19 +12,19 @@ class ProjectEnvironmentController extends Controller
 {
     public function index(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         return view('environments.index', [
             'title'        => 'Environments — '.$project->name,
             'project'      => $project,
             'environments' => $project->environments()->with('server')->get(),
-            'servers'      => $request->user()->servers()->get(),
+            'servers'      => $this->teamAccess($request)->serversQuery()->get(),
         ]);
     }
 
     public function store(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $data = $request->validate([
             'name'        => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_-]+$/'],
@@ -45,7 +45,7 @@ class ProjectEnvironmentController extends Controller
 
     public function update(Request $request, Project $project, ProjectEnvironment $environment)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         abort_if($environment->project_id !== $project->id, 404);
 
         $data = $request->validate([
@@ -66,7 +66,7 @@ class ProjectEnvironmentController extends Controller
 
     public function destroy(Request $request, Project $project, ProjectEnvironment $environment)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         abort_if($environment->project_id !== $project->id, 404);
 
         $environment->delete();
@@ -76,7 +76,7 @@ class ProjectEnvironmentController extends Controller
 
     public function deploy(Request $request, Project $project, ProjectEnvironment $environment, DeploymentService $deployments)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
         abort_if($environment->project_id !== $project->id, 404);
 
         // Temporarily override project fields with environment values

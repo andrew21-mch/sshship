@@ -17,7 +17,7 @@ class ProjectComplianceController extends Controller
 {
     public function index(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         $limits = PlanLimits::forProject($project);
         if ($limits->cannot('compliance_scanning')) {
@@ -46,7 +46,7 @@ class ProjectComplianceController extends Controller
 
     public function show(Request $request, Project $project, ComplianceScan $scan)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if((int) $scan->project_id !== (int) $project->id, 404);
 
         $limits = PlanLimits::forProject($project);
@@ -69,7 +69,7 @@ class ProjectComplianceController extends Controller
 
     public function run(Request $request, Project $project): RedirectResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
 
         $limits = PlanLimits::forProject($project);
         if ($limits->cannot('compliance_scanning')) {
@@ -91,7 +91,7 @@ class ProjectComplianceController extends Controller
 
     public function exportJson(Request $request, Project $project, ComplianceScan $scan): Response
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if((int) $scan->project_id !== (int) $project->id, 404);
 
         $limits = PlanLimits::forProject($project);
@@ -145,7 +145,7 @@ class ProjectComplianceController extends Controller
 
     public function reportHtml(Request $request, Project $project, ComplianceScan $scan): Response
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if((int) $scan->project_id !== (int) $project->id, 404);
 
         $limits = PlanLimits::forProject($project);
@@ -166,7 +166,7 @@ class ProjectComplianceController extends Controller
 
     public function reportPdf(Request $request, Project $project, ComplianceScan $scan, ComplianceReportPdfRenderer $pdf): Response|StreamedResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if((int) $scan->project_id !== (int) $project->id, 404);
 
         $limits = PlanLimits::forProject($project);

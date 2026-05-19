@@ -19,8 +19,8 @@ class UptimeChecksController extends Controller
     {
         $user = $request->user();
 
-        $checks = UptimeCheck::query()
-            ->where('user_id', $user->id)
+        $checks = $this->teamAccess($request)
+            ->scopeWorkspace(UptimeCheck::query())
             ->with(['server:id,name', 'project:id,name', 'openIncident'])
             ->orderBy('enabled', 'desc')
             ->orderBy('name')
@@ -34,8 +34,10 @@ class UptimeChecksController extends Controller
     public function create(Request $request): View
     {
         $user = $request->user();
-        $servers = Server::query()
-            ->where('user_id', $user->id)
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get(['id', 'name', 'host', 'port']);
 
@@ -48,9 +50,11 @@ class UptimeChecksController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
         $user = $request->user();
         $data = $this->validatedUptimeData($request);
-        $server = $this->resolveServer($user, $data);
+        $server = $this->resolveServer($request, $data);
         $this->assertTargetRules($data, $server);
 
         UptimeCheck::create($this->payloadFromValidated($user, $data, $server));
@@ -60,7 +64,7 @@ class UptimeChecksController extends Controller
 
     public function show(Request $request, UptimeCheck $check): View
     {
-        abort_if($check->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceView($request, $check);
 
         $results = UptimeCheckResult::query()
             ->where('uptime_check_id', $check->id)
@@ -88,10 +92,10 @@ class UptimeChecksController extends Controller
 
     public function edit(Request $request, UptimeCheck $check): View
     {
-        abort_if($check->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceManage($request, $check);
 
-        $servers = Server::query()
-            ->where('user_id', $request->user()->id)
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get(['id', 'name', 'host', 'port']);
 
@@ -103,10 +107,10 @@ class UptimeChecksController extends Controller
 
     public function update(Request $request, UptimeCheck $check): RedirectResponse
     {
-        abort_if($check->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceManage($request, $check);
 
         $data = $this->validatedUptimeData($request);
-        $server = $this->resolveServer($request->user(), $data);
+        $server = $this->resolveServer($request, $data);
         $this->assertTargetRules($data, $server);
 
         $check->update($this->payloadFromValidated($request->user(), $data, $server));
@@ -118,7 +122,7 @@ class UptimeChecksController extends Controller
 
     public function destroy(Request $request, UptimeCheck $check): RedirectResponse
     {
-        abort_if($check->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceManage($request, $check);
 
         $name = $check->name;
         $check->delete();
@@ -154,16 +158,16 @@ class UptimeChecksController extends Controller
         return $data;
     }
 
-    private function resolveServer(\App\Models\User $user, array $data): ?Server
+    private function resolveServer(Request $request, array $data): ?Server
     {
         $serverId = (int) ($data['server_id'] ?? 0);
         if (! $serverId) {
             return null;
         }
 
-        return Server::query()
+        return $this->teamAccess($request)
+            ->serversQuery()
             ->where('id', $serverId)
-            ->where('user_id', $user->id)
             ->firstOrFail();
     }
 

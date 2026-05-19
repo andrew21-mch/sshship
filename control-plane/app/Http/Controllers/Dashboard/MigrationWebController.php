@@ -22,11 +22,11 @@ class MigrationWebController extends Controller
 
     public function create(Request $request, Project $project): View
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         $source = $project->server;
-        $servers = Server::query()
-            ->where('user_id', $request->user()->id)
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get();
 
@@ -39,7 +39,7 @@ class MigrationWebController extends Controller
 
     public function index(Request $request, Project $project): View
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         $items = Migration::query()
             ->where('project_id', $project->id)
@@ -56,7 +56,7 @@ class MigrationWebController extends Controller
 
     public function discoverPaths(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         $source = $project->server;
         abort_if(! $source, 422, 'Project has no source server attached.');
@@ -82,7 +82,7 @@ class MigrationWebController extends Controller
 
     public function store(Request $request, Project $project): RedirectResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
 
         $data = $request->validate([
             'target_server_id' => ['required', 'integer', 'exists:servers,id'],
@@ -101,9 +101,9 @@ class MigrationWebController extends Controller
         $source = $project->server;
         abort_if(! $source, 422, 'Project has no source server attached.');
 
-        $target = Server::query()
+        $target = $this->teamAccess($request)
+            ->serversQuery()
             ->where('id', $data['target_server_id'])
-            ->where('user_id', $request->user()->id)
             ->first();
         abort_if(! $target, 404);
 
@@ -169,7 +169,7 @@ class MigrationWebController extends Controller
 
     public function show(Request $request, Project $project, Migration $migration): View
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if($migration->project_id !== $project->id, 404);
 
         $migration->loadMissing(['sourceServer', 'targetServer']);

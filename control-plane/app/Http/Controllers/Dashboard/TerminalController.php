@@ -13,7 +13,7 @@ class TerminalController extends Controller
     /** Web page — renders the xterm.js terminal for a server */
     public function show(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $executorWsBase = rtrim(config('executor.ws_url', 'ws://127.0.0.1:9090'), '/');
 
@@ -27,7 +27,7 @@ class TerminalController extends Controller
     /** Generate a one-time 60-second terminal token and return it as JSON */
     public function token(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $token = Str::random(48);
 

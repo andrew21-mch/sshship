@@ -17,11 +17,8 @@ class StorageServiceController extends Controller
     public function index(Request $request)
     {
         $user     = $request->user();
-        $services = StorageService::query()
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('team_id', $user->current_team_id);
-            })
+        $services = $this->teamAccess($request)
+            ->scopeWorkspace(StorageService::query())
             ->with('server')
             ->latest()
             ->get();
@@ -35,11 +32,10 @@ class StorageServiceController extends Controller
     public function create(Request $request)
     {
         $user    = $request->user();
-        $servers = Server::query()
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('team_id', $user->current_team_id);
-            })
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get();
 
@@ -51,6 +47,8 @@ class StorageServiceController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
         $user = $request->user();
 
         $data = $request->validate([
@@ -61,13 +59,11 @@ class StorageServiceController extends Controller
             'data_path'    => ['required', 'string', 'max:500'],
         ]);
 
-        // Verify the server belongs to this user/team
-        $server = Server::query()
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('team_id', $user->current_team_id);
-            })
-            ->findOrFail($data['server_id']);
+        $server = $this->teamAccess($request)
+            ->serversQuery()
+            ->where('id', $data['server_id'])
+            ->firstOrFail();
+        abort_unless($this->teamAccess($request)->canManageServer($server), 403);
 
         $service = StorageService::query()->create([
             'user_id'      => $user->id,
@@ -92,7 +88,7 @@ class StorageServiceController extends Controller
 
     public function show(Request $request, StorageService $storageService)
     {
-        $this->authorizeService($request, $storageService);
+        $this->authorizeServiceView($request, $storageService);
 
         $storageService->loadMissing(['server', 'buckets']);
 
@@ -104,7 +100,7 @@ class StorageServiceController extends Controller
 
     public function reprovision(Request $request, StorageService $storageService)
     {
-        $this->authorizeService($request, $storageService);
+        $this->authorizeServiceManage($request, $storageService);
 
         if ($storageService->status === StorageService::STATUS_PROVISIONING) {
             return back()->with('error', 'Provisioning is already in progress.');
@@ -121,7 +117,7 @@ class StorageServiceController extends Controller
 
     public function destroy(Request $request, StorageService $storageService)
     {
-        $this->authorizeService($request, $storageService);
+        $this->authorizeServiceManage($request, $storageService);
 
         AuditLog::record('storage_service.deleted', $storageService, [
             'name'   => $storageService->name,
@@ -138,7 +134,7 @@ class StorageServiceController extends Controller
 
     public function bucketsStore(Request $request, StorageService $storageService, ServerService $serverService)
     {
-        $this->authorizeService($request, $storageService);
+        $this->authorizeServiceManage($request, $storageService);
 
         if (! $storageService->isActive()) {
             return response()->json(['ok' => false, 'error' => 'Storage service is not active.'], 422);
@@ -175,7 +171,7 @@ class StorageServiceController extends Controller
 
     public function bucketsDestroy(Request $request, StorageService $storageService, StorageBucket $bucket, ServerService $serverService)
     {
-        $this->authorizeService($request, $storageService);
+        $this->authorizeServiceManage($request, $storageService);
 
         if ($bucket->storage_service_id !== $storageService->id) {
             abort(404);
@@ -195,13 +191,14 @@ class StorageServiceController extends Controller
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private function authorizeService(Request $request, StorageService $service): void
+    private function authorizeServiceView(Request $request, StorageService $service): void
     {
-        $user = $request->user();
-        $owned = $service->user_id === $user->id
-            || ($user->current_team_id && $service->team_id === $user->current_team_id);
+        $this->authorizeWorkspaceResourceView($request, $service);
+    }
 
-        abort_if(! $owned, 404);
+    private function authorizeServiceManage(Request $request, StorageService $service): void
+    {
+        $this->authorizeWorkspaceResourceManage($request, $service);
     }
 
     private function buildBucketCreateScript(StorageService $service, string $bucket): string

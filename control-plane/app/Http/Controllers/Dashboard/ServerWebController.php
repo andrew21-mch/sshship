@@ -44,8 +44,8 @@ class ServerWebController extends Controller
 
     public function index(Request $request)
     {
-        $items = Server::query()
-            ->where('user_id', $request->user()->id)
+        $items = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->paginate(15);
 
@@ -57,7 +57,7 @@ class ServerWebController extends Controller
 
     public function show(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $server->load(['projects' => fn ($q) => $q->with('deployments', fn ($q) => $q->latest('id')->limit(1))->orderBy('name')]);
 
@@ -75,6 +75,8 @@ class ServerWebController extends Controller
 
         $server->loadMissing(['logAlertRules' => fn ($q) => $q->latest('id')]);
 
+        $access = $this->teamAccess($request);
+
         return view('servers.show', [
             'title'             => $server->name,
             'server'            => $server,
@@ -82,15 +84,18 @@ class ServerWebController extends Controller
             'latestMetric'      => $latestMetric,
             'quickCommandItems' => $this->quickCommands->actionSummaries(),
             'timeline'          => $timeline,
+            'canManageServer'   => $access->canManageServer($server),
+            'canOperateServer'  => $access->canOperateServer($server),
+            'workspaceRole'     => $access->roleForServer($server),
         ]);
     }
 
     public function import(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
-        $targets = Server::query()
-            ->where('user_id', $request->user()->id)
+        $targets = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get();
 
@@ -103,7 +108,7 @@ class ServerWebController extends Controller
 
     public function discoverApps(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $result = $this->appDiscovery->discover($server, 90);
 
@@ -112,7 +117,7 @@ class ServerWebController extends Controller
 
     public function inspectApp(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $validated = $request->validate([
             'path' => ['required', 'string', 'max:2048'],
@@ -145,7 +150,7 @@ class ServerWebController extends Controller
 
     public function nginxSitesJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $result = $this->nginxDiscovery->discoverSites($server, 40);
 
@@ -154,7 +159,7 @@ class ServerWebController extends Controller
 
     public function importStore(Request $request, Server $server): RedirectResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $limits = PlanLimits::for($request->user());
         if (! $limits->canAddProject()) {
@@ -470,7 +475,7 @@ class ServerWebController extends Controller
 
     public function metricsJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $metrics = ServerMetric::where('server_id', $server->id)
             ->orderByDesc('recorded_at')
@@ -504,7 +509,7 @@ class ServerWebController extends Controller
 
     public function collectMetrics(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         try {
             $script = <<<'BASH'
@@ -568,7 +573,7 @@ BASH;
 
     public function dockerContainersJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -611,7 +616,7 @@ BASH;
 
     public function dockerLogsJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $data = $request->validate([
             'container' => ['required', 'string', 'max:200'],
@@ -647,7 +652,7 @@ BASH;
 
     public function dockerLogsDownload(Request $request, Server $server): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $data = $request->validate([
             'container' => ['required', 'string', 'max:200'],
@@ -681,7 +686,7 @@ BASH;
 
     public function dockerStatsJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -722,7 +727,7 @@ BASH;
 
     public function pm2ProcessesJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -778,7 +783,7 @@ BASH;
 
     public function pm2LogsJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $data = $request->validate([
             'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
@@ -810,7 +815,7 @@ BASH;
 
     public function pm2LogsDownload(Request $request, Server $server): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $data = $request->validate([
             'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
@@ -840,7 +845,7 @@ BASH;
 
     public function pm2LogsStream(Request $request, Server $server): StreamedResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $data = $request->validate([
             'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
@@ -901,7 +906,7 @@ BASH;
 
     public function systemdServicesJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -944,7 +949,7 @@ BASH;
 
     public function systemdJournalJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $data = $request->validate([
             'unit' => ['required', 'string', 'max:200'],
@@ -980,7 +985,7 @@ BASH;
 
     public function systemdJournalDownload(Request $request, Server $server): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $data = $request->validate([
             'unit' => ['required', 'string', 'max:200'],
@@ -1014,7 +1019,7 @@ BASH;
 
     public function dockerLogsStream(Request $request, Server $server): StreamedResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $data = $request->validate([
             'container' => ['required', 'string', 'max:200'],
@@ -1062,7 +1067,7 @@ BASH;
 
     public function systemdJournalStream(Request $request, Server $server): StreamedResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $data = $request->validate([
             'unit' => ['required', 'string', 'max:200'],
@@ -1107,6 +1112,8 @@ BASH;
 
     public function create(Request $request)
     {
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
         $limits = PlanLimits::for($request->user());
 
         if (! $limits->canAddServer()) {
@@ -1121,6 +1128,8 @@ BASH;
 
     public function store(StoreServerRequest $request)
     {
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
         $limits = PlanLimits::for($request->user());
 
         if (! $limits->canAddServer()) {
@@ -1136,7 +1145,7 @@ BASH;
 
     public function edit(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         return view('servers.edit', [
             'title' => 'Edit server',
@@ -1146,7 +1155,7 @@ BASH;
 
     public function update(UpdateServerRequest $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         $this->servers->update($server, $request->validated());
 
@@ -1157,7 +1166,7 @@ BASH;
 
     public function testSsh(Request $request, Server $server): \Illuminate\Http\JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         $result = $this->servers->testSsh($server);
 
@@ -1171,7 +1180,7 @@ BASH;
 
     public function quickCommand(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $keys = array_keys(config('server_quick_commands.actions', []));
         $validated = $request->validate([
@@ -1195,7 +1204,7 @@ BASH;
 
     public function suggestPortJson(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $validated = $request->validate([
             'start' => ['sometimes', 'integer', 'min:1', 'max:65535'],
@@ -1258,7 +1267,7 @@ BASH;
 
     public function reset(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         return view('servers.reset', [
             'title'        => 'Reset & maintenance',
@@ -1269,7 +1278,7 @@ BASH;
 
     public function resetRun(Request $request, Server $server): RedirectResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         $keys = array_keys(config('server_reset.actions', []));
         $validated = $request->validate([
@@ -1312,7 +1321,7 @@ BASH;
 
     public function destroy(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         $server->delete();
 

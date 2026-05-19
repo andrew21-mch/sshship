@@ -21,8 +21,8 @@ class DatabaseMigrationWebController extends Controller
 
     public function index(Request $request): View
     {
-        $items = DatabaseMigration::query()
-            ->where('user_id', $request->user()->id)
+        $items = $this->teamAccess($request)
+            ->scopeWorkspace(DatabaseMigration::query())
             ->latest('id')
             ->with(['sourceServer:id,name,host', 'targetServer:id,name,host'])
             ->paginate(20);
@@ -35,8 +35,10 @@ class DatabaseMigrationWebController extends Controller
 
     public function create(Request $request): View
     {
-        $servers = Server::query()
-            ->where('user_id', $request->user()->id)
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get();
 
@@ -48,7 +50,7 @@ class DatabaseMigrationWebController extends Controller
 
     public function listDatabases(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $engine = (string) $request->query('engine', '');
         $result = $this->dbDiscovery->listDatabases($server, $engine);
@@ -58,6 +60,8 @@ class DatabaseMigrationWebController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
         $data = $request->validate([
             'source_server_id' => ['required', 'integer'],
             'target_server_id' => ['required', 'integer', 'different:source_server_id'],
@@ -81,8 +85,10 @@ class DatabaseMigrationWebController extends Controller
             }
         }
 
-        $source = Server::query()->where('user_id', $request->user()->id)->findOrFail((int) $data['source_server_id']);
-        $target = Server::query()->where('user_id', $request->user()->id)->findOrFail((int) $data['target_server_id']);
+        $access = $this->teamAccess($request);
+        $source = $access->serversQuery()->where('id', (int) $data['source_server_id'])->firstOrFail();
+        $target = $access->serversQuery()->where('id', (int) $data['target_server_id'])->firstOrFail();
+        abort_unless($access->canOperateServer($source) && $access->canOperateServer($target), 403);
 
         $mig = DatabaseMigration::create([
             'user_id' => $request->user()->id,
@@ -114,7 +120,7 @@ class DatabaseMigrationWebController extends Controller
 
     public function show(Request $request, DatabaseMigration $dbMigration): View
     {
-        abort_if($dbMigration->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceView($request, $dbMigration);
 
         $dbMigration->loadMissing(['sourceServer', 'targetServer']);
 

@@ -12,7 +12,7 @@ class LogViewerController extends Controller
     /** Render the log viewer page */
     public function show(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         return view('logs.show', [
             'title'  => 'Log viewer — '.$server->name,
@@ -26,7 +26,7 @@ class LogViewerController extends Controller
      */
     public function stream(Request $request, Server $server, ServerService $serverService)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $file  = $request->query('file', '/var/log/syslog');
         $lines = min((int) $request->query('lines', 100), 500);

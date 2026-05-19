@@ -19,8 +19,8 @@ class ServerController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $items = Server::query()
-            ->where('user_id', $request->user()->id)
+        $items = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->paginate(50);
 
@@ -29,6 +29,8 @@ class ServerController extends Controller
 
     public function store(StoreServerRequest $request): JsonResponse
     {
+        abort_unless($this->teamAccess($request)->canCreateInActiveWorkspace(), 403);
+
         $server = $this->servers->create($request->user(), $request->validated());
 
         return response()->json($this->serializeServer($server), 201);
@@ -36,14 +38,14 @@ class ServerController extends Controller
 
     public function show(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         return response()->json($this->serializeServer($server));
     }
 
     public function update(UpdateServerRequest $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         $data = $request->validated();
         $server = $this->servers->update($server, $data);
@@ -53,7 +55,7 @@ class ServerController extends Controller
 
     public function destroy(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
         $server->delete();
 
         return response()->json(null, 204);
@@ -61,7 +63,7 @@ class ServerController extends Controller
 
     public function testSsh(Request $request, Server $server): JsonResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerOperate($request, $server);
 
         $result = $this->servers->testSsh($server);
 

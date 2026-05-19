@@ -12,7 +12,7 @@ class SslController extends Controller
 {
     public function check(Request $request, Project $project, ServerService $serverService)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         $domain = trim($project->nginx_domain ?? '');
         if (! $domain) {
@@ -59,7 +59,7 @@ BASH;
 
     public function renew(Request $request, Project $project, ServerService $serverService)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $domain = trim($project->nginx_domain ?? '');
         $email  = trim($project->ssl_email ?? '');

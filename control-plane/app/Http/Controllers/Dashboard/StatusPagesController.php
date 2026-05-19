@@ -13,8 +13,8 @@ class StatusPagesController extends Controller
 {
     public function index(Request $request)
     {
-        $pages = StatusPage::query()
-            ->where('user_id', $request->user()->id)
+        $pages = $this->teamAccess($request)
+            ->scopeWorkspace(StatusPage::query())
             ->latest('id')
             ->paginate(15);
 
@@ -26,8 +26,10 @@ class StatusPagesController extends Controller
 
     public function create(Request $request)
     {
-        $checks = UptimeCheck::query()
-            ->where('user_id', $request->user()->id)
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
+        $checks = $this->teamAccess($request)
+            ->scopeWorkspace(UptimeCheck::query())
             ->orderBy('name')
             ->get();
 
@@ -39,6 +41,8 @@ class StatusPagesController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'slug' => ['nullable', 'string', 'max:80'],
@@ -74,8 +78,8 @@ class StatusPagesController extends Controller
             ->values()
             ->all();
 
-        $checks = UptimeCheck::query()
-            ->where('user_id', $request->user()->id)
+        $checks = $this->teamAccess($request)
+            ->scopeWorkspace(UptimeCheck::query())
             ->whereIn('id', $checkIds)
             ->pluck('id')
             ->all();
@@ -93,11 +97,11 @@ class StatusPagesController extends Controller
 
     public function edit(Request $request, StatusPage $status_page)
     {
-        abort_if($status_page->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceManage($request, $status_page);
 
         $status_page->load('items.check');
-        $checks = UptimeCheck::query()
-            ->where('user_id', $request->user()->id)
+        $checks = $this->teamAccess($request)
+            ->scopeWorkspace(UptimeCheck::query())
             ->orderBy('name')
             ->get();
 
@@ -110,7 +114,7 @@ class StatusPagesController extends Controller
 
     public function update(Request $request, StatusPage $status_page)
     {
-        abort_if($status_page->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceManage($request, $status_page);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
@@ -131,8 +135,8 @@ class StatusPagesController extends Controller
             ->values()
             ->all();
 
-        $checks = UptimeCheck::query()
-            ->where('user_id', $request->user()->id)
+        $checks = $this->teamAccess($request)
+            ->scopeWorkspace(UptimeCheck::query())
             ->whereIn('id', $checkIds)
             ->pluck('id')
             ->all();
@@ -151,7 +155,7 @@ class StatusPagesController extends Controller
 
     public function destroy(Request $request, StatusPage $status_page)
     {
-        abort_if($status_page->user_id !== $request->user()->id, 404);
+        $this->authorizeWorkspaceResourceManage($request, $status_page);
 
         $name = $status_page->name;
         $status_page->delete();
@@ -161,4 +165,3 @@ class StatusPagesController extends Controller
             ->with('status', "Status page “{$name}” deleted.");
     }
 }
-

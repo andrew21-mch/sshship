@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
-use App\Models\Server;
 use App\Services\ProjectService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,8 +18,8 @@ class ProjectController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $items = Project::query()
-            ->where('user_id', $request->user()->id)
+        $items = $this->teamAccess($request)
+            ->projectsQuery()
             ->with('server:id,name,host')
             ->orderBy('name')
             ->paginate(50);
@@ -30,13 +29,16 @@ class ProjectController extends Controller
 
     public function store(StoreProjectRequest $request): JsonResponse
     {
+        abort_unless($this->teamAccess($request)->canCreateInActiveWorkspace(), 403);
+
         $user = $request->user();
         $data = $request->validated();
 
-        $server = Server::query()
+        $server = $this->teamAccess($request)
+            ->serversQuery()
             ->where('id', $data['server_id'])
-            ->where('user_id', $user->id)
             ->firstOrFail();
+        abort_unless($this->teamAccess($request)->canOperateServer($server), 403);
 
         [$project, $webhookSecret] = $this->projects->create($user, $server, $data);
 
@@ -51,7 +53,7 @@ class ProjectController extends Controller
 
     public function show(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         $project->load('server:id,name,host,port,ssh_user');
 
         return response()->json($this->serializeProject($project));
@@ -59,7 +61,7 @@ class ProjectController extends Controller
 
     public function update(UpdateProjectRequest $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $project = $this->projects->update($project, $request->validated());
 
@@ -68,7 +70,7 @@ class ProjectController extends Controller
 
     public function destroy(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         $project->delete();
 
         return response()->json(null, 204);

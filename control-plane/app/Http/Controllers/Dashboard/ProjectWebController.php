@@ -28,8 +28,8 @@ class ProjectWebController extends Controller
 
     public function index(Request $request)
     {
-        $items = Project::query()
-            ->where('user_id', $request->user()->id)
+        $items = $this->teamAccess($request)
+            ->projectsQuery()
             ->with('server:id,name,host')
             ->orderBy('name')
             ->paginate(15);
@@ -42,6 +42,8 @@ class ProjectWebController extends Controller
 
     public function create(Request $request)
     {
+        abort_unless($this->teamAccess($request)->canCreateInActiveWorkspace(), 403);
+
         $limits = PlanLimits::for($request->user());
 
         if (! $limits->canAddProject()) {
@@ -49,8 +51,8 @@ class ProjectWebController extends Controller
                 ->with('plan_error', "You've reached the {$limits->maxProjects()}-project limit on the {$limits->planLabel()} plan. Upgrade to add more projects.");
         }
 
-        $servers = Server::query()
-            ->where('user_id', $request->user()->id)
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get();
 
@@ -63,6 +65,8 @@ class ProjectWebController extends Controller
 
     public function store(StoreProjectRequest $request)
     {
+        abort_unless($this->teamAccess($request)->canCreateInActiveWorkspace(), 403);
+
         $user   = $request->user();
         $limits = PlanLimits::for($user);
         $data   = $request->validated();
@@ -76,10 +80,11 @@ class ProjectWebController extends Controller
             return back()->withInput()->withErrors(['deployment_type' => $limits->upgradeMessage('docker')]);
         }
 
-        $server = Server::query()
+        $server = $this->teamAccess($request)
+            ->serversQuery()
             ->where('id', $data['server_id'])
-            ->where('user_id', $user->id)
             ->firstOrFail();
+        abort_unless($this->teamAccess($request)->canOperateServer($server), 403);
 
         [$project, $plainWebhookSecret] = $this->projects->create($user, $server, $data);
 
@@ -90,7 +95,7 @@ class ProjectWebController extends Controller
 
     public function show(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         $project->load([
             'server:id,name,host,port,ssh_user',
@@ -99,18 +104,23 @@ class ProjectWebController extends Controller
             'deployments',
         ]);
 
+        $access = $this->teamAccess($request);
+
         return view('projects.show', [
             'title' => $project->name,
             'project' => $project,
+            'canManageProject' => $access->canManageProject($project),
+            'canDeployProject' => $access->canDeployProject($project),
+            'workspaceRole' => $access->roleForProject($project),
         ]);
     }
 
     public function edit(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
-        $servers = Server::query()
-            ->where('user_id', $request->user()->id)
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
             ->orderBy('name')
             ->get();
 
@@ -124,7 +134,7 @@ class ProjectWebController extends Controller
 
     public function update(UpdateProjectRequest $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $data = $request->validated();
 
@@ -164,7 +174,7 @@ class ProjectWebController extends Controller
 
     public function deploy(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
 
         $createPath = $request->has('create_deploy_path')
             ? $request->boolean('create_deploy_path')
@@ -183,7 +193,7 @@ class ProjectWebController extends Controller
      */
     public function deployPathCheck(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
 
         $server = $this->primaryServerForProject($project);
         if ($server === null) {
@@ -257,7 +267,7 @@ BASH);
 
     public function healthCheck(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
 
         if (empty($project->health_check_url)) {
             return response()->json(['ok' => false, 'error' => 'No health check URL configured.'], 422);
@@ -286,7 +296,7 @@ BASH);
 
     public function clone(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $copy = $project->replicate();
         $copy->name         = $project->name.' (copy)';
@@ -313,7 +323,7 @@ BASH);
      */
     public function clearDeployDirectory(Request $request, Project $project): RedirectResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $request->validate([
             'confirmation' => ['required', 'string', 'max:255'],
@@ -395,7 +405,7 @@ BASH);
 
     public function destroy(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $project->delete();
 

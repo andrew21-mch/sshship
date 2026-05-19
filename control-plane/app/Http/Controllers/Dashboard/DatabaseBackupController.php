@@ -18,7 +18,7 @@ class DatabaseBackupController extends Controller
 {
     public function index(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         return $this->renderIndex(
             $request,
@@ -30,7 +30,7 @@ class DatabaseBackupController extends Controller
 
     public function serverIndex(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         return $this->renderIndex(
             $request,
@@ -41,9 +41,9 @@ class DatabaseBackupController extends Controller
         );
     }
 
-  public function store(Request $request, Project $project)
+    public function store(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $data = $this->validatedBackupData($request);
         $project->databaseBackups()->create($data + [
@@ -56,7 +56,7 @@ class DatabaseBackupController extends Controller
 
     public function serverStore(Request $request, Server $server)
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
 
         $data = $this->validatedBackupData($request);
         $server->databaseBackups()->create($data + ['enabled' => true]);
@@ -234,13 +234,13 @@ class DatabaseBackupController extends Controller
 
     private function authorizeProjectBackup(Request $request, Project $project, DatabaseBackup $backup): void
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         abort_if($backup->project_id !== $project->id, 404);
     }
 
     private function authorizeServerBackup(Request $request, Server $server, DatabaseBackup $backup): void
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerManage($request, $server);
         abort_if($backup->server_id !== $server->id, 404);
         abort_if($backup->project_id !== null, 404);
     }

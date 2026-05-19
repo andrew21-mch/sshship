@@ -19,7 +19,7 @@ class DeploymentController extends Controller
 
     public function index(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         $items = Deployment::query()
             ->where('project_id', $project->id)
@@ -31,7 +31,7 @@ class DeploymentController extends Controller
 
     public function store(Request $request, Project $project): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
 
         $createPath = $request->has('create_deploy_path')
             ? $request->boolean('create_deploy_path')
@@ -67,7 +67,7 @@ class DeploymentController extends Controller
 
     public function show(Request $request, Project $project, Deployment $deployment): JsonResponse
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
         abort_if($deployment->project_id !== $project->id, 404);
 
         return response()->json([

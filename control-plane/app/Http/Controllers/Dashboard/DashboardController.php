@@ -4,52 +4,51 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Deployment;
-use App\Models\Project;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $user = $request->user();
+        $access = $this->teamAccess($request);
 
-        $servers  = $user->servers()->with('latestMetric')->get();
-        $projects = $user->projects()->with([
+        $servers = $access->serversQuery()->with('latestMetric')->get();
+        $projects = $access->projectsQuery()->with([
             'server:id,name',
             'deployments' => fn ($q) => $q->latest('id')->limit(1),
         ])->get();
 
         $deploymentsToday = Deployment::query()
-            ->whereHas('project', fn ($q) => $q->where('user_id', $user->id))
+            ->whereHas('project', fn ($q) => $access->constrainProjects($q))
             ->whereDate('created_at', today())
             ->count();
 
         $successToday = Deployment::query()
-            ->whereHas('project', fn ($q) => $q->where('user_id', $user->id))
+            ->whereHas('project', fn ($q) => $access->constrainProjects($q))
             ->whereDate('created_at', today())
             ->where('status', Deployment::STATUS_SUCCESS)
             ->count();
 
         $failedToday = Deployment::query()
-            ->whereHas('project', fn ($q) => $q->where('user_id', $user->id))
+            ->whereHas('project', fn ($q) => $access->constrainProjects($q))
             ->whereDate('created_at', today())
             ->where('status', Deployment::STATUS_FAILED)
             ->count();
 
-        $healthUp   = $projects->where('health_check_status', Project::HEALTH_UP)->count();
-        $healthDown = $projects->where('health_check_status', Project::HEALTH_DOWN)->count();
+        $healthUp   = $projects->where('health_check_status', \App\Models\Project::HEALTH_UP)->count();
+        $healthDown = $projects->where('health_check_status', \App\Models\Project::HEALTH_DOWN)->count();
 
         $recentDeployments = Deployment::query()
-            ->whereHas('project', fn ($q) => $q->where('user_id', $user->id))
+            ->whereHas('project', fn ($q) => $access->constrainProjects($q))
             ->with('project:id,name')
             ->latest('id')
             ->limit(10)
             ->get();
 
-        $onboardingHasServer   = $user->servers()->exists();
-        $onboardingHasProject  = $user->projects()->exists();
+        $onboardingHasServer   = $access->serversQuery()->exists();
+        $onboardingHasProject  = $access->projectsQuery()->exists();
         $onboardingHasDeployOk = Deployment::query()
-            ->whereHas('project', fn ($q) => $q->where('user_id', $user->id))
+            ->whereHas('project', fn ($q) => $access->constrainProjects($q))
             ->where('status', Deployment::STATUS_SUCCESS)
             ->exists();
 

@@ -12,7 +12,7 @@ class ExportsController extends Controller
 {
     public function serverMetricsCsv(Request $request, Server $server): StreamedResponse
     {
-        abort_if($server->user_id !== $request->user()->id, 404);
+        $this->authorizeServerView($request, $server);
 
         $data = $request->validate([
             'granularity' => ['nullable', 'in:hour,day'],

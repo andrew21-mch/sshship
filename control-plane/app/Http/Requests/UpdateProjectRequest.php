@@ -7,6 +7,7 @@ use App\Rules\PublicEndpoint;
 use App\Rules\SafeShellCommand;
 use App\Rules\SshPrivateKey;
 use App\Services\PlanLimits;
+use App\Services\TeamAccess;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -163,7 +164,9 @@ class UpdateProjectRequest extends FormRequest
             'load_balance_entry_server_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('servers', 'id')->where(fn ($q) => $q->where('user_id', $this->user()->id)),
+                Rule::exists('servers', 'id')->where(
+                    fn ($q) => TeamAccess::for($this->user())->constrainServers($q)
+                ),
             ],
             'load_balance_backend_port' => ['sometimes', 'integer', 'min:1', 'max:65535'],
             'load_balance_sticky' => ['sometimes', 'boolean'],

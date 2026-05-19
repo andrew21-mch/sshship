@@ -13,7 +13,7 @@ class CronJobController extends Controller
 {
     public function index(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectView($request, $project);
 
         return view('cron-jobs.index', [
             'title'   => 'Cron jobs — '.$project->name,
@@ -24,7 +24,7 @@ class CronJobController extends Controller
 
     public function store(Request $request, Project $project)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
 
         $data = $request->validate([
             'name'     => ['required', 'string', 'max:100'],
@@ -45,7 +45,7 @@ class CronJobController extends Controller
 
     public function update(Request $request, Project $project, CronJob $cronJob)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         abort_if($cronJob->project_id !== $project->id, 404);
 
         $data = $request->validate([
@@ -67,7 +67,7 @@ class CronJobController extends Controller
 
     public function destroy(Request $request, Project $project, CronJob $cronJob)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectManage($request, $project);
         abort_if($cronJob->project_id !== $project->id, 404);
 
         $cronJob->delete();
@@ -78,7 +78,7 @@ class CronJobController extends Controller
     /** Run a cron job immediately on demand */
     public function runNow(Request $request, Project $project, CronJob $cronJob, ServerService $serverService)
     {
-        abort_if($project->user_id !== $request->user()->id, 404);
+        $this->authorizeProjectDeploy($request, $project);
         abort_if($cronJob->project_id !== $project->id, 404);
 
         $server = $project->server;

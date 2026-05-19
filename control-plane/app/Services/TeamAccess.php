@@ -1,0 +1,298 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Project;
+use App\Models\Server;
+use App\Models\Team;
+use App\Models\TeamMember;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Workspace (team) resource access by role.
+ *
+ * Viewer: view servers, projects, metrics, logs.
+ * Developer: view + deploy, terminal, logs (no create/delete servers or manage alerts).
+ * Admin: full manage except billing / workspace ownership.
+ * Owner: everything on the workspace.
+ */
+class TeamAccess
+{
+    public function __construct(
+        private readonly User $user,
+    ) {}
+
+    public static function for(User $user): self
+    {
+        return new self($user);
+    }
+
+    public function user(): User
+    {
+        return $this->user;
+    }
+
+    /** Role on a team, or null if not a member. */
+    public function roleIn(?Team $team): ?string
+    {
+        if (! $team) {
+            return null;
+        }
+
+        return $this->user->roleInTeam($team);
+    }
+
+    public function roleForServer(Server $server): ?string
+    {
+        if ($server->team_id) {
+            $role = $this->roleIn(Team::query()->find($server->team_id));
+            if ($role !== null) {
+                return $role;
+            }
+        }
+
+        if ((int) $server->user_id === (int) $this->user->id) {
+            return TeamMember::ROLE_OWNER;
+        }
+
+        return null;
+    }
+
+    public function roleForProject(Project $project): ?string
+    {
+        if ($project->team_id) {
+            $role = $this->roleIn(Team::query()->find($project->team_id));
+            if ($role !== null) {
+                return $role;
+            }
+        }
+
+        if ((int) $project->user_id === (int) $this->user->id) {
+            return TeamMember::ROLE_OWNER;
+        }
+
+        return null;
+    }
+
+    public function canViewServer(Server $server): bool
+    {
+        return $this->roleForServer($server) !== null;
+    }
+
+    public function canManageServer(Server $server): bool
+    {
+        return in_array($this->roleForServer($server), [
+            TeamMember::ROLE_OWNER,
+            TeamMember::ROLE_ADMIN,
+        ], true);
+    }
+
+    /** Deploy, terminal, docker/pm2 logs, quick commands. */
+    public function canOperateServer(Server $server): bool
+    {
+        return in_array($this->roleForServer($server), [
+            TeamMember::ROLE_OWNER,
+            TeamMember::ROLE_ADMIN,
+            TeamMember::ROLE_DEVELOPER,
+        ], true);
+    }
+
+    public function canViewProject(Project $project): bool
+    {
+        return $this->roleForProject($project) !== null;
+    }
+
+    public function canManageProject(Project $project): bool
+    {
+        return in_array($this->roleForProject($project), [
+            TeamMember::ROLE_OWNER,
+            TeamMember::ROLE_ADMIN,
+        ], true);
+    }
+
+    public function canDeployProject(Project $project): bool
+    {
+        return in_array($this->roleForProject($project), [
+            TeamMember::ROLE_OWNER,
+            TeamMember::ROLE_ADMIN,
+            TeamMember::ROLE_DEVELOPER,
+        ], true);
+    }
+
+    /** Create servers/projects in the active workspace. */
+    public function canCreateInActiveWorkspace(): bool
+    {
+        $teamId = $this->user->current_team_id;
+        if (! $teamId) {
+            return true;
+        }
+
+        $role = $this->roleIn(Team::query()->find($teamId));
+
+        return in_array($role, [
+            TeamMember::ROLE_OWNER,
+            TeamMember::ROLE_ADMIN,
+            TeamMember::ROLE_DEVELOPER,
+        ], true);
+    }
+
+    public function canManageActiveWorkspace(): bool
+    {
+        $teamId = $this->user->current_team_id;
+        if (! $teamId) {
+            return true;
+        }
+
+        return in_array($this->roleIn(Team::query()->find($teamId)), [
+            TeamMember::ROLE_OWNER,
+            TeamMember::ROLE_ADMIN,
+        ], true);
+    }
+
+    public function isViewerOnlyOnServer(Server $server): bool
+    {
+        return $this->roleForServer($server) === TeamMember::ROLE_VIEWER;
+    }
+
+    public function isViewerOnlyOnProject(Project $project): bool
+    {
+        return $this->roleForProject($project) === TeamMember::ROLE_VIEWER;
+    }
+
+    /**
+     * Servers visible in the dashboard for the user's active workspace.
+     */
+    public function serversQuery(): Builder
+    {
+        $query = Server::query();
+        $this->applyWorkspaceScope($query, 'team_id', 'user_id');
+
+        return $query;
+    }
+
+    /**
+     * Projects visible in the dashboard for the user's active workspace.
+     */
+    public function projectsQuery(): Builder
+    {
+        $query = Project::query();
+        $this->applyWorkspaceScope($query, 'team_id', 'user_id');
+
+        return $query;
+    }
+
+    /** Narrow an existing project query to the active workspace. */
+    public function constrainProjects(Builder $query): Builder
+    {
+        $this->applyWorkspaceScope($query, 'team_id', 'user_id');
+
+        return $query;
+    }
+
+    /** Narrow an existing server query to the active workspace. */
+    public function constrainServers(Builder $query): Builder
+    {
+        $this->applyWorkspaceScope($query, 'team_id', 'user_id');
+
+        return $query;
+    }
+
+    /**
+     * Scope any model with team_id + user_id to the active workspace.
+     *
+     * @param  Builder<\Illuminate\Database\Eloquent\Model>  $query
+     */
+    public function scopeWorkspace(Builder $query, string $teamColumn = 'team_id', string $userColumn = 'user_id'): Builder
+    {
+        $this->applyWorkspaceScope($query, $teamColumn, $userColumn);
+
+        return $query;
+    }
+
+    /** View access to a workspace-owned row (uptime, status page, etc.). */
+    public function canViewWorkspaceResource(object $model): bool
+    {
+        $teamId = $model->team_id ?? null;
+        if ($teamId) {
+            return $this->roleIn(Team::query()->find($teamId)) !== null;
+        }
+
+        return (int) ($model->user_id ?? 0) === (int) $this->user->id;
+    }
+
+    /** Create/update/delete workspace-owned rows (admin+ on teams; owner on personal). */
+    public function canManageWorkspaceResource(object $model): bool
+    {
+        $teamId = $model->team_id ?? null;
+        if ($teamId) {
+            return in_array($this->roleIn(Team::query()->find($teamId)), [
+                TeamMember::ROLE_OWNER,
+                TeamMember::ROLE_ADMIN,
+            ], true);
+        }
+
+        return (int) ($model->user_id ?? 0) === (int) $this->user->id;
+    }
+
+    public function assertCanViewWorkspaceResource(object $model): void
+    {
+        abort_unless($this->canViewWorkspaceResource($model), 404);
+    }
+
+    public function assertCanManageWorkspaceResource(object $model): void
+    {
+        abort_unless($this->canViewWorkspaceResource($model), 404);
+        abort_unless($this->canManageWorkspaceResource($model), 403);
+    }
+
+    /**
+     * @param  Builder<\App\Models\Server>|\Illuminate\Database\Eloquent\Builder<\App\Models\Project>  $query
+     */
+    private function applyWorkspaceScope(Builder $query, string $teamColumn, string $userColumn): void
+    {
+        $teamId = $this->user->current_team_id;
+
+        if ($teamId && $this->roleIn(Team::query()->find($teamId)) !== null) {
+            $query->where($teamColumn, $teamId);
+
+            return;
+        }
+
+        $query->where($userColumn, $this->user->id);
+    }
+
+    public function assertCanViewServer(Server $server): void
+    {
+        abort_unless($this->canViewServer($server), 404);
+    }
+
+    public function assertCanManageServer(Server $server): void
+    {
+        abort_unless($this->canViewServer($server), 404);
+        abort_unless($this->canManageServer($server), 403);
+    }
+
+    public function assertCanOperateServer(Server $server): void
+    {
+        abort_unless($this->canViewServer($server), 404);
+        abort_unless($this->canOperateServer($server), 403);
+    }
+
+    public function assertCanViewProject(Project $project): void
+    {
+        abort_unless($this->canViewProject($project), 404);
+    }
+
+    public function assertCanManageProject(Project $project): void
+    {
+        abort_unless($this->canViewProject($project), 404);
+        abort_unless($this->canManageProject($project), 403);
+    }
+
+    public function assertCanDeployProject(Project $project): void
+    {
+        abort_unless($this->canViewProject($project), 404);
+        abort_unless($this->canDeployProject($project), 403);
+    }
+}
