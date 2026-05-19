@@ -38,7 +38,9 @@
                     @foreach($pages as $p)
                         <tr class="hover:bg-slate-800/20">
                             <td class="px-6 py-3">
-                                <p class="font-medium text-slate-200">{{ $p->name }}</p>
+                                <a href="{{ route('status-pages.edit', $p) }}" class="font-medium text-slate-200 hover:text-emerald-300 transition-colors">
+                                    {{ $p->name }}
+                                </a>
                                 <p class="text-xs text-slate-500 mt-0.5">{{ Str::limit((string) $p->description, 120) }}</p>
                             </td>
                             <td class="px-6 py-3 hidden md:table-cell text-xs text-slate-400">
@@ -47,6 +49,11 @@
                             <td class="px-6 py-3 hidden lg:table-cell text-xs text-slate-400 font-mono">{{ $p->slug }}</td>
                             <td class="px-6 py-3 text-right">
                                 <div class="inline-flex items-center gap-2">
+                                    <a href="{{ url('/status/'.$p->slug).($p->is_public ? '' : '?token='.$p->access_token) }}"
+                                       target="_blank"
+                                       class="rounded border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
+                                        View
+                                    </a>
                                     <a href="{{ route('status-pages.edit', $p) }}"
                                        class="rounded border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700 transition-colors">
                                         Edit

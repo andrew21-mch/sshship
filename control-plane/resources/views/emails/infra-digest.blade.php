@@ -9,7 +9,7 @@
     $preheader = $preheader ?? ('Infra alerts grouped by server (generated '.$generatedAt.').');
 @endphp
 
-@extends('emails.layouts.base', ['subject' => $subject, 'preheader' => $preheader, 'recipientName' => $recipientName ?? null])
+@extends('emails.layouts.light', ['subject' => $subject, 'preheader' => $preheader, 'recipientName' => $recipientName ?? null])
 
 @section('heading', 'Infra alerts summary')
 
@@ -25,9 +25,9 @@
                 $kind = (string) ($item['kind'] ?? 'infra');
                 $lines = (array) ($item['lines'] ?? []);
             @endphp
-            <div style="padding: 10px 0; border-top: 1px solid rgba(148,163,184,0.16);">
+            <div style="padding: 10px 0; border-top: 1px solid #e5e7eb;">
                 <div style="display:flex; flex-wrap:wrap; gap: 10px; align-items:baseline; justify-content:space-between;">
-                    <div style="font-weight:850;">{{ $server }}</div>
+                    <div style="font-weight:600; color:#111827;">{{ $server }}</div>
                     <div class="tiny muted">{{ $kindLabel($kind) }}</div>
                 </div>
                 @if(empty($lines))

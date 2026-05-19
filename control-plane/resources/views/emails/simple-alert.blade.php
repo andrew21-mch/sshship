@@ -2,7 +2,7 @@
     $url = is_string($link ?? null) && $link !== '' ? $link : null;
 @endphp
 
-@extends('emails.layouts.base', ['subject' => $subject ?? null, 'preheader' => $preheader ?? null, 'recipientName' => $recipientName ?? null])
+@extends('emails.layouts.light', ['subject' => $subject ?? null, 'preheader' => $preheader ?? null, 'recipientName' => $recipientName ?? null])
 
 @section('heading', $title ?? 'Alert')
 

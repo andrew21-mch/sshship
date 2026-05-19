@@ -4,6 +4,12 @@
 
 @section('content')
 <div class="max-w-6xl space-y-6">
+    @if (session('status'))
+        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+            {{ session('status') }}
+        </div>
+    @endif
+
     <div class="flex items-start justify-between gap-4 flex-wrap">
         <div>
             <h1 class="text-2xl font-semibold text-slate-100">Uptime</h1>
@@ -23,7 +29,7 @@
                     <th class="px-4 py-3 font-medium">Type</th>
                     <th class="px-4 py-3 font-medium">Target</th>
                     <th class="px-4 py-3 font-medium">Status</th>
-                    <th class="px-4 py-3 font-medium text-right">Open</th>
+                    <th class="px-4 py-3 font-medium text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/70">
@@ -54,7 +60,22 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right">
-                            <a href="{{ route('uptime.show', $c) }}" class="text-xs text-slate-400 hover:text-slate-200">Details →</a>
+                            <div class="inline-flex items-center gap-2">
+                                <a href="{{ route('uptime.show', $c) }}" class="text-xs text-slate-400 hover:text-slate-200">Details</a>
+                                <a href="{{ route('uptime.edit', $c) }}"
+                                   class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700 transition-colors">
+                                    Edit
+                                </a>
+                                <form method="POST" action="{{ route('uptime.destroy', $c) }}" class="inline"
+                                      onsubmit="return confirm('Delete this uptime check permanently?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="rounded border border-red-900/50 bg-red-950/40 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950/70 transition-colors">
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 @empty

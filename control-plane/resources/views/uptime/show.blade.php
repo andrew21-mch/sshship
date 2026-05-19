@@ -15,8 +15,20 @@
                 @endif
             </p>
         </div>
-        <a href="{{ route('uptime.index') }}" class="text-sm text-slate-400 hover:text-slate-200">← Back</a>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('uptime.edit', $check) }}"
+               class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+                Edit
+            </a>
+            <a href="{{ route('uptime.index') }}" class="text-sm text-slate-400 hover:text-slate-200">← Back</a>
+        </div>
     </div>
+
+    @if (session('status'))
+        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+            {{ session('status') }}
+        </div>
+    @endif
 
     @if($check->openIncident)
         <div class="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">

@@ -394,6 +394,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', [UptimeChecksController::class, 'index'])->name('index');
         Route::get('/create', [UptimeChecksController::class, 'create'])->name('create');
         Route::post('/', [UptimeChecksController::class, 'store'])->name('store');
+        Route::get('/{check}/edit', [UptimeChecksController::class, 'edit'])->name('edit');
+        Route::put('/{check}', [UptimeChecksController::class, 'update'])->name('update');
+        Route::delete('/{check}', [UptimeChecksController::class, 'destroy'])->name('destroy');
         Route::get('/{check}', [UptimeChecksController::class, 'show'])->name('show');
     });
 });
