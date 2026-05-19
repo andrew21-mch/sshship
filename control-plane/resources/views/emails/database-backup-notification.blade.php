@@ -10,7 +10,7 @@
     $preheader = $preheader ?? ($success ? 'Your scheduled database backup finished successfully.' : 'A database backup failed — review the output in sshship.');
 @endphp
 
-@extends('emails.layouts.base', ['subject' => $subject, 'preheader' => $preheader, 'recipientName' => $recipientName ?? null])
+@extends('emails.layouts.light', ['subject' => $subject, 'preheader' => $preheader, 'recipientName' => $recipientName ?? null])
 
 @section('heading', $statusText)
 
@@ -25,7 +25,7 @@
         <div><strong>Archive:</strong> <span class="mono">{{ $file }}</span></div>
         <div><strong>Size:</strong> {{ $size }}</div>
         @if(! $success && $backup->last_output)
-            <div style="margin-top:10px; border: 1px solid rgba(248,113,113,0.35); background: rgba(248,113,113,0.08); border-radius: 12px; padding: 10px 12px;">
+            <div style="margin-top:10px; border:1px solid #fecaca; background:#fef2f2; border-radius:6px; color:#7f1d1d; padding: 10px 12px;">
                 <strong>Output:</strong>
                 <div class="mono tiny" style="margin-top:6px; white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit($backup->last_output, 1200) }}</div>
             </div>

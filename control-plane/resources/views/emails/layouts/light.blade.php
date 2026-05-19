@@ -33,6 +33,16 @@
         .panel { border:1px solid #e5e7eb; background:#f9fafb; border-radius:6px; padding:14px; color:#374151; }
         ul { margin:8px 0 0; padding-left:18px; }
         li { margin:4px 0; color:#374151; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; font-size:12px; }
+        .stat-ok { color:#374151; font-weight:600; }
+        .stat-warn { color:#111827; font-weight:600; }
+        @media (prefers-color-scheme: dark) {
+            body, .wrap, .card, .panel { background:#ffffff !important; }
+            body, .h1, .card, .panel, .panel strong, li { color:#111827 !important; }
+            .muted, .tiny.muted { color:#6b7280 !important; }
+            a { color:#111827 !important; }
+            .btn { background:#111827 !important; color:#ffffff !important; }
+        }
     </style>
 </head>
 <body>

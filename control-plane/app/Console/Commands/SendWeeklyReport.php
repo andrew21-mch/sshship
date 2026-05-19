@@ -25,6 +25,10 @@ class SendWeeklyReport extends Command
         $users = User::query()->whereNotNull('email')->get();
 
         foreach ($users as $user) {
+            if (! ($user->weekly_report_email_enabled ?? true)) {
+                continue;
+            }
+
             $servers = Server::query()->where('user_id', $user->id)->pluck('id');
             if ($servers->isEmpty()) {
                 continue;

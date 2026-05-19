@@ -16,42 +16,42 @@
     $cpuPeak = $mon['cpu_peak_hourly_max'] ?? null;
     $cpuPeakLabel = is_numeric($cpuPeak) ? (string) round((float) $cpuPeak, 1).'%' : 'n/a';
 
-    $badgeTone = ($openIncidents > 0 || $failed > 0) ? 'amber' : 'emerald';
+    $needsAttention = $openIncidents > 0 || $failed > 0;
 
     $subject = $subject ?? $subjectLine;
-    $preheader = $preheader ?? ($openIncidents > 0 || $failed > 0
+    $preheader = $preheader ?? ($needsAttention
         ? 'Weekly report: review incidents and failed deploys.'
         : 'Weekly report: all systems look healthy.');
 @endphp
 
-@extends('emails.layouts.base', ['subject' => $subject, 'preheader' => $preheader, 'recipientName' => $recipientName ?? null])
+@extends('emails.layouts.light', ['subject' => $subject, 'preheader' => $preheader, 'recipientName' => $recipientName ?? null])
 
 @section('heading', 'Weekly report')
 
 @section('intro')
-    <div class="tiny muted" style="margin-top:-6px;">
-        Range: <span style="color:#cbd5e1;">{{ $since }}</span> → <span style="color:#cbd5e1;">{{ $until }}</span>
-        <span style="margin-left:10px;">·</span>
-        <span style="margin-left:10px; color: {{ $badgeTone === 'amber' ? '#fde68a' : '#a7f3d0' }}; font-weight:800;">
-            {{ $openIncidents > 0 ? 'Needs attention' : 'All good' }}
+    <div class="tiny muted">
+        Range: <span style="color:#111827;">{{ $since }}</span> → <span style="color:#111827;">{{ $until }}</span>
+        <span style="margin:0 8px;">·</span>
+        <span class="{{ $needsAttention ? 'stat-warn' : 'stat-ok' }}">
+            {{ $needsAttention ? 'Needs attention' : 'All good' }}
         </span>
     </div>
 @endsection
 
 @section('content')
     <div class="panel" style="margin-top:12px;">
-        <div style="display:flex; flex-wrap:wrap; gap: 10px; justify-content:space-between;">
-            <div style="min-width: 240px;">
+        <div style="display:flex; flex-wrap:wrap; gap: 16px; justify-content:space-between;">
+            <div style="min-width: 220px;">
                 <div class="tiny muted">Deployments (7d)</div>
-                <div style="margin-top:6px; font-size: 18px; font-weight: 900;">
-                    {{ number_format($success) }} <span class="muted" style="font-weight:800;">success</span>
+                <div style="margin-top:6px; font-size:18px; font-weight:600; color:#111827;">
+                    {{ number_format($success) }} <span class="muted" style="font-weight:500;">success</span>
                 </div>
                 <div class="tiny muted" style="margin-top:4px;">{{ number_format($failed) }} failed</div>
             </div>
-            <div style="min-width: 240px;">
+            <div style="min-width: 220px;">
                 <div class="tiny muted">Monitoring</div>
-                <div style="margin-top:6px; font-size: 18px; font-weight: 900;">
-                    {{ number_format($openIncidents) }} <span class="muted" style="font-weight:800;">open incidents</span>
+                <div style="margin-top:6px; font-size:18px; font-weight:600; color:#111827;">
+                    {{ number_format($openIncidents) }} <span class="muted" style="font-weight:500;">open incidents</span>
                 </div>
                 <div class="tiny muted" style="margin-top:4px;">
                     {{ number_format($alertsTriggered) }} alerts triggered · Peak CPU: {{ $cpuPeakLabel }}
@@ -66,10 +66,9 @@
 
 @section('cta')
     <div style="margin-top:16px;">
-        <a class="btn" href="{{ $dashboard }}">Open dashboard →</a>
+        <a class="btn" href="{{ $dashboard }}">Open dashboard</a>
     </div>
     <div class="tiny muted" style="margin-top:12px;">
         You’re receiving this because monitoring is enabled on your account.
     </div>
 @endsection
-
