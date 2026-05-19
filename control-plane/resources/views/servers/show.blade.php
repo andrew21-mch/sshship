@@ -470,6 +470,8 @@
         </div>
     </div>
 
+    @include('servers.partials.pm2-panel', ['server' => $server])
+
     {{-- systemd / journal (via executor / SSH) --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
@@ -548,7 +550,7 @@
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
             <div>
                 <h2 class="text-sm font-semibold text-slate-200">Log alerts</h2>
-                <p class="text-[11px] text-slate-500 mt-0.5">Alert on patterns in Docker logs or systemd journal.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Alert on patterns in Docker, PM2, or systemd logs.</p>
             </div>
             <button onclick="document.getElementById('new-log-alert-form').classList.toggle('hidden')"
                     class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
@@ -563,12 +565,13 @@
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Source</label>
                     <select name="source" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
                         <option value="docker">Docker</option>
+                        <option value="pm2">PM2</option>
                         <option value="systemd">systemd</option>
                     </select>
                 </div>
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Target</label>
-                    <input name="target" placeholder="container name or unit (e.g. app, nginx.service)" required
+                    <input name="target" placeholder="container, PM2 name, or unit (e.g. api, nginx.service)" required
                            class="w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
                 <div class="space-y-1">
@@ -668,8 +671,8 @@
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden p-5">
             @include('partials.plan-gate', [
                 'feature' => 'docker_monitoring',
-                'label' => 'Docker & systemd monitoring',
-                'description' => 'Starter is for shipping code and basic health (metrics, threshold alerts, web terminal). Upgrade to Pro for Docker and systemd views, log streaming, and log-pattern alerts.',
+                'label' => 'Docker, PM2 & systemd monitoring',
+                'description' => 'Starter is for shipping code and basic health (metrics, threshold alerts, web terminal). Upgrade to Pro for Docker, PM2, and systemd views, log streaming, and log-pattern alerts.',
             ])
         </div>
     @endif
@@ -1112,6 +1115,8 @@ function dockerToggleStream() {
 }
 
 setTimeout(() => dockerRefresh(), 300);
+
+@include('servers.partials.pm2-scripts', ['server' => $server])
 
 // ── systemd UI (executor / SSH) ───────────────────────────────────────────────
 let systemdUnits = [];

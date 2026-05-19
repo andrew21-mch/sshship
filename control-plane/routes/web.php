@@ -314,6 +314,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get(   'servers/{server}/docker/stats.json',                    [ServerWebController::class, 'dockerStatsJson'])->name('servers.docker.stats');
         Route::get(   'servers/{server}/docker/logs.stream',                   [ServerWebController::class, 'dockerLogsStream'])->name('servers.docker.logs.stream');
         Route::get(   'servers/{server}/docker/logs.txt',                      [ServerWebController::class, 'dockerLogsDownload'])->name('servers.docker.logs.download');
+        Route::get(   'servers/{server}/pm2/processes.json',                   [ServerWebController::class, 'pm2ProcessesJson'])->name('servers.pm2.processes');
+        Route::get(   'servers/{server}/pm2/logs.json',                          [ServerWebController::class, 'pm2LogsJson'])->name('servers.pm2.logs');
+        Route::get(   'servers/{server}/pm2/logs.stream',                      [ServerWebController::class, 'pm2LogsStream'])->name('servers.pm2.logs.stream');
+        Route::get(   'servers/{server}/pm2/logs.txt',                           [ServerWebController::class, 'pm2LogsDownload'])->name('servers.pm2.logs.download');
         Route::get(   'servers/{server}/systemd/services.json',                [ServerWebController::class, 'systemdServicesJson'])->name('servers.systemd.services');
         Route::get(   'servers/{server}/systemd/journal.json',                 [ServerWebController::class, 'systemdJournalJson'])->name('servers.systemd.journal');
         Route::get(   'servers/{server}/systemd/journal.stream',               [ServerWebController::class, 'systemdJournalStream'])->name('servers.systemd.journal.stream');

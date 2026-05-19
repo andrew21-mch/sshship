@@ -720,6 +720,185 @@ BASH;
         return response()->json(['ok' => true, 'docker' => true, 'items' => $items]);
     }
 
+    public function pm2ProcessesJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v pm2 >/dev/null 2>&1; then
+  echo "NO_PM2=1"
+  exit 0
+fi
+pm2 jlist 2>/dev/null || echo '[]'
+BASH;
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (! ($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $out = trim((string) ($res['output'] ?? ''));
+        if ($out === 'NO_PM2=1' || str_contains($out, 'NO_PM2=1')) {
+            return response()->json(['ok' => true, 'pm2' => false, 'items' => []]);
+        }
+
+        $rows = json_decode($out, true);
+        if (! is_array($rows)) {
+            return response()->json(['ok' => true, 'pm2' => true, 'items' => []]);
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $env = is_array($row['pm2_env'] ?? null) ? $row['pm2_env'] : [];
+            $monit = is_array($row['monit'] ?? null) ? $row['monit'] : [];
+            $memBytes = isset($monit['memory']) && is_numeric($monit['memory']) ? (int) $monit['memory'] : null;
+            $cpu = isset($monit['cpu']) && is_numeric($monit['cpu']) ? round((float) $monit['cpu'], 1) : null;
+
+            $items[] = [
+                'id' => $row['pm_id'] ?? null,
+                'name' => $row['name'] ?? null,
+                'status' => $env['status'] ?? null,
+                'mode' => $env['exec_mode'] ?? null,
+                'cpu' => $cpu,
+                'memory' => $this->formatPm2Memory($memBytes),
+                'memory_bytes' => $memBytes,
+                'restarts' => $env['restart_time'] ?? ($env['unstable_restarts'] ?? null),
+                'uptime_ms' => $env['pm_uptime'] ?? null,
+            ];
+        }
+
+        usort($items, fn ($a, $b) => strcmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? '')));
+
+        return response()->json(['ok' => true, 'pm2' => true, 'items' => $items]);
+    }
+
+    public function pm2LogsJson(Request $request, Server $server): JsonResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $process = $data['process'];
+        $lines = (int) ($data['lines'] ?? 200);
+        $filter = trim((string) ($data['filter'] ?? ''));
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v pm2 >/dev/null 2>&1; then echo 'NO_PM2=1'; exit 0; fi\n".
+            "pm2 logs ".escapeshellarg($process)." --lines ".((int) $lines)." --nostream --raw 2>&1{$pipe}\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (! ($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        if (str_contains($out, 'NO_PM2=1')) {
+            return response()->json(['ok' => true, 'pm2' => false, 'logs' => 'PM2 is not installed on this server.']);
+        }
+
+        return response()->json(['ok' => true, 'pm2' => true, 'logs' => $out]);
+    }
+
+    public function pm2LogsDownload(Request $request, Server $server): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $process = $data['process'];
+        $lines = (int) ($data['lines'] ?? 500);
+        $filter = trim((string) ($data['filter'] ?? ''));
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v pm2 >/dev/null 2>&1; then echo 'PM2 is not installed.'; exit 0; fi\n".
+            "pm2 logs ".escapeshellarg($process)." --lines ".((int) $lines)." --nostream --raw 2>&1{$pipe}\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 60);
+        $content = (string) ($res['output'] ?? '');
+
+        $filename = 'pm2-'.$process.'-logs.txt';
+        $filename = preg_replace('/[^a-zA-Z0-9._-]+/', '_', $filename) ?: 'pm2-logs.txt';
+
+        return response()->streamDownload(function () use ($content) {
+            echo $content;
+        }, $filename, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    public function pm2LogsStream(Request $request, Server $server): StreamedResponse
+    {
+        abort_if($server->user_id !== $request->user()->id, 404);
+
+        $data = $request->validate([
+            'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+        ]);
+
+        $process = $data['process'];
+        $lines = (int) ($data['lines'] ?? 200);
+
+        $execBase = rtrim($this->executor->baseUrl(), '/');
+        $secret = $this->executor->secret();
+        $url = $execBase.'/stream/pm2?process='.urlencode($process).'&lines='.$lines;
+
+        $payload = $server->executorSshPayload();
+
+        return response()->stream(function () use ($url, $secret, $payload) {
+            @ini_set('output_buffering', 'off');
+            @ini_set('zlib.output_compression', '0');
+
+            $res = Http::withHeaders([
+                'Authorization' => 'Bearer '.$secret,
+                'Accept' => 'text/event-stream',
+                'Content-Type' => 'application/json',
+            ])->withOptions([
+                'stream' => true,
+                'read_timeout' => 0,
+            ])->post($url, $payload);
+
+            $body = $res->toPsrResponse()->getBody();
+            while (! $body->eof()) {
+                echo $body->read(8192);
+                @ob_flush();
+                @flush();
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    /** @param  int|null  $bytes  */
+    private function formatPm2Memory($bytes): ?string
+    {
+        if ($bytes === null || $bytes < 0) {
+            return null;
+        }
+        if ($bytes >= 1048576) {
+            return round($bytes / 1048576, 1).' MB';
+        }
+        if ($bytes >= 1024) {
+            return round($bytes / 1024, 1).' KB';
+        }
+
+        return $bytes.' B';
+    }
+
     public function systemdServicesJson(Request $request, Server $server): JsonResponse
     {
         abort_if($server->user_id !== $request->user()->id, 404);

@@ -9,6 +9,7 @@ class LogAlertRule extends Model
 {
     public const SOURCE_DOCKER = 'docker';
     public const SOURCE_SYSTEMD = 'systemd';
+    public const SOURCE_PM2 = 'pm2';
 
     protected $fillable = [
         'server_id',

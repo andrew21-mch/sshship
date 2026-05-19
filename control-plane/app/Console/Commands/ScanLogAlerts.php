@@ -15,7 +15,7 @@ use App\Mail\SimpleAlertMail;
 class ScanLogAlerts extends Command
 {
     protected $signature = 'logs:scan-alerts';
-    protected $description = 'Scan Docker logs and systemd journal for alert patterns.';
+    protected $description = 'Scan Docker, PM2, and systemd logs for alert patterns.';
 
     public function handle(ExecutorClient $executor): int
     {
@@ -119,6 +119,17 @@ class ScanLogAlerts extends Command
                 "set -euo pipefail\n".
                 "if ! command -v journalctl >/dev/null 2>&1; then echo 0; exit 0; fi\n".
                 "journalctl -u ".escapeshellarg($rule->target)." --since ".escapeshellarg("{$windowMinutes} minutes ago")." --no-pager 2>&1 | grep -F -i ".escapeshellarg($pattern)." | wc -l\n";
+
+            $res = $executor->exec($ssh, $script, 30);
+            return (int) trim((string) ($res['output'] ?? '0'));
+        }
+
+        if ($rule->source === LogAlertRule::SOURCE_PM2) {
+            $lines = min(5000, max(200, $windowMinutes * 80));
+            $script =
+                "set -euo pipefail\n".
+                "if ! command -v pm2 >/dev/null 2>&1; then echo 0; exit 0; fi\n".
+                "pm2 logs ".escapeshellarg($rule->target)." --lines ".((int) $lines)." --nostream --raw 2>&1 | grep -F -i ".escapeshellarg($pattern)." | wc -l\n";
 
             $res = $executor->exec($ssh, $script, 30);
             return (int) trim((string) ($res['output'] ?? '0'));

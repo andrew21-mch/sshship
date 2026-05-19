@@ -14,7 +14,7 @@ class LogAlertRuleController extends Controller
         abort_if($server->user_id !== $request->user()->id, 404);
 
         $data = $request->validate([
-            'source' => ['required', 'in:docker,systemd'],
+            'source' => ['required', 'in:docker,systemd,pm2'],
             'target' => ['required', 'string', 'max:200'],
             'pattern' => ['required', 'string', 'max:200'],
             'window_minutes' => ['required', 'integer', 'min:1', 'max:60'],

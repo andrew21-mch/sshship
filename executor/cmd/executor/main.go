@@ -476,6 +476,61 @@ func main() {
 		streamSSE(w, r, c, cmd)
 	})
 
+	// ── POST /stream/pm2 ──────────────────────────────────────────────────────
+	mux.HandleFunc("POST /stream/pm2", func(w http.ResponseWriter, r *http.Request) {
+		if rejectIfSourceDisallowed(w, r, cfg.AllowedSourceNets, true) {
+			return
+		}
+		if !cfg.ExecEnabled {
+			writeJSON(w, http.StatusForbidden, map[string]any{
+				"ok":      false,
+				"output":  "",
+				"message": "exec disabled on this executor (EXECUTOR_EXEC_ENABLED=false)",
+			})
+			return
+		}
+		if !checkAuth(r, cfg.SharedSecret) {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "message": "unauthorized"})
+			return
+		}
+
+		q := r.URL.Query()
+		process := strings.TrimSpace(q.Get("process"))
+		if process == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "missing process"})
+			return
+		}
+		lines := strings.TrimSpace(q.Get("lines"))
+		if lines == "" {
+			lines = "200"
+		}
+
+		var req execReq
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "invalid json"})
+			return
+		}
+		if req.Host == "" || req.SSHUser == "" || req.SSHPrivateKey == "" {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"ok": false, "message": "missing fields"})
+			return
+		}
+		if req.Port <= 0 {
+			req.Port = 22
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.DeployTimeoutS)*time.Second)
+		defer cancel()
+		c, err := sshclient.Dial(ctx, req.Host, req.Port, req.SSHUser, req.SSHPrivateKey, req.SSHKnownHosts, cfg.SSHRetries)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
+			return
+		}
+		defer c.Close()
+
+		cmd := fmt.Sprintf("pm2 logs %s --lines %s --raw 2>&1", shellQuote(process), lines)
+		streamSSE(w, r, c, cmd)
+	})
+
 	// ── GET /ws/terminal ─────────────────────────────────────────────────────
 	// Browser connects with ?token=<one-time-token>.
 	// We call Laravel to exchange the token for SSH credentials, then open a PTY.
