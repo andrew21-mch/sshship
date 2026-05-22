@@ -18,6 +18,15 @@
 @section('content')
 <div class="w-full space-y-6">
 
+    <div class="rounded-xl border border-sky-500/25 bg-sky-500/5 px-4 py-3 text-sm text-sky-100/90">
+        <p class="font-medium text-sky-100">Scheduled backups run from your StackPilot server</p>
+        <p class="mt-1 text-[13px] text-sky-200/80 leading-relaxed">
+            They are <strong>not</strong> cron jobs on the app VPS alone. On the machine hosting StackPilot (control plane), add a system cron entry that runs every minute:
+            <code class="mx-1 rounded bg-slate-950/60 px-1.5 py-0.5 text-[12px] font-mono text-sky-100">* * * * * cd {{ base_path() }} && php artisan schedule:run >> /dev/null 2>&1</code>
+            Each backup must be <strong>enabled</strong>, have a valid schedule (e.g. daily at 2am), and the target server needs <code class="font-mono text-[12px]">mysqldump</code> or <code class="font-mono text-[12px]">pg_dump</code> installed. Test with “Run now”, then check <code class="font-mono text-[12px]">last run</code> below.
+        </p>
+    </div>
+
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Database Backups</h1>

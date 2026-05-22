@@ -47,7 +47,15 @@ return [
         'not_found_per_minute_max' => (int) env('STACKPILOT_IP_404_PER_MINUTE', 80),
         'not_found_ban_minutes' => (int) env('STACKPILOT_IP_404_BAN_MINUTES', 60),
         /** Skip recording strikes (health, webhooks, executor → control-plane internal API) */
-        'excluded_patterns' => ['up', 'stripe/*', 'api/internal/*'],
+        'excluded_patterns' => [
+            'up',
+            'login',
+            'register',
+            'password/*',
+            'two-factor/*',
+            'stripe/*',
+            'api/internal/*',
+        ],
     ],
 
     /*

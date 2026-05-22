@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Services\AuthLoginNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -77,6 +78,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
 
         AuditLog::record('auth.login', $user, ['via' => 'password'], $user);
+        app(AuthLoginNotifier::class)->notify($user, $request, 'password');
 
         return redirect()->intended('/dashboard');
     }

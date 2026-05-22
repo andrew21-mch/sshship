@@ -27,6 +27,12 @@ class SuspiciousIpShield
         }
 
         $ip = (string) $request->ip();
+
+        // Signed-in users are never blocked (avoids locking out workspace owners).
+        if ($request->user()) {
+            return $next($request);
+        }
+
         if ($this->isBanned($ip)) {
             return $this->denied($request);
         }

@@ -137,6 +137,16 @@
                         </span>
                     </label>
 
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" name="login_alert_email_enabled" value="1"
+                               @checked(old('login_alert_email_enabled', $user->login_alert_email_enabled ?? true))
+                               class="{{ $checkClass }} mt-0.5">
+                        <span>
+                            <span class="block text-sm text-slate-300">Sign-in alerts</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">Email when someone signs in to your account (IP, browser, and sign-in method).</span>
+                        </span>
+                    </label>
+
                     <p class="text-[11px] text-slate-600 border-t border-slate-800/80 pt-3">
                         Per-server threshold alerts and per-project deploy emails are configured on each server or project.
                     </p>

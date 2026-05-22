@@ -27,6 +27,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'infra_email_enabled',
         'infra_email_digest_minutes',
         'weekly_report_email_enabled',
+        'login_alert_email_enabled',
         'plan',
         'plan_expires_at',
         'deployments_this_month',
@@ -47,6 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'infra_email_enabled'           => 'boolean',
             'infra_email_digest_minutes'    => 'integer',
             'weekly_report_email_enabled'   => 'boolean',
+            'login_alert_email_enabled'     => 'boolean',
         ];
     }
 

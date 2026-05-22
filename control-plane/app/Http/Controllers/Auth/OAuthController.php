@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\OAuthAccount;
 use App\Models\User;
+use App\Services\AuthLoginNotifier;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,6 +57,8 @@ class OAuthController extends Controller
 
             Auth::login($acct->user);
             $request->session()->regenerate();
+            AuditLog::record('auth.login', $acct->user, ['via' => $provider], $acct->user);
+            app(AuthLoginNotifier::class)->notify($acct->user, $request, $provider);
 
             return redirect()->route('dashboard');
         }
@@ -73,6 +77,8 @@ class OAuthController extends Controller
 
                 Auth::login($existing);
                 $request->session()->regenerate();
+                AuditLog::record('auth.login', $existing, ['via' => $provider], $existing);
+                app(AuthLoginNotifier::class)->notify($existing, $request, $provider);
 
                 return redirect()->route('dashboard');
             }

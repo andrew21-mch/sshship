@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\AuthLoginNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -54,6 +56,8 @@ class AuthController extends Controller
         }
 
         $token = $user->createToken('api')->plainTextToken;
+        AuditLog::record('auth.login', $user, ['via' => 'api'], $user);
+        app(AuthLoginNotifier::class)->notify($user, $request, 'api');
 
         return response()->json([
             'token' => $token,

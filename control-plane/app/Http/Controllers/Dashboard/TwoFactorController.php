@@ -132,6 +132,7 @@ class TwoFactorController extends Controller
             session()->forget('2fa.user_id');
             Auth::login($user, session('2fa.remember', false));
             AuditLog::record('auth.login', $user, ['via' => 'totp'], $user);
+            app(\App\Services\AuthLoginNotifier::class)->notify($user, $request, 'totp');
 
             return redirect()->intended('/dashboard');
         }
@@ -146,6 +147,7 @@ class TwoFactorController extends Controller
             session()->forget('2fa.user_id');
             Auth::login($user, session('2fa.remember', false));
             AuditLog::record('auth.login', $user, ['via' => 'recovery_code'], $user);
+            app(\App\Services\AuthLoginNotifier::class)->notify($user, $request, 'recovery_code');
 
             return redirect()->intended('/dashboard');
         }
