@@ -10,6 +10,7 @@ use App\Models\UptimeCheckResult;
 use App\Models\UptimeIncident;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PublicStatusPageTest extends TestCase
@@ -89,5 +90,61 @@ class PublicStatusPageTest extends TestCase
             ->assertSee('Beta Status')
             ->assertSee('API')
             ->assertSee('Timeout while reaching upstream');
+    }
+
+    public function test_public_status_page_ignores_invalid_legacy_timestamps(): void
+    {
+        $user = User::factory()->create();
+        $team = Team::query()->create([
+            'owner_id' => $user->id,
+            'name' => 'Gamma Team',
+            'slug' => 'gamma-team',
+        ]);
+
+        $page = StatusPage::query()->create([
+            'user_id' => $user->id,
+            'team_id' => $team->id,
+            'name' => 'Gamma Status',
+            'slug' => 'gamma-status',
+            'is_public' => true,
+        ]);
+
+        $check = UptimeCheck::query()->create([
+            'user_id' => $user->id,
+            'team_id' => $team->id,
+            'name' => 'Workers',
+            'type' => UptimeCheck::TYPE_TCP,
+            'host' => '127.0.0.1',
+            'port' => 443,
+        ]);
+
+        StatusPageItem::query()->create([
+            'status_page_id' => $page->id,
+            'uptime_check_id' => $check->id,
+            'sort_order' => 1,
+        ]);
+
+        DB::table('uptime_check_results')->insert([
+            'uptime_check_id' => $check->id,
+            'status' => 'down',
+            'checked_at' => '0000-00-00 00:00:00',
+        ]);
+
+        DB::table('uptime_incidents')->insert([
+            'uptime_check_id' => $check->id,
+            'status' => 'resolved',
+            'started_at' => '0000-00-00 00:00:00',
+            'resolved_at' => '0000-00-00 00:00:00',
+            'last_error_message' => 'Legacy broken timestamp row',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get(route('status.show', $page->slug))
+            ->assertOk()
+            ->assertSee('Gamma Status')
+            ->assertSee('Workers')
+            ->assertSee('Unknown start time')
+            ->assertSee('Legacy broken timestamp row');
     }
 }

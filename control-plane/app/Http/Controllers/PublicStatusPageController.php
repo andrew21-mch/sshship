@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\StatusPage;
 use App\Models\UptimeCheckResult;
 use App\Models\UptimeIncident;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class PublicStatusPageController extends Controller
@@ -35,7 +37,22 @@ class PublicStatusPageController extends Controller
                 ->orderByDesc('checked_at')
                 ->get(['uptime_check_id', 'status', 'checked_at'])
                 ->groupBy('uptime_check_id')
-                ->map(fn ($rows) => $rows->first());
+                ->map(function ($rows): array {
+                    $row = $rows->first();
+                    if (! $row instanceof UptimeCheckResult) {
+                        return [
+                            'status' => 'unknown',
+                            'checked_at_label' => null,
+                        ];
+                    }
+
+                    $checkedAt = $this->modelDateTime($row, 'checked_at');
+
+                    return [
+                        'status' => (string) $row->status,
+                        'checked_at_label' => $checkedAt?->diffForHumans(),
+                    ];
+                });
         }
 
         $slo = $this->computeSlo($checks, [7, 30, 90]);
@@ -48,7 +65,24 @@ class PublicStatusPageController extends Controller
                 ->latest('started_at')
                 ->limit(20)
                 ->get()
-                ->load('check:id,name');
+                ->load('check:id,name')
+                ->map(function (UptimeIncident $incident): array {
+                    $startedAt = $this->modelDateTime($incident, 'started_at');
+                    $resolvedAt = $this->modelDateTime($incident, 'resolved_at');
+
+                    return [
+                        'check_name' => $incident->check?->name ?? 'Service',
+                        'started_at_label' => $startedAt?->toDayDateTimeString() ?? 'Unknown start time',
+                        'status' => (string) $incident->status,
+                        'last_http_status' => $incident->last_http_status,
+                        'last_latency_ms' => $incident->last_latency_ms,
+                        'last_error_message' => $incident->last_error_message ?: 'No additional details.',
+                        'duration_label' => $startedAt && $resolvedAt
+                            ? $startedAt->diffForHumans($resolvedAt, true)
+                            : null,
+                    ];
+                })
+                ->values();
         }
 
         $overallDown = $checks->contains(fn ($c) => $c->openIncident !== null);
@@ -141,9 +175,20 @@ class PublicStatusPageController extends Controller
                 ->where('started_at', '>=', $since)
                 ->get();
 
-            $resolved = $incidents->filter(fn ($i) => $i->started_at !== null && $i->resolved_at !== null);
-            $mttrMin = $resolved->isNotEmpty()
-                ? round($resolved->avg(fn ($i) => $i->started_at->diffInMinutes($i->resolved_at)), 1)
+            $resolvedMinutes = $incidents
+                ->map(function (UptimeIncident $incident): ?int {
+                    $startedAt = $this->modelDateTime($incident, 'started_at');
+                    $resolvedAt = $this->modelDateTime($incident, 'resolved_at');
+
+                    if (! $startedAt || ! $resolvedAt) {
+                        return null;
+                    }
+
+                    return $startedAt->diffInMinutes($resolvedAt);
+                })
+                ->filter(static fn ($minutes) => $minutes !== null);
+            $mttrMin = $resolvedMinutes->isNotEmpty()
+                ? round($resolvedMinutes->avg(), 1)
                 : null;
 
             $out[$days] = [
@@ -184,11 +229,16 @@ class PublicStatusPageController extends Controller
                 ->get(['status', 'checked_at']);
 
             foreach ($results as $r) {
-                if ($r->checked_at === null) {
+                if (! $r instanceof UptimeCheckResult) {
                     continue;
                 }
 
-                $minsFromStart = $since->diffInMinutes($r->checked_at, false);
+                $checkedAt = $this->modelDateTime($r, 'checked_at');
+                if ($checkedAt === null) {
+                    continue;
+                }
+
+                $minsFromStart = $since->diffInMinutes($checkedAt, false);
                 if ($minsFromStart < 0) continue;
                 $idx = (int) floor($minsFromStart / $bucketMinutes);
                 if ($idx < 0 || $idx >= $bucketCount) {
@@ -209,6 +259,37 @@ class PublicStatusPageController extends Controller
         }
 
         return $out;
+    }
+
+    private function modelDateTime(Model $model, string $column): ?Carbon
+    {
+        return $this->safeDateTime($model->getRawOriginal($column));
+    }
+
+    private function safeDateTime(mixed $value): ?Carbon
+    {
+        if ($value instanceof Carbon) {
+            return $value->copy();
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value);
+        }
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+        if ($value === '' || str_starts_with($value, '0000-00-00')) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }
 
