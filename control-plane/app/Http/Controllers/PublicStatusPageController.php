@@ -323,7 +323,7 @@ class PublicStatusPageController extends Controller
     ): void {
         $requestId = (string) str()->uuid();
 
-        Log::error('Public status page failed', [
+        $context = [
             'request_id' => $requestId,
             'operation' => $operation,
             'slug' => $slug,
@@ -338,7 +338,21 @@ class PublicStatusPageController extends Controller
             'check_ids' => $checks->pluck('id')->values()->all(),
             'exception_class' => $e::class,
             'exception' => $e->getMessage(),
-        ]);
+        ];
+
+        try {
+            Log::channel('single')->error('Public status page failed', $context);
+        } catch (Throwable) {
+            try {
+                @file_put_contents(
+                    storage_path('logs/public-status-fallback.log'),
+                    '['.now()->toDateTimeString()."] Public status page failed ".json_encode($context, JSON_UNESCAPED_SLASHES).PHP_EOL,
+                    FILE_APPEND
+                );
+            } catch (Throwable) {
+                // Last-resort logging failed too. Preserve the original exception flow.
+            }
+        }
     }
 }
 

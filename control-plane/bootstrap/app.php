@@ -5,7 +5,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,7 +32,42 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->report(function (\Throwable $e): void {
+            if (app()->runningInConsole()) {
+                return;
+            }
+
+            $statusCode = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
+            if ($statusCode < 500) {
+                return;
+            }
+
+            $request = app()->bound(Request::class) ? app(Request::class) : null;
+            if (! $request instanceof Request) {
+                $request = null;
+            }
+
+            try {
+                Log::channel('single')->error('Unhandled application exception', [
+                    'exception_class' => $e::class,
+                    'message' => $e->getMessage(),
+                    'status_code' => $statusCode,
+                    'url' => $request?->fullUrl(),
+                    'method' => $request?->method(),
+                    'ip' => $request?->ip(),
+                ]);
+            } catch (\Throwable) {
+                try {
+                    @file_put_contents(
+                        storage_path('logs/http-500-fallback.log'),
+                        '['.now()->toDateTimeString().'] '.$e::class.' '.$e->getMessage().' '.($request?->fullUrl() ?? '').PHP_EOL,
+                        FILE_APPEND
+                    );
+                } catch (\Throwable) {
+                    // Swallow fallback logging failures to avoid masking the original exception.
+                }
+            }
+        });
     })
     ->booted(function (): void {
         // 5 login attempts per minute per email + IP pair

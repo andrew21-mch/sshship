@@ -31,7 +31,7 @@
         <p class="mt-1 text-[13px] text-sky-200/80 leading-relaxed">
             They are <strong>not</strong> cron jobs on the app VPS alone. On the machine hosting StackPilot (control plane), add a system cron entry that runs every minute:
             <code class="mx-1 rounded bg-slate-950/60 px-1.5 py-0.5 text-[12px] font-mono text-sky-100">* * * * * cd {{ base_path() }} && php artisan schedule:run >> /dev/null 2>&1</code>
-            Each backup must be <strong>enabled</strong>, have a valid schedule (e.g. daily at 2am), and the target server needs <code class="font-mono text-[12px]">mysqldump</code> or <code class="font-mono text-[12px]">pg_dump</code> installed. Test with “Run now”, then check <code class="font-mono text-[12px]">last run</code> below.
+            Each backup must be <strong>enabled</strong>, have a valid schedule (e.g. daily at 2am), and the target server needs <code class="font-mono text-[12px]">mysqldump</code> or <code class="font-mono text-[12px]">pg_dump</code> installed. Dockerized databases are supported through <code class="font-mono text-[12px]">docker exec</code> / <code class="font-mono text-[12px]">docker compose exec</code>. Test with “Run now”, then check <code class="font-mono text-[12px]">last run</code> below.
         </p>
     </div>
 
@@ -97,15 +97,43 @@
                         <option value="sqlite">SQLite</option>
                     </select>
                 </div>
-                <div class="space-y-1.5 db-connection-field">
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">Execution mode</label>
+                    <select name="execution_mode" id="backup-execution-mode"
+                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="direct">Direct TCP connection</option>
+                        <option value="docker_container">Docker container</option>
+                        <option value="docker_compose">Docker Compose service</option>
+                    </select>
+                </div>
+                <div class="space-y-1.5 db-host-port-field">
                     <label class="text-xs font-medium text-slate-300">Host</label>
                     <input name="db_host" type="text" value="127.0.0.1"
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
                 </div>
-                <div class="space-y-1.5 db-connection-field">
+                <div class="space-y-1.5 db-host-port-field">
                     <label class="text-xs font-medium text-slate-300">Port</label>
                     <input name="db_port" type="text" value="3306" id="db-port"
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div id="docker-container-fields" class="hidden space-y-1.5 md:col-span-2">
+                    <label class="text-xs font-medium text-slate-300">Docker container name</label>
+                    <input name="docker_container" type="text" placeholder="stackpilot-postgres"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                    <p class="text-[11px] text-slate-500">StackPilot will run the dump with <code class="text-slate-400">docker exec &lt;container&gt;</code> on the target server.</p>
+                </div>
+                <div id="docker-compose-fields" class="hidden md:col-span-2 grid md:grid-cols-2 gap-4">
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">Compose service name</label>
+                        <input name="docker_compose_service" type="text" placeholder="postgres"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">Compose path or file</label>
+                        <input name="docker_compose_path" type="text" placeholder="/opt/myapp/docker-compose.yml"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                    </div>
+                    <p class="md:col-span-2 text-[11px] text-slate-500">Use the directory that contains your compose project, or the full path to the compose YAML file.</p>
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300" id="db-name-label">Database name</label>
@@ -121,6 +149,9 @@
                     <label class="text-xs font-medium text-slate-300">Password</label>
                     <input name="db_password" type="password"
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 transition">
+                </div>
+                <div id="backup-connection-hint" class="hidden md:col-span-2 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2 text-[11px] text-slate-500">
+                    For Docker backups, host and port are optional. Leave them blank to use the database socket inside the container, or set them if the dump command should connect to another address from inside that container.
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Schedule</label>
@@ -279,7 +310,11 @@
                                 <span class="h-2 w-2 rounded-full {{ $backup->enabled ? 'bg-emerald-400' : 'bg-slate-600' }}"></span>
                                 <div>
                                     <p class="font-medium text-slate-200">{{ $backup->name }}</p>
-                                    <p class="text-[10px] text-slate-500">{{ strtoupper($backup->storage_type) }} · {{ $backup->lastSizeHuman() }}</p>
+                                    <p class="text-[10px] text-slate-500">
+                                        {{ strtoupper((string) ($backup->execution_mode ?? 'direct')) }}
+                                        · {{ strtoupper($backup->storage_type) }}
+                                        · {{ $backup->lastSizeHuman() }}
+                                    </p>
                                     @if ($backup->storage_type === 'server' && $backup->last_status === 'success' && $backup->last_file)
                                         <a href="{{ str_replace('__ID__', (string) $backup->id, $backupRoutes['download']) }}?path={{ urlencode((string) $backup->last_file) }}"
                                            class="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors">
@@ -428,17 +463,48 @@ function onStorageServiceSelect(svcId) {
     }
 }
 
-// Update port default when db type changes
-document.getElementById('db-type')?.addEventListener('change', function() {
+function syncBackupExecutionMode() {
+    const executionMode = document.getElementById('backup-execution-mode')?.value || 'direct';
+    document.getElementById('docker-container-fields')?.classList.toggle('hidden', executionMode !== 'docker_container');
+    document.getElementById('docker-compose-fields')?.classList.toggle('hidden', executionMode !== 'docker_compose');
+    document.getElementById('backup-connection-hint')?.classList.toggle('hidden', executionMode === 'direct');
+
+    document.querySelectorAll('.db-host-port-field').forEach((el) => {
+        el.style.display = executionMode === 'direct' ? '' : 'none';
+    });
+}
+
+function syncBackupDbType() {
+    const typeEl = document.getElementById('db-type');
+    if (!typeEl) return;
+
     const ports = { mysql: '3306', mariadb: '3306', postgres: '5432', sqlite: '' };
     const portEl = document.getElementById('db-port');
     const nameLabel = document.getElementById('db-name-label');
-    if (portEl) portEl.value = ports[this.value] ?? '';
-    if (nameLabel) nameLabel.textContent = this.value === 'sqlite' ? 'SQLite file path on server' : 'Database name';
+    if (portEl && !portEl.value) portEl.value = ports[typeEl.value] ?? '';
+    if (nameLabel) nameLabel.textContent = typeEl.value === 'sqlite' ? 'SQLite file path on server' : 'Database name';
     document.querySelectorAll('.db-connection-field').forEach(el => {
-        el.style.display = this.value === 'sqlite' ? 'none' : '';
+        el.style.display = typeEl.value === 'sqlite' ? 'none' : '';
     });
+    if (typeEl.value === 'sqlite') {
+        document.querySelectorAll('.db-host-port-field').forEach((el) => {
+            el.style.display = 'none';
+        });
+        document.getElementById('backup-connection-hint')?.classList.add('hidden');
+    } else {
+        syncBackupExecutionMode();
+    }
+}
+
+document.getElementById('backup-execution-mode')?.addEventListener('change', syncBackupExecutionMode);
+document.getElementById('db-type')?.addEventListener('change', function() {
+    const portEl = document.getElementById('db-port');
+    const ports = { mysql: '3306', mariadb: '3306', postgres: '5432', sqlite: '' };
+    if (portEl) portEl.value = ports[this.value] ?? '';
+    syncBackupDbType();
 });
+syncBackupExecutionMode();
+syncBackupDbType();
 
 async function runBackup(id, btn) {
     const toast  = document.getElementById('backup-toast');

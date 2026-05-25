@@ -23,10 +23,12 @@ class RunDatabaseBackups extends Command
             $query->where('id', $id);
         }
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, DatabaseBackup> $backups */
         $backups = $query->get();
         $ran = 0;
 
         foreach ($backups as $backup) {
+            /** @var DatabaseBackup $backup */
             if (! $this->option('backup')) {
                 try {
                     $cron = new CronExpression($backup->schedule);
@@ -102,13 +104,12 @@ class RunDatabaseBackups extends Command
         $date     = date('Y-m-d_H-i-s');
         $safeName = preg_replace('/[^a-z0-9_-]/i', '_', $backup->db_name);
         $file     = "{$path}/{$safeName}_{$date}";
-        $password = $backup->db_password ?? '';
 
         $dump = match ($backup->db_type) {
-            'mysql', 'mariadb' => $this->mysqlDump($backup, $file, $password),
+            'mysql', 'mariadb' => $this->mysqlDump($backup, $file),
             'postgres'         => $this->postgresDump($backup, $file),
             'sqlite'           => $this->sqliteDump($backup, $file),
-            default            => "echo 'Unknown db_type: {$backup->db_type}'; exit 1",
+            default            => 'echo '.escapeshellarg('Unknown db_type: '.$backup->db_type).'; exit 1',
         };
 
         $s3Upload = '';
@@ -134,7 +135,9 @@ class RunDatabaseBackups extends Command
             // Path-style URL for MinIO / custom endpoint; virtual-hosted for AWS
             if ($endpoint !== '') {
                 $uploadUrl = "{$endpoint}/{$bucket}/{$safeName}_{$date}.gz";
-                $hostHeader = parse_url($endpoint, PHP_URL_HOST) . ':' . (parse_url($endpoint, PHP_URL_PORT) ?? '');
+                $host = (string) (parse_url($endpoint, PHP_URL_HOST) ?? '');
+                $port = parse_url($endpoint, PHP_URL_PORT);
+                $hostHeader = $port ? "{$host}:{$port}" : $host;
                 $resource   = "/{$bucket}/{$safeName}_{$date}.gz";
             } else {
                 $uploadUrl  = "https://{$bucket}.s3.{$region}.amazonaws.com/{$safeName}_{$date}.gz";
@@ -147,8 +150,8 @@ class RunDatabaseBackups extends Command
 # Upload to S3-compatible storage using curl
 CONTENT_TYPE="application/octet-stream"
 DATE=\$(date -u +"%a, %d %b %Y %T GMT")
-SIGN=\$(echo -en "PUT\n\n\${CONTENT_TYPE}\n\${DATE}\n{$resource}" | openssl sha1 -hmac "{$secret}" -binary | base64)
-curl -sS -X PUT "{$uploadUrl}" \
+SIGN=\$(echo -en "PUT\n\n\${CONTENT_TYPE}\n\${DATE}\n{$resource}" | openssl sha1 -hmac {$this->shellArg((string) $secret)} -binary | base64)
+curl -sS -X PUT {$this->shellArg($uploadUrl)} \
   -H "Host: {$hostHeader}" \
   -H "Date: \${DATE}" \
   -H "Content-Type: \${CONTENT_TYPE}" \
@@ -159,42 +162,120 @@ BASH;
 
         return <<<BASH
 set -euo pipefail
-mkdir -p {$path}
+mkdir -p {$this->shellArg($path)}
 {$dump}
 echo "FILE=\${FILE}"
 SIZE=\$(stat -c%s "\${FILE}" 2>/dev/null || echo 0)
 echo "SIZE=\${SIZE}"
 {$s3Upload}
 # Prune backups older than 30 days
-find {$path} -name '{$safeName}_*.gz' -mtime +30 -delete 2>/dev/null || true
+find {$this->shellArg($path)} -name {$this->shellArg($safeName.'_*'.'.gz')} -mtime +30 -delete 2>/dev/null || true
 BASH;
     }
 
-    private function mysqlDump(DatabaseBackup $b, string $file, string $password): string
+    private function mysqlDump(DatabaseBackup $b, string $file): string
     {
-        $passFlag = $password ? "-p".escapeshellarg($password) : '';
-        $user     = $b->db_user ? "-u ".escapeshellarg($b->db_user) : '';
+        $command = trim(implode(' ', array_filter([
+            $b->db_password ? 'MYSQL_PWD='.$this->shellArg((string) $b->db_password) : null,
+            'mysqldump',
+            '--single-transaction',
+            '--quick',
+            '--routines',
+            '--triggers',
+            '--hex-blob',
+            $this->optionalFlag('-h', $b->db_host),
+            $this->optionalFlag('-P', $b->db_port),
+            $b->db_user ? '-u '.$this->shellArg((string) $b->db_user) : null,
+            $this->shellArg((string) $b->db_name),
+        ])));
+
+        $runner = $this->wrapCommandForExecutionMode($b, $command);
+
         return <<<BASH
-FILE="{$file}.sql.gz"
-mysqldump -h {$b->db_host} -P {$b->db_port} {$user} {$passFlag} {$b->db_name} | gzip > "\${FILE}"
+FILE={$this->shellArg("{$file}.sql.gz")}
+{$runner} | gzip -9 > "\${FILE}"
 BASH;
     }
 
     private function postgresDump(DatabaseBackup $b, string $file): string
     {
-        $user = $b->db_user ? $b->db_user : 'postgres';
+        $user = $b->db_user ?: 'postgres';
+        $command = trim(implode(' ', array_filter([
+            $b->db_password ? 'PGPASSWORD='.$this->shellArg((string) $b->db_password) : null,
+            'pg_dump',
+            '--clean',
+            '--if-exists',
+            '--no-owner',
+            '--no-privileges',
+            $this->optionalFlag('-h', $b->db_host),
+            $this->optionalFlag('-p', $b->db_port),
+            '-U '.$this->shellArg((string) $user),
+            $this->shellArg((string) $b->db_name),
+        ])));
+
+        $runner = $this->wrapCommandForExecutionMode($b, $command);
+
         return <<<BASH
-FILE="{$file}.sql.gz"
-PGPASSWORD={$b->db_password} pg_dump -h {$b->db_host} -p {$b->db_port} -U {$user} {$b->db_name} | gzip > "\${FILE}"
+FILE={$this->shellArg("{$file}.sql.gz")}
+{$runner} | gzip -9 > "\${FILE}"
 BASH;
     }
 
     private function sqliteDump(DatabaseBackup $b, string $file): string
     {
+        $runner = $this->wrapCommandForExecutionMode(
+            $b,
+            'gzip -c '.$this->shellArg((string) $b->db_name)
+        );
+
         return <<<BASH
-FILE="{$file}.sqlite.gz"
-gzip -c {$b->db_name} > "\${FILE}"
+FILE={$this->shellArg("{$file}.sqlite.gz")}
+{$runner} > "\${FILE}"
 BASH;
+    }
+
+    private function wrapCommandForExecutionMode(DatabaseBackup $backup, string $command): string
+    {
+        return match ($backup->execution_mode ?: 'direct') {
+            'docker_container' => 'docker exec '
+                .$this->shellArg((string) $backup->docker_container)
+                .' sh -lc '
+                .$this->shellArg($command),
+            'docker_compose' => $this->dockerComposeExecPrefix($backup)
+                .' sh -lc '
+                .$this->shellArg($command),
+            default => $command,
+        };
+    }
+
+    private function dockerComposeExecPrefix(DatabaseBackup $backup): string
+    {
+        $path = trim((string) $backup->docker_compose_path);
+        $prefix = 'docker compose';
+
+        if ($path !== '') {
+            if (preg_match('/\.ya?ml$/i', $path)) {
+                $prefix .= ' -f '.$this->shellArg($path);
+            } else {
+                $prefix .= ' --project-directory '.$this->shellArg($path);
+            }
+        }
+
+        return $prefix
+            .' exec -T '
+            .$this->shellArg((string) $backup->docker_compose_service);
+    }
+
+    private function optionalFlag(string $flag, mixed $value): ?string
+    {
+        $value = is_string($value) ? trim($value) : '';
+
+        return $value === '' ? null : $flag.' '.$this->shellArg($value);
+    }
+
+    private function shellArg(string $value): string
+    {
+        return escapeshellarg($value);
     }
 
     private function scheduleTimezone(): string

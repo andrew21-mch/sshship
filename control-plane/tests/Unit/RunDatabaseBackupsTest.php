@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Console\Commands\RunDatabaseBackups;
+use App\Models\DatabaseBackup;
+use ReflectionMethod;
+use Tests\TestCase;
+
+class RunDatabaseBackupsTest extends TestCase
+{
+    public function test_builds_direct_postgres_backup_script_with_hardening_flags(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'stackpilot',
+            'db_user' => 'stackpilot',
+            'db_password' => 'secret',
+            'db_host' => '127.0.0.1',
+            'db_port' => '5432',
+            'execution_mode' => 'direct',
+            'storage_type' => 'server',
+        ]));
+
+        $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
+        $this->assertStringContainsString("-h '127.0.0.1'", $script);
+        $this->assertStringContainsString("-p '5432'", $script);
+        $this->assertStringContainsString("-U 'stackpilot'", $script);
+        $this->assertStringContainsString("| gzip -9 >", $script);
+    }
+
+    public function test_builds_docker_container_postgres_backup_script(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'stackpilot',
+            'db_user' => 'postgres',
+            'db_password' => 'secret',
+            'execution_mode' => 'docker_container',
+            'docker_container' => 'sshship-postgres',
+            'storage_type' => 'server',
+        ]));
+
+        $this->assertStringContainsString("docker exec 'sshship-postgres' sh -lc", $script);
+        $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
+    }
+
+    public function test_builds_docker_compose_postgres_backup_script(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'stackpilot',
+            'db_user' => 'postgres',
+            'db_password' => 'secret',
+            'execution_mode' => 'docker_compose',
+            'docker_compose_service' => 'postgres',
+            'docker_compose_path' => '/opt/sshship/docker-compose.yml',
+            'storage_type' => 'server',
+        ]));
+
+        $this->assertStringContainsString("docker compose -f '/opt/sshship/docker-compose.yml' exec -T 'postgres' sh -lc", $script);
+        $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
+    }
+
+    private function buildScriptFor(DatabaseBackup $backup): string
+    {
+        $command = new RunDatabaseBackups;
+        $method = new ReflectionMethod($command, 'buildScript');
+        $method->setAccessible(true);
+
+        return (string) $method->invoke($command, $backup);
+    }
+}

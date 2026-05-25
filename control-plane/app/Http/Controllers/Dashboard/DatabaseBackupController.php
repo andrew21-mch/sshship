@@ -200,14 +200,23 @@ class DatabaseBackupController extends Controller
     /** @return array<string, mixed> */
     private function validatedBackupData(Request $request, bool $updating = false): array
     {
+        $dbType = (string) $request->input('db_type', 'mysql');
+        $executionMode = (string) $request->input('execution_mode', 'direct');
+        $isSqlite = $dbType === 'sqlite';
+        $requiresNetworkConnection = ! $isSqlite && $executionMode === 'direct';
+
         $rules = [
             'name'               => ['required', 'string', 'max:100'],
             'db_type'            => ['required', 'in:mysql,mariadb,postgres,sqlite'],
-            'db_host'            => ['required', 'string', 'max:255'],
-            'db_port'            => ['required', 'string', 'max:10'],
+            'db_host'            => [Rule::requiredIf($requiresNetworkConnection), 'nullable', 'string', 'max:255'],
+            'db_port'            => [Rule::requiredIf($requiresNetworkConnection), 'nullable', 'string', 'max:10'],
             'db_name'            => ['required', 'string', 'max:255'],
             'db_user'            => ['nullable', 'string', 'max:100'],
             'db_password'        => ['nullable', 'string', 'max:500'],
+            'execution_mode'     => ['required', 'in:direct,docker_container,docker_compose'],
+            'docker_container'   => [Rule::requiredIf($executionMode === 'docker_container'), 'nullable', 'string', 'max:255'],
+            'docker_compose_service' => [Rule::requiredIf($executionMode === 'docker_compose'), 'nullable', 'string', 'max:255'],
+            'docker_compose_path' => [Rule::requiredIf($executionMode === 'docker_compose'), 'nullable', 'string', 'max:500'],
             'schedule'           => ['required', 'string', 'max:100'],
             'storage_type'       => ['required', 'in:server,s3,storage_service'],
             'storage_path'       => ['required', 'string', 'max:500'],
@@ -235,6 +244,40 @@ class DatabaseBackupController extends Controller
         $data = $request->validate($rules);
         $data['notify_on_success'] = $request->boolean('notify_on_success', true);
         $data['notify_on_failure'] = $request->boolean('notify_on_failure', true);
+
+        foreach ([
+            'db_host',
+            'db_port',
+            'db_user',
+            'db_password',
+            'docker_container',
+            'docker_compose_service',
+            'docker_compose_path',
+            's3_bucket',
+            's3_region',
+            's3_key',
+            's3_secret',
+            's3_endpoint',
+            'notify_email',
+        ] as $field) {
+            if (! array_key_exists($field, $data) || ! is_string($data[$field])) {
+                continue;
+            }
+
+            $data[$field] = trim($data[$field]);
+            if ($data[$field] === '') {
+                $data[$field] = null;
+            }
+        }
+
+        if (($data['execution_mode'] ?? 'direct') !== 'docker_container') {
+            $data['docker_container'] = null;
+        }
+
+        if (($data['execution_mode'] ?? 'direct') !== 'docker_compose') {
+            $data['docker_compose_service'] = null;
+            $data['docker_compose_path'] = null;
+        }
 
         return $data;
     }
