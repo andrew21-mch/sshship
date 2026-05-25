@@ -85,14 +85,15 @@
                             $latest = ($latestByCheckId ?? collect())->get((int) $c->id);
                             $isDown = $c->openIncident !== null || ($latest && $latest->status === 'down');
                             $isUnknown = ! $latest;
+                            $lastCheckedLabel = $latest?->checked_at?->diffForHumans();
                         @endphp
                         <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold
                             {{ $isUnknown ? 'bg-slate-800 text-slate-300 border border-slate-700' : ($isDown ? 'bg-red-500/10 text-red-200 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/20') }}">
                             <span class="h-2 w-2 rounded-full {{ $isUnknown ? 'bg-slate-500' : ($isDown ? 'bg-red-400' : 'bg-emerald-400') }}"></span>
                             {{ $isUnknown ? 'Unknown' : ($isDown ? 'Down' : 'Up') }}
                         </span>
-                        @if($latest)
-                            <span class="ml-2 text-[10px] text-slate-600">{{ $latest->checked_at->diffForHumans() }}</span>
+                        @if($lastCheckedLabel)
+                            <span class="ml-2 text-[10px] text-slate-600">{{ $lastCheckedLabel }}</span>
                         @endif
                     </div>
                 @endforeach
@@ -113,22 +114,22 @@
                             <div class="flex items-center justify-between gap-4">
                                 <p class="text-sm font-medium text-slate-200">
                                     {{ $inc->check?->name ?? 'Service' }}
-                                    <span class="text-xs text-slate-500 font-normal ml-2">{{ $inc->started_at->toDayDateTimeString() }}</span>
+                                    <span class="text-xs text-slate-500 font-normal ml-2">{{ $inc->started_at?->toDayDateTimeString() ?? 'Unknown start time' }}</span>
                                 </p>
                                 <span class="text-xs font-semibold {{ $inc->status === 'open' ? 'text-red-300' : 'text-emerald-300' }}">
                                     {{ $inc->status === 'open' ? 'OPEN' : 'RESOLVED' }}
                                 </span>
                             </div>
                             <p class="mt-1 text-xs text-slate-500">
-                                @if($inc->last_http_status)
+                                @if($inc->last_http_status !== null)
                                     HTTP {{ $inc->last_http_status }} ·
                                 @endif
-                                @if($inc->last_latency_ms)
+                                @if($inc->last_latency_ms !== null)
                                     {{ $inc->last_latency_ms }}ms ·
                                 @endif
                                 {{ $inc->last_error_message ?: 'No additional details.' }}
                             </p>
-                            @if($inc->resolved_at)
+                            @if($inc->started_at && $inc->resolved_at)
                                 <p class="mt-1 text-[11px] text-slate-600">
                                     Duration: {{ $inc->started_at->diffForHumans($inc->resolved_at, true) }}
                                 </p>

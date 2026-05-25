@@ -28,22 +28,28 @@ class PublicStatusPageController extends Controller
             ->values();
 
         $checkIds = $checks->pluck('id')->all();
-        $latestByCheckId = UptimeCheckResult::query()
-            ->whereIn('uptime_check_id', $checkIds)
-            ->orderByDesc('checked_at')
-            ->get(['uptime_check_id', 'status', 'checked_at'])
-            ->groupBy('uptime_check_id')
-            ->map(fn ($rows) => $rows->first());
+        $latestByCheckId = collect();
+        if ($checkIds !== []) {
+            $latestByCheckId = UptimeCheckResult::query()
+                ->whereIn('uptime_check_id', $checkIds)
+                ->orderByDesc('checked_at')
+                ->get(['uptime_check_id', 'status', 'checked_at'])
+                ->groupBy('uptime_check_id')
+                ->map(fn ($rows) => $rows->first());
+        }
 
         $slo = $this->computeSlo($checks, [7, 30, 90]);
         $history24h = $this->historyBuckets($checks, hours: 24, bucketMinutes: 30);
 
-        $recentIncidents = UptimeIncident::query()
-            ->whereIn('uptime_check_id', $checks->pluck('id')->all())
-            ->latest('started_at')
-            ->limit(20)
-            ->get()
-            ->load('check:id,name');
+        $recentIncidents = collect();
+        if ($checkIds !== []) {
+            $recentIncidents = UptimeIncident::query()
+                ->whereIn('uptime_check_id', $checkIds)
+                ->latest('started_at')
+                ->limit(20)
+                ->get()
+                ->load('check:id,name');
+        }
 
         $overallDown = $checks->contains(fn ($c) => $c->openIncident !== null);
 
@@ -101,6 +107,21 @@ class PublicStatusPageController extends Controller
     {
         $out = [];
         $checkIds = $checks->pluck('id')->all();
+
+        if ($checkIds === []) {
+            foreach ($windowsDays as $days) {
+                $out[$days] = [
+                    'days' => $days,
+                    'total_checks' => 0,
+                    'uptime_percent' => null,
+                    'incident_count' => 0,
+                    'mttr_minutes' => null,
+                ];
+            }
+
+            return $out;
+        }
+
         foreach ($windowsDays as $days) {
             $since = now()->subDays($days);
             $total = UptimeCheckResult::query()
@@ -120,7 +141,7 @@ class PublicStatusPageController extends Controller
                 ->where('started_at', '>=', $since)
                 ->get();
 
-            $resolved = $incidents->filter(fn ($i) => $i->resolved_at !== null);
+            $resolved = $incidents->filter(fn ($i) => $i->started_at !== null && $i->resolved_at !== null);
             $mttrMin = $resolved->isNotEmpty()
                 ? round($resolved->avg(fn ($i) => $i->started_at->diffInMinutes($i->resolved_at)), 1)
                 : null;
@@ -145,6 +166,10 @@ class PublicStatusPageController extends Controller
      */
     private function historyBuckets(Collection $checks, int $hours, int $bucketMinutes): array
     {
+        if ($checks->isEmpty()) {
+            return [];
+        }
+
         $since = now()->subHours($hours);
         $bucketCount = (int) ceil(($hours * 60) / $bucketMinutes);
 
@@ -159,6 +184,10 @@ class PublicStatusPageController extends Controller
                 ->get(['status', 'checked_at']);
 
             foreach ($results as $r) {
+                if ($r->checked_at === null) {
+                    continue;
+                }
+
                 $minsFromStart = $since->diffInMinutes($r->checked_at, false);
                 if ($minsFromStart < 0) continue;
                 $idx = (int) floor($minsFromStart / $bucketMinutes);
