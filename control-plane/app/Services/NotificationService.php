@@ -7,6 +7,7 @@ use App\Mail\DeploymentNotificationMail;
 use App\Models\DatabaseBackup;
 use App\Models\Deployment;
 use App\Models\Project;
+use App\Rules\WebhookUrl;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -90,6 +91,11 @@ class NotificationService
         if (empty($project->notify_slack_url)) {
             return;
         }
+        if (! WebhookUrl::isAllowed((string) $project->notify_slack_url, 'slack')) {
+            Log::warning("Blocked unsafe Slack webhook URL for project #{$project->id}.");
+
+            return;
+        }
 
         $color   = $success ? '#22c55e' : '#ef4444';
         $status  = $success ? '✅ Success' : '❌ Failed';
@@ -114,7 +120,9 @@ class NotificationService
         ];
 
         try {
-            Http::timeout(5)->post($project->notify_slack_url, $payload);
+            Http::timeout(5)
+                ->withOptions(['allow_redirects' => false])
+                ->post($project->notify_slack_url, $payload);
         } catch (\Throwable $e) {
             Log::warning("Slack notification failed for deployment #{$deployment->id}: {$e->getMessage()}");
         }
@@ -123,6 +131,11 @@ class NotificationService
     private function sendDiscord(Project $project, Deployment $deployment, bool $success): void
     {
         if (empty($project->notify_discord_url)) {
+            return;
+        }
+        if (! WebhookUrl::isAllowed((string) $project->notify_discord_url, 'discord')) {
+            Log::warning("Blocked unsafe Discord webhook URL for project #{$project->id}.");
+
             return;
         }
 
@@ -149,7 +162,9 @@ class NotificationService
         ];
 
         try {
-            Http::timeout(5)->post($project->notify_discord_url, $payload);
+            Http::timeout(5)
+                ->withOptions(['allow_redirects' => false])
+                ->post($project->notify_discord_url, $payload);
         } catch (\Throwable $e) {
             Log::warning("Discord notification failed for deployment #{$deployment->id}: {$e->getMessage()}");
         }

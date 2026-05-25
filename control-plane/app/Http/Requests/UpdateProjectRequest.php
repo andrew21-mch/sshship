@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Rules\PublicEndpoint;
 use App\Rules\SafeShellCommand;
 use App\Rules\SshPrivateKey;
+use App\Rules\WebhookUrl;
 use App\Services\PlanLimits;
 use App\Services\TeamAccess;
 use Illuminate\Foundation\Http\FormRequest;
@@ -133,6 +134,13 @@ class UpdateProjectRequest extends FormRequest
             'deploy_path'     => ['sometimes', 'string', 'max:2048'],
             'build_commands'  => ['sometimes', 'array'],
             'build_commands.*'=> ['string', 'max:8192', new SafeShellCommand],
+            'additional_server_ids' => ['sometimes', 'array', 'max:20'],
+            'additional_server_ids.*' => [
+                'integer',
+                Rule::exists('servers', 'id')->where(
+                    fn ($q) => TeamAccess::for($this->user())->constrainServers($q)
+                ),
+            ],
             'git_deploy_key'  => ['sometimes', 'nullable', 'string', new SshPrivateKey],
             'clear_git_deploy_key' => ['sometimes', 'boolean'],
             'git_http_token'  => ['sometimes', 'nullable', 'string'],
@@ -147,8 +155,8 @@ class UpdateProjectRequest extends FormRequest
             'notify_on_success' => ['sometimes', 'boolean'],
             'notify_on_failure' => ['sometimes', 'boolean'],
             'notify_email'      => ['sometimes', 'nullable', 'email', 'max:255'],
-            'notify_slack_url'  => ['sometimes', 'nullable', 'url', 'max:2048'],
-            'notify_discord_url'=> ['sometimes', 'nullable', 'url', 'max:2048'],
+            'notify_slack_url'  => ['sometimes', 'nullable', 'url', 'max:2048', new WebhookUrl('slack')],
+            'notify_discord_url'=> ['sometimes', 'nullable', 'url', 'max:2048', new WebhookUrl('discord')],
             'restart_command'   => ['sometimes', 'nullable', 'string', 'max:1024', new SafeShellCommand],
             'zero_downtime'     => ['sometimes', 'boolean', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! $value) {

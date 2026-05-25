@@ -16,12 +16,15 @@ class TeamMember extends Model
 
     protected $fillable = [
         'team_id', 'user_id', 'role',
-        'invite_token', 'invite_email', 'accepted_at',
+        'invite_token', 'invite_email', 'invite_expires_at', 'accepted_at',
     ];
 
     protected function casts(): array
     {
-        return ['accepted_at' => 'datetime'];
+        return [
+            'accepted_at' => 'datetime',
+            'invite_expires_at' => 'datetime',
+        ];
     }
 
     public function isPending(): bool

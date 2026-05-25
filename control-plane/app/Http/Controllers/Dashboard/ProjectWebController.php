@@ -158,14 +158,13 @@ class ProjectWebController extends Controller
 
         $this->projects->update($project, $data);
 
-        // Sync additional servers (multi-server deploy)
-        $additionalIds = array_filter(array_map('intval', $request->input('additional_server_ids', [])));
-        // Remove the primary server from additional list if accidentally included
-        $additionalIds = array_values(array_diff($additionalIds, [$project->server_id]));
-
-        // Sync pivot: mark additional servers with is_primary=false
-        $syncData = array_fill_keys($additionalIds, ['is_primary' => false]);
-        $project->servers()->sync($syncData);
+        $this->projects->syncAdditionalServers(
+            $request->user(),
+            $project,
+            is_array($request->input('additional_server_ids'))
+                ? $request->input('additional_server_ids')
+                : []
+        );
 
         return redirect()
             ->route('projects.show', $project)

@@ -20,6 +20,7 @@ class Server extends Model
     /** @var list<string> */
     protected $hidden = [
         'ssh_private_key',
+        'ssh_known_hosts',
     ];
 
     protected function casts(): array

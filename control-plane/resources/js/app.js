@@ -1,6 +1,47 @@
 import '../css/app.css';
 import './bootstrap';
 
+const TOAST_DEFAULT_DURATION = 4200;
+
+function ensureToastHost() {
+    let host = document.getElementById('sshship-toast-host');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'sshship-toast-host';
+        host.className = 'sshship-toast-host';
+        host.setAttribute('aria-live', 'polite');
+        document.body.appendChild(host);
+    }
+
+    return host;
+}
+
+window.showToast = function showToast(message, options = {}) {
+    if (!message) return null;
+
+    const variant = options.variant || 'info';
+    const duration = options.duration === undefined ? TOAST_DEFAULT_DURATION : options.duration;
+    const host = ensureToastHost();
+    const el = document.createElement('div');
+    el.className = `sshship-toast sshship-toast--${variant}`;
+    el.setAttribute('role', 'status');
+    el.textContent = message;
+    host.appendChild(el);
+
+    requestAnimationFrame(() => {
+        el.classList.add('sshship-toast--visible');
+    });
+
+    if (duration > 0) {
+        setTimeout(() => {
+            el.classList.remove('sshship-toast--visible');
+            setTimeout(() => el.remove(), 220);
+        }, duration);
+    }
+
+    return el;
+};
+
 function toast(message, variant = 'info') {
     if (typeof window.showToast === 'function') {
         window.showToast(message, { variant });
@@ -10,17 +51,470 @@ function toast(message, variant = 'info') {
     }
 }
 
+function showGlobalLoader() {
+    document.getElementById('global-loader')?.classList.remove('hidden');
+}
+
+function hideGlobalLoader() {
+    document.getElementById('global-loader')?.classList.add('hidden');
+}
+
+function getNotificationUi() {
+    const wrapper = document.getElementById('notif-wrapper');
+    if (!wrapper) return null;
+
+    return {
+        wrapper,
+        panel: document.getElementById('notif-panel'),
+        badge: document.getElementById('notif-badge'),
+        list: document.getElementById('notif-list'),
+        csrf: document.querySelector('meta[name=csrf-token]')?.content || '',
+        feedUrl: wrapper.dataset.notifFeedUrl || '',
+        readBaseUrl: wrapper.dataset.notifReadUrl || '',
+        readAllUrl: wrapper.dataset.notifReadAllUrl || '',
+    };
+}
+
+function closeNotifPanel() {
+    getNotificationUi()?.panel?.classList.add('hidden');
+}
+
+function toggleNotifPanel() {
+    const ui = getNotificationUi();
+    if (!ui?.panel) return;
+    ui.panel.classList.toggle('hidden');
+}
+
+function notificationIcon(type) {
+    const icon = document.createElement('span');
+    const color =
+        type === 'deploy.success'
+            ? 'bg-emerald-400'
+            : type === 'deploy.failed'
+              ? 'bg-red-400'
+              : type === 'alert'
+                ? 'bg-amber-400'
+                : 'bg-slate-500';
+
+    icon.className = `mt-1.5 h-2 w-2 shrink-0 rounded-full ${color}`;
+
+    return icon;
+}
+
+function buildNotificationItem(notification) {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `flex w-full cursor-pointer items-start gap-2.5 px-4 py-3 text-left hover:bg-slate-800/40 transition-colors ${notification.read ? 'opacity-60' : ''}`;
+    button.dataset.notifMarkRead = String(notification.id);
+
+    if (notification.link) {
+        button.dataset.notifLink = notification.link;
+    }
+
+    const textWrap = document.createElement('div');
+    textWrap.className = 'min-w-0 flex-1';
+
+    const title = document.createElement('p');
+    title.className = 'truncate text-xs font-medium text-slate-200';
+    title.textContent = notification.title || 'Notification';
+    textWrap.appendChild(title);
+
+    if (notification.body) {
+        const body = document.createElement('p');
+        body.className = 'mt-0.5 line-clamp-2 text-[11px] text-slate-500';
+        body.textContent = notification.body;
+        textWrap.appendChild(body);
+    }
+
+    const time = document.createElement('p');
+    time.className = 'mt-1 text-[10px] text-slate-600';
+    time.textContent = notification.time || '';
+    textWrap.appendChild(time);
+
+    button.append(notificationIcon(notification.type), textWrap);
+    li.appendChild(button);
+
+    return li;
+}
+
+function renderNotifications(data) {
+    const ui = getNotificationUi();
+    if (!ui?.badge || !ui.list) return;
+
+    if (data.unread > 0) {
+        ui.badge.textContent = data.unread > 99 ? '99+' : String(data.unread);
+        ui.badge.classList.remove('hidden');
+        ui.badge.classList.add('inline-flex');
+    } else {
+        ui.badge.classList.add('hidden');
+        ui.badge.classList.remove('inline-flex');
+    }
+
+    ui.list.replaceChildren();
+
+    if (!Array.isArray(data.notifications) || data.notifications.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'px-4 py-6 text-center text-xs text-slate-500';
+        empty.textContent = 'No notifications yet.';
+        ui.list.appendChild(empty);
+        return;
+    }
+
+    data.notifications.forEach((notification) => {
+        ui.list.appendChild(buildNotificationItem(notification));
+    });
+}
+
+async function markRead(id, link = '') {
+    const ui = getNotificationUi();
+    if (!ui?.readBaseUrl) return;
+
+    await fetch(`${ui.readBaseUrl}/${id}/read`, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': ui.csrf },
+    });
+
+    if (link) {
+        window.location.href = link;
+        return;
+    }
+
+    closeNotifPanel();
+}
+
+async function markAllRead() {
+    const ui = getNotificationUi();
+    if (!ui?.readAllUrl) return;
+
+    await fetch(ui.readAllUrl, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': ui.csrf },
+    });
+
+    document.querySelectorAll('[data-notif-mark-read]').forEach((button) => {
+        button.classList.add('opacity-60');
+    });
+
+    if (ui.badge) {
+        ui.badge.classList.add('hidden');
+        ui.badge.classList.remove('inline-flex');
+    }
+}
+
+async function pollNotifications() {
+    const ui = getNotificationUi();
+    if (!ui?.feedUrl) return;
+
+    try {
+        const res = await fetch(ui.feedUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+        });
+
+        if (res.ok) {
+            renderNotifications(await res.json());
+        }
+    } catch (_) {
+        // ignore transient notification polling failures
+    }
+}
+
+function applyBillingMode(scope, mode) {
+    if (!scope) return;
+
+    const yearly = mode === 'yearly';
+    scope.querySelectorAll('.monthly-price, .monthly-link').forEach((el) => el.classList.toggle('hidden', yearly));
+    scope.querySelectorAll('.yearly-price, .yearly-note, .yearly-link').forEach((el) => el.classList.toggle('hidden', !yearly));
+
+    const monthlyBtn = scope.querySelector('[data-billing-mode="monthly"]');
+    const yearlyBtn = scope.querySelector('[data-billing-mode="yearly"]');
+
+    monthlyBtn?.classList.toggle('bg-slate-700', !yearly);
+    monthlyBtn?.classList.toggle('text-slate-50', !yearly);
+    monthlyBtn?.classList.toggle('text-slate-400', yearly);
+
+    yearlyBtn?.classList.toggle('bg-slate-700', yearly);
+    yearlyBtn?.classList.toggle('text-slate-50', yearly);
+    yearlyBtn?.classList.toggle('text-slate-400', !yearly);
+
+    const planCodes = (scope.dataset.billingPlanCodes || '')
+        .split(',')
+        .map((code) => code.trim())
+        .filter(Boolean);
+
+    planCodes.forEach((planCode) => {
+        scope.querySelectorAll(`.${planCode}-monthly-btn`).forEach((el) => el.classList.toggle('hidden', yearly));
+        scope.querySelectorAll(`.${planCode}-yearly-btn`).forEach((el) => el.classList.toggle('hidden', !yearly));
+    });
+
+    scope.dataset.billingCurrentMode = mode;
+}
+
+function initBillingScopes() {
+    document.querySelectorAll('[data-billing-scope]').forEach((scope) => {
+        applyBillingMode(scope, scope.dataset.billingDefaultMode || 'monthly');
+    });
+}
+
+function syncCheckoutPaymentMethod() {
+    const checkout = document.querySelector('[data-billing-checkout]');
+    if (!checkout) return;
+
+    const phoneWrap = checkout.querySelector('[data-mobile-wallet-fields]');
+    if (!phoneWrap) return;
+
+    const method = checkout.querySelector('input[name="payment_method"]:checked')?.value || 'momo';
+    phoneWrap.style.display = method === 'momo' ? '' : 'none';
+}
+
+function syncUptimeTypeFields() {
+    const typeSelect = document.getElementById('uptime-type');
+    if (!typeSelect) return;
+
+    const httpFields = document.getElementById('uptime-http-fields');
+    const tcpFields = document.getElementById('uptime-tcp-fields');
+    const isHttp = typeSelect.value === 'http';
+    httpFields?.classList.toggle('hidden', !isHttp);
+    tcpFields?.classList.toggle('hidden', isHttp);
+}
+
+function updateDeploymentStatusBadge(status) {
+    const statusBadge = document.getElementById('status-badge');
+    if (!statusBadge || !status) return;
+
+    const colours = {
+        running: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
+        queued: 'border-slate-600/40 bg-slate-700/20 text-slate-300',
+        success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+        failed: 'border-red-500/40 bg-red-500/10 text-red-300',
+    };
+
+    statusBadge.className = `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium ${colours[status] || colours.queued}`;
+
+    let dot = statusBadge.querySelector('[data-status-dot]');
+    if (!dot && status === 'running') {
+        dot = document.createElement('span');
+        dot.dataset.statusDot = 'true';
+        statusBadge.prepend(dot);
+    }
+
+    if (dot) {
+        if (status === 'running') {
+            dot.className = 'h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse';
+        } else {
+            dot.remove();
+        }
+    }
+
+    const label = statusBadge.querySelector('span:last-child');
+    if (label) {
+        label.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+    }
+}
+
+async function detectLocalPricing() {
+    const pricingPage = document.querySelector('[data-pricing-page]');
+    if (!pricingPage) return;
+
+    const regions = {
+        USD: { flag: '\u{1F1FA}\u{1F1F8}', currency: 'USD', note: 'Prices shown in USD.' },
+        EUR: { flag: '\u{1F1EA}\u{1F1FA}', currency: 'EUR', note: 'Prices shown in USD · charged in EUR at checkout.' },
+        GBP: { flag: '\u{1F1EC}\u{1F1E7}', currency: 'GBP', note: 'Prices shown in USD · charged in GBP at checkout.' },
+        PPP: { flag: '\u{1F30D}', currency: 'local', note: 'Prices shown in USD · local pricing applied automatically at checkout based on your billing country.' },
+    };
+
+    const countryTier = {
+        DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', PT: 'EUR', BE: 'EUR', AT: 'EUR', FI: 'EUR',
+        GR: 'EUR', IE: 'EUR', SK: 'EUR', SI: 'EUR', EE: 'EUR', LV: 'EUR', LT: 'EUR', LU: 'EUR', MT: 'EUR', CY: 'EUR',
+        GB: 'GBP',
+        US: 'USD', CA: 'USD', AU: 'USD', NZ: 'USD', SG: 'USD', HK: 'USD', JP: 'USD', KR: 'USD', CH: 'USD', SE: 'USD', NO: 'USD', DK: 'USD',
+        NG: 'PPP', GH: 'PPP', KE: 'PPP', TZ: 'PPP', UG: 'PPP', ET: 'PPP', SN: 'PPP', CI: 'PPP', CM: 'PPP', RW: 'PPP', ZA: 'PPP',
+        IN: 'PPP', PK: 'PPP', BD: 'PPP', LK: 'PPP', NP: 'PPP', PH: 'PPP', ID: 'PPP', VN: 'PPP', TH: 'PPP', MY: 'PPP', MM: 'PPP',
+        BR: 'PPP', MX: 'PPP', AR: 'PPP', CO: 'PPP', PE: 'PPP', EC: 'PPP', VE: 'PPP', UY: 'PPP', PY: 'PPP', BO: 'PPP',
+        EG: 'PPP', MA: 'PPP', DZ: 'PPP', TN: 'PPP', LY: 'PPP', SD: 'PPP',
+        UA: 'PPP', PL: 'PPP', RO: 'PPP', HU: 'PPP', BG: 'PPP', HR: 'PPP', RS: 'PPP', BA: 'PPP', MK: 'PPP', MD: 'PPP', GE: 'PPP', AM: 'PPP',
+        TR: 'PPP',
+    };
+
+    try {
+        const response = await fetch('https://ip-api.com/json/?fields=countryCode', { signal: AbortSignal.timeout(3000) });
+        if (!response.ok) return;
+
+        const { countryCode } = await response.json();
+        if (!countryCode) return;
+
+        const tier = countryTier[countryCode] ?? 'PPP';
+        const info = regions[tier];
+        const badge = document.getElementById('currency-badge');
+        if (badge) {
+            badge.textContent = `Prices in ${info.currency.toUpperCase()}`;
+        }
+
+        if (tier !== 'USD') {
+            const bar = document.getElementById('local-pricing-bar');
+            const flag = document.getElementById('local-flag');
+            const message = document.getElementById('local-msg');
+            if (bar && flag && message) {
+                flag.textContent = info.flag;
+                message.textContent = info.note;
+                bar.classList.remove('hidden');
+                bar.classList.add('flex');
+            }
+        }
+    } catch (_) {
+        // ignore network / VPN / blocked lookup issues
+    }
+}
+
+window.addEventListener('pageshow', hideGlobalLoader);
+
 document.addEventListener('DOMContentLoaded', () => {
     const axios = window.axios;
-    if (!axios) return;
+
+    document.addEventListener(
+        'submit',
+        (event) => {
+            try {
+                const form = event.target;
+                const confirmMessage = form instanceof HTMLFormElement ? form.getAttribute('data-confirm-message') : null;
+                if (confirmMessage && !window.confirm(confirmMessage)) {
+                    event.preventDefault();
+                    return;
+                }
+                if (form && typeof form.checkValidity === 'function' && !form.checkValidity()) return;
+            } catch (_) {
+                return;
+            }
+
+            showGlobalLoader();
+        },
+        true
+    );
+
+    document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        if (target.matches('select[data-auto-submit-select]')) {
+            target.closest('form')?.submit();
+            return;
+        }
+
+        if (target.matches('input[name="payment_method"]')) {
+            syncCheckoutPaymentMethod();
+            return;
+        }
+
+        if (target.id === 'uptime-type') {
+            syncUptimeTypeFields();
+        }
+    });
 
     // Delegated click handler for interactive elements
     document.addEventListener('click', async (event) => {
         const target = event.target;
+        if (!(target instanceof Element)) return;
+        const notifToggle = target.closest('[data-notif-toggle]');
+        if (notifToggle) {
+            event.preventDefault();
+            toggleNotifPanel();
+            return;
+        }
+
+        const notifMarkAll = target.closest('[data-notif-mark-all]');
+        if (notifMarkAll) {
+            event.preventDefault();
+            await markAllRead();
+            return;
+        }
+
+        const notifMarkRead = target.closest('[data-notif-mark-read]');
+        if (notifMarkRead) {
+            event.preventDefault();
+            await markRead(notifMarkRead.dataset.notifMarkRead, notifMarkRead.dataset.notifLink || '');
+            return;
+        }
+
+        const notifWrapper = document.getElementById('notif-wrapper');
+        if (notifWrapper && !notifWrapper.contains(target)) {
+            closeNotifPanel();
+        }
+
+        const billingModeBtn = target.closest('[data-billing-mode]');
+        if (billingModeBtn) {
+            event.preventDefault();
+            applyBillingMode(billingModeBtn.closest('[data-billing-scope]'), billingModeBtn.dataset.billingMode || 'monthly');
+            return;
+        }
+
+        const localPricingDismiss = target.closest('[data-dismiss-local-pricing]');
+        if (localPricingDismiss) {
+            event.preventDefault();
+            document.getElementById('local-pricing-bar')?.classList.add('hidden');
+            return;
+        }
+
+        const copyTokenBtn = target.closest('[data-copy-token]');
+        if (copyTokenBtn) {
+            event.preventDefault();
+            const token = document.getElementById('new-token-val')?.textContent?.trim();
+            if (!token) return;
+            if (!navigator.clipboard) {
+                toast('Clipboard not available in this browser.', 'error');
+                return;
+            }
+
+            navigator.clipboard.writeText(token).then(
+                () => toast('Token copied to clipboard.', 'success'),
+                () => toast('Could not copy token.', 'error')
+            );
+            return;
+        }
+
+        const rollbackBtn = target.closest('[data-deployment-rollback-url]');
+        if (rollbackBtn) {
+            event.preventDefault();
+            const rollbackUrl = rollbackBtn.dataset.deploymentRollbackUrl;
+            const deploymentId = rollbackBtn.dataset.deploymentId || '';
+            if (!rollbackUrl) return;
+            if (!window.confirm(`Roll back to deployment #${deploymentId}? This will start a new deployment checked out at that SHA.`)) return;
+
+            const originalText = rollbackBtn.textContent.trim();
+            rollbackBtn.disabled = true;
+            rollbackBtn.textContent = 'Queuing rollback…';
+
+            try {
+                const response = await fetch(rollbackUrl, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '',
+                        Accept: 'application/json',
+                    },
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    toast(`Rollback queued as deployment #${data.id}.`, 'success');
+                    setTimeout(() => {
+                        window.location.href = data.view_url;
+                    }, 800);
+                } else {
+                    toast(data.error || 'Rollback failed.', 'error');
+                }
+            } catch {
+                toast('Rollback failed.', 'error');
+            } finally {
+                rollbackBtn.disabled = false;
+                rollbackBtn.textContent = originalText;
+            }
+
+            return;
+        }
 
         // ── SSH test buttons (servers index) ──────────────────────────────
         const sshBtn = target.closest('[data-test-ssh]');
         if (sshBtn) {
+            if (!axios) return;
             event.preventDefault();
             const id = sshBtn.getAttribute('data-test-ssh');
             if (!id) return;
@@ -48,6 +542,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // ── Deploy now buttons (project show, topbar) ─────────────────────
         const deployBtn = target.closest('[data-deploy-project]');
         if (deployBtn) {
+            if (!axios) return;
             event.preventDefault();
             const projectId = deployBtn.getAttribute('data-deploy-project');
             if (!projectId) return;
@@ -141,11 +636,22 @@ document.addEventListener('DOMContentLoaded', () => {
             );
             return;
         }
+
+        const link = target.closest('a');
+        if (!link) return;
+        if (link.target && link.target !== '_self') return;
+        if (link.hasAttribute('download')) return;
+
+        const href = link.getAttribute('href') || '';
+        if (!href || href.startsWith('#')) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1) return;
+
+        showGlobalLoader();
     });
 
     // ── Live log polling on deployment detail page ────────────────────────
     const container = document.querySelector('[data-deployment-project]');
-    if (container) {
+    if (container && axios) {
         const projectId    = container.getAttribute('data-deployment-project');
         const deploymentId = container.getAttribute('data-deployment-id');
         const logPre       = document.getElementById('deployment-log');
@@ -159,9 +665,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         logPre.textContent = data.log;
                         logPre.scrollTop   = logPre.scrollHeight;
                     }
-                    if (data.status === 'running') {
+
+                    if (data.status) {
+                        container.dataset.deploymentStatus = data.status;
+                        updateDeploymentStatusBadge(data.status);
+                    }
+
+                    if (data.status === 'running' || data.status === 'queued') {
                         setTimeout(poll, 4000);
-                    } else {
+                    } else if (data.status) {
                         // Refresh page to show final status badge, timestamps, etc.
                         window.location.reload();
                     }
@@ -170,18 +682,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             };
 
-            // Only start polling if the deployment is currently running
-            if (container.closest('[data-deployment-id]')) {
-                const statusBadge = document.querySelector('[data-deployment-project]')
-                    ?.previousElementSibling
-                    ?.querySelector('[class*="sky"]');
-                // Simpler: check if page has a "running" status span
-                const isRunning = document.body.textContent.includes('Running');
-                if (isRunning) {
-                    setTimeout(poll, 4000);
-                }
+            const currentStatus = container.dataset.deploymentStatus;
+            if (currentStatus === 'running' || currentStatus === 'queued') {
+                setTimeout(poll, 4000);
             }
         }
+    }
+
+    initBillingScopes();
+    syncCheckoutPaymentMethod();
+    syncUptimeTypeFields();
+    detectLocalPricing();
+
+    pollNotifications();
+    if (document.getElementById('notif-wrapper')) {
+        setInterval(pollNotifications, 30000);
     }
 
     if (document.querySelector('[data-home-hero-terminal]')) {

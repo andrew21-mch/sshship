@@ -103,7 +103,13 @@ class TeamWebController extends Controller
 
         $member = TeamMember::updateOrCreate(
             ['team_id' => $team->id, 'invite_email' => $data['email']],
-            ['user_id' => null, 'role' => $data['role'], 'invite_token' => $token, 'accepted_at' => null],
+            [
+                'user_id' => null,
+                'role' => $data['role'],
+                'invite_token' => $token,
+                'invite_expires_at' => now()->addDays(7),
+                'accepted_at' => null,
+            ],
         );
 
         $roleLabel = match ($data['role']) {
@@ -150,9 +156,22 @@ class TeamWebController extends Controller
         ]);
     }
 
+    public function inviteLanding(Request $request, string $token)
+    {
+        $member = $this->pendingInviteForUser($request, $token);
+        $member->loadMissing('team');
+
+        return view('teams.invite', [
+            'title' => 'Join workspace',
+            'team' => $member->team,
+            'member' => $member,
+        ]);
+    }
+
     public function acceptInvite(Request $request, string $token)
     {
-        $member = TeamMember::where('invite_token', $token)->whereNull('accepted_at')->firstOrFail();
+        $member = $this->pendingInviteForUser($request, $token);
+
         $already = TeamMember::query()
             ->where('team_id', $member->team_id)
             ->where('user_id', $request->user()->id)
@@ -178,11 +197,41 @@ class TeamWebController extends Controller
     public function removeMember(Request $request, Team $team, TeamMember $member): JsonResponse
     {
         $this->authorizeTeam($request, $team, manage: true);
+        abort_if((int) $member->team_id !== (int) $team->id, 404);
         abort_if($member->role === TeamMember::ROLE_OWNER, 403, 'Cannot remove the owner.');
+
+        $member->loadMissing('user');
+        if ($member->user && (int) $member->user->current_team_id === (int) $team->id) {
+            $member->user->forceFill(['current_team_id' => null])->save();
+        }
 
         $member->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    private function pendingInviteForUser(Request $request, string $token): TeamMember
+    {
+        $member = TeamMember::query()
+            ->where('invite_token', $token)
+            ->whereNull('accepted_at')
+            ->firstOrFail();
+
+        abort_if(
+            $member->invite_expires_at && $member->invite_expires_at->isPast(),
+            410,
+            'This invite has expired. Ask for a new invitation.'
+        );
+
+        abort_if(
+            is_string($member->invite_email)
+                && trim($member->invite_email) !== ''
+                && strcasecmp($member->invite_email, (string) $request->user()->email) !== 0,
+            403,
+            'This invite was issued for a different email address.'
+        );
+
+        return $member;
     }
 
     public function switchTeam(Request $request, Team $team)

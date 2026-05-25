@@ -12,14 +12,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
-    <style>html{opacity:0}</style>
-    <script>
-        (function(){
-            var show=function(){document.documentElement.style.cssText='opacity:1;transition:opacity .15s ease'};
-            document.addEventListener('DOMContentLoaded',show,{once:true});
-            setTimeout(show,2000);
-        })();
-    </script>
     @vite('resources/js/app.js')
 </head>
 <body class="h-dvh min-h-0 bg-slate-950 text-slate-50 antialiased flex flex-col overflow-hidden">

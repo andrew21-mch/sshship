@@ -88,7 +88,7 @@ class StorageServiceController extends Controller
 
     public function show(Request $request, StorageService $storageService)
     {
-        $this->authorizeServiceView($request, $storageService);
+        $this->authorizeServiceManage($request, $storageService);
 
         $storageService->loadMissing(['server', 'buckets']);
 

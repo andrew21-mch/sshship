@@ -137,8 +137,10 @@ Route::get('/internal/artifacts/{project}', [InternalArtifactController::class, 
     ->middleware('signed')->name('executor.artifact');
 
 // ── Team invite accept (public, but requires auth) ───────────────────────────
-Route::get('/teams/invite/{token}', [TeamWebController::class, 'acceptInvite'])
+Route::get('/teams/invite/{token}', [TeamWebController::class, 'inviteLanding'])
     ->middleware('auth')->name('teams.invite');
+Route::post('/teams/invite/{token}', [TeamWebController::class, 'acceptInvite'])
+    ->middleware('auth')->name('teams.invite.accept');
 
 // ── Dashboard (authenticated + verified) ─────────────────────────────────────
 Route::middleware(['auth', 'verified'])->group(function () {

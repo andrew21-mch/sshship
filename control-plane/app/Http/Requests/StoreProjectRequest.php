@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Rules\PublicEndpoint;
 use App\Rules\SafeShellCommand;
 use App\Rules\SshPrivateKey;
+use App\Rules\WebhookUrl;
 use App\Services\PlanLimits;
 use App\Services\TeamAccess;
 use Illuminate\Foundation\Http\FormRequest;
@@ -108,6 +109,13 @@ class StoreProjectRequest extends FormRequest
             'deploy_path'     => ['required', 'string', 'max:2048'],
             'build_commands'  => ['sometimes', 'array', 'max:50'],
             'build_commands.*'=> ['string', 'max:8192', new SafeShellCommand],
+            'additional_server_ids' => ['sometimes', 'array', 'max:20'],
+            'additional_server_ids.*' => [
+                'integer',
+                Rule::exists('servers', 'id')->where(
+                    fn ($q) => TeamAccess::for($this->user())->constrainServers($q)
+                ),
+            ],
             'git_deploy_key'  => ['nullable', 'string', new SshPrivateKey],
             'git_http_token'  => ['nullable', 'string'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
@@ -120,8 +128,8 @@ class StoreProjectRequest extends FormRequest
             'notify_on_success' => ['sometimes', 'boolean'],
             'notify_on_failure' => ['sometimes', 'boolean'],
             'notify_email'      => ['nullable', 'email', 'max:255'],
-            'notify_slack_url'  => ['nullable', 'url', 'max:2048'],
-            'notify_discord_url'=> ['nullable', 'url', 'max:2048'],
+            'notify_slack_url'  => ['nullable', 'url', 'max:2048', new WebhookUrl('slack')],
+            'notify_discord_url'=> ['nullable', 'url', 'max:2048', new WebhookUrl('discord')],
             'restart_command'   => ['nullable', 'string', 'max:1024', new SafeShellCommand],
             'zero_downtime'     => ['sometimes', 'boolean', function (string $attribute, mixed $value, \Closure $fail): void {
                 if ($value && $this->input('deployment_type') === Project::TYPE_DOCKER) {

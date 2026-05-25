@@ -26,7 +26,7 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('billing.checkout.start', [$billTeam, $plan->code, $interval]) }}" class="space-y-4">
+        <form method="POST" action="{{ route('billing.checkout.start', [$billTeam, $plan->code, $interval]) }}" class="space-y-4" data-billing-checkout>
             @csrf
 
             <div class="space-y-2">
@@ -69,7 +69,7 @@
                 @error('payment_method')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
             </div>
 
-            <div class="space-y-1.5">
+            <div class="space-y-1.5" data-mobile-wallet-fields>
                 <label class="block text-xs font-medium text-slate-300" for="mobile_wallet_number">Mobile wallet number</label>
                 <input id="mobile_wallet_number" name="mobile_wallet_number" type="text"
                        value="{{ old('mobile_wallet_number') }}"
@@ -91,18 +91,5 @@
         If the payment takes a moment, the system will confirm it automatically.
     </div>
 </div>
-
-<script>
-(function () {
-    const phoneWrap = document.getElementById('mobile_wallet_number')?.closest('.space-y-1\\.5');
-    function sync() {
-        const method = document.querySelector('input[name="payment_method"]:checked')?.value || 'momo';
-        if (!phoneWrap) return;
-        phoneWrap.style.display = method === 'momo' ? '' : 'none';
-    }
-    document.querySelectorAll('input[name="payment_method"]').forEach(r => r.addEventListener('change', sync));
-    sync();
-})();
-</script>
 @endsection
 

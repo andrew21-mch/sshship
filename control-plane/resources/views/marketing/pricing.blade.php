@@ -5,7 +5,11 @@
 
 @section('content')
 
-<section class="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 overflow-x-hidden">
+<section class="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 overflow-x-hidden"
+         data-pricing-page
+         data-billing-scope
+         data-billing-default-mode="monthly"
+         data-billing-plan-codes="starter,pro,business">
     <div class="absolute inset-0 grid-bg opacity-40"></div>
     <div class="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-emerald-500/5 to-transparent"></div>
 
@@ -30,11 +34,11 @@
 
             {{-- Billing toggle --}}
             <div class="mt-8 inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 p-1 text-sm max-w-full overflow-x-auto">
-                <button id="btn-monthly" onclick="setBilling('monthly')"
+                <button type="button" data-billing-mode="monthly"
                         class="rounded-full px-5 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">
                     Monthly
                 </button>
-                <button id="btn-yearly" onclick="setBilling('yearly')"
+                <button type="button" data-billing-mode="yearly"
                         class="rounded-full px-5 py-1.5 font-medium transition-colors text-slate-400 hover:text-slate-200">
                     Yearly
                     <span class="ml-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] text-emerald-400 font-semibold">–20%</span>
@@ -233,7 +237,7 @@
                 <span id="local-flag" class="text-lg shrink-0"></span>
                 <span id="local-msg" class="truncate"></span>
             </div>
-            <button onclick="document.getElementById('local-pricing-bar').classList.add('hidden')"
+            <button type="button" data-dismiss-local-pricing
                     class="shrink-0 text-slate-500 hover:text-slate-300 transition-colors text-xs">
                 Dismiss
             </button>
@@ -343,97 +347,5 @@
 
     </div>
 </section>
-
-<script>
-function setBilling(mode) {
-    const yearly = mode === 'yearly';
-    document.querySelectorAll('.monthly-price').forEach(el => el.classList.toggle('hidden', yearly));
-    document.querySelectorAll('.yearly-price').forEach(el => el.classList.toggle('hidden', !yearly));
-    document.querySelectorAll('.yearly-note').forEach(el => el.classList.toggle('hidden', !yearly));
-    // Toggle CTA buttons per plan per interval
-    ['starter','pro','business'].forEach(p => {
-        document.querySelectorAll(`.${p}-monthly-btn`).forEach(el => el.classList.toggle('hidden', yearly));
-        document.querySelectorAll(`.${p}-yearly-btn`).forEach(el => el.classList.toggle('hidden', !yearly));
-    });
-    const mBtn = document.getElementById('btn-monthly');
-    const yBtn = document.getElementById('btn-yearly');
-    mBtn.classList.toggle('bg-slate-700', !yearly);
-    mBtn.classList.toggle('text-slate-50', !yearly);
-    mBtn.classList.toggle('text-slate-400', yearly);
-    yBtn.classList.toggle('bg-slate-700', yearly);
-    yBtn.classList.toggle('text-slate-50', yearly);
-    yBtn.classList.toggle('text-slate-400', !yearly);
-}
-
-// ── Location-aware pricing (IP hint only — actual price at checkout uses billing address) ──────
-(function () {
-    // Groups countries by currency / purchasing-power tier.
-    // The actual discount is applied at checkout by the payment processor (Paddle / Stripe Tax).
-    // This UI only shows a helpful note — no "special regions", everyone sees their own info.
-    const regions = {
-        // Tier A — USD (no change, just confirm)
-        USD: { flag: '🇺🇸', currency: 'USD', symbol: '$', note: 'Prices shown in USD.' },
-        // Tier B — Euro zone
-        EUR: { flag: '🇪🇺', currency: 'EUR', symbol: '€', note: 'Prices shown in USD · charged in EUR at checkout.' },
-        // Tier C — British pound
-        GBP: { flag: '🇬🇧', currency: 'GBP', symbol: '£', note: 'Prices shown in USD · charged in GBP at checkout.' },
-        // Tier D — Local purchasing-power adjusted (many markets)
-        PPP: { flag: '🌍', currency: 'local', symbol: '', note: 'Prices shown in USD · local pricing applied automatically at checkout based on your billing country.' },
-    };
-
-    // Map ISO country codes → tier key.
-    // This is just for the notice — NOT for enforcement (enforcement is at billing address).
-    const countryTier = {
-        // Euro zone sample
-        DE:'EUR',FR:'EUR',IT:'EUR',ES:'EUR',NL:'EUR',PT:'EUR',BE:'EUR',AT:'EUR',FI:'EUR',
-        GR:'EUR',IE:'EUR',SK:'EUR',SI:'EUR',EE:'EUR',LV:'EUR',LT:'EUR',LU:'EUR',MT:'EUR',CY:'EUR',
-        // GBP
-        GB:'GBP',
-        // USD (no note needed)
-        US:'USD', CA:'USD', AU:'USD', NZ:'USD', SG:'USD', HK:'USD', JP:'USD', KR:'USD', CH:'USD', SE:'USD', NO:'USD', DK:'USD',
-        // PPP-adjusted markets (purchasing power parity)
-        NG:'PPP',GH:'PPP',KE:'PPP',TZ:'PPP',UG:'PPP',ET:'PPP',SN:'PPP',CI:'PPP',CM:'PPP',RW:'PPP',ZA:'PPP',
-        IN:'PPP',PK:'PPP',BD:'PPP',LK:'PPP',NP:'PPP',PH:'PPP',ID:'PPP',VN:'PPP',TH:'PPP',MY:'PPP',MM:'PPP',
-        BR:'PPP',MX:'PPP',AR:'PPP',CO:'PPP',PE:'PPP',EC:'PPP',VE:'PPP',UY:'PPP',PY:'PPP',BO:'PPP',
-        EG:'PPP',MA:'PPP',DZ:'PPP',TN:'PPP',LY:'PPP',SD:'PPP',
-        UA:'PPP',PL:'PPP',RO:'PPP',HU:'PPP',BG:'PPP',HR:'PPP',RS:'PPP',BA:'PPP',MK:'PPP',MD:'PPP',GE:'PPP',AM:'PPP',
-        TR:'PPP',
-    };
-
-    async function detect() {
-        try {
-            // ip-api.com is free for non-commercial, no API key needed
-            const r = await fetch('https://ip-api.com/json/?fields=countryCode', { signal: AbortSignal.timeout(3000) });
-            if (!r.ok) return;
-            const { countryCode } = await r.json();
-            if (!countryCode) return;
-
-            const tier = countryTier[countryCode] ?? 'PPP';
-            const info = regions[tier];
-
-            // Update currency badge in header
-            const badge = document.getElementById('currency-badge');
-            if (badge) badge.textContent = `Prices in ${info.currency.toUpperCase()}`;
-
-            // Show notice bar only if not USD (USD users see no bar — they're already home)
-            if (tier !== 'USD') {
-                const bar = document.getElementById('local-pricing-bar');
-                const flag = document.getElementById('local-flag');
-                const msg  = document.getElementById('local-msg');
-                if (bar && flag && msg) {
-                    flag.textContent = info.flag;
-                    msg.textContent  = info.note;
-                    bar.classList.remove('hidden');
-                    bar.classList.add('flex');
-                }
-            }
-        } catch (_) {
-            // silently ignore — network blocked, VPN, etc.
-        }
-    }
-
-    detect();
-})();
-</script>
 
 @endsection

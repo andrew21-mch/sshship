@@ -54,15 +54,6 @@
         }
     </style>
 
-    <style>html{opacity:0}</style>
-    <script>
-        (function(){
-            var show=function(){document.documentElement.style.cssText='opacity:1;transition:opacity .15s ease'};
-            document.addEventListener('DOMContentLoaded',show,{once:true});
-            setTimeout(show,2000);
-        })();
-    </script>
-
     @vite('resources/js/app.js')
 </head>
 <body class="h-full bg-slate-950 text-slate-50 antialiased">

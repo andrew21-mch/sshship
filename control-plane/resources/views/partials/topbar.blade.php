@@ -12,8 +12,14 @@
         @yield('topbar-actions')
 
         {{-- Notification bell --}}
-        <div class="relative" id="notif-wrapper">
-            <button id="notif-btn" onclick="toggleNotifPanel()"
+        <div class="relative"
+             id="notif-wrapper"
+             data-notif-feed-url="{{ route('notifications.feed') }}"
+             data-notif-read-url="{{ url('/notifications') }}"
+             data-notif-read-all-url="{{ route('notifications.readAll') }}">
+            <button id="notif-btn"
+                    type="button"
+                    data-notif-toggle
                     class="relative rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors">
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
@@ -29,7 +35,7 @@
                  class="hidden absolute right-0 top-full mt-2 w-80 rounded-xl border border-slate-800 bg-slate-900 shadow-2xl z-50 overflow-hidden">
                 <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
                     <span class="text-xs font-semibold text-slate-300">Notifications</span>
-                    <button onclick="markAllRead()" class="text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors">Mark all read</button>
+                    <button type="button" data-notif-mark-all class="text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors">Mark all read</button>
                 </div>
                 <ul id="notif-list" class="max-h-80 overflow-y-auto divide-y divide-slate-800/60">
                     <li class="px-4 py-6 text-center text-xs text-slate-500">No notifications yet.</li>

@@ -63,6 +63,8 @@ class Project extends Model
         'git_deploy_key',
         'git_http_token',
         'webhook_secret',
+        'notify_slack_url',
+        'notify_discord_url',
     ];
 
     protected function casts(): array

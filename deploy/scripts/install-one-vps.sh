@@ -254,6 +254,7 @@ POSTGRES_PASSWORD=${DB_PASSWORD}
 POSTGRES_PORT=${DB_PORT}
 REDIS_PORT=${REDIS_PORT}
 EOF
+  chmod 600 "$DOCKER_ENV_FILE"
 elif [[ "$FORCE_DB_PASSWORD" == "true" ]]; then
   # Update persisted env; if DB already exists we will also update the DB user's password.
   # Avoid sed delimiter issues by rewriting whole file.
@@ -262,6 +263,7 @@ POSTGRES_PASSWORD=${DB_PASSWORD}
 POSTGRES_PORT=${DB_PORT}
 REDIS_PORT=${REDIS_PORT}
 EOF
+  chmod 600 "$DOCKER_ENV_FILE"
 fi
 
 # Persist the non-secret deployment settings for future redeploys.
@@ -271,6 +273,7 @@ SSHSHIP_DB_PORT=${DB_PORT}
 SSHSHIP_REDIS_PORT=${REDIS_PORT}
 SSHSHIP_LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
 EOF
+chmod 600 "$DEPLOY_CONF_FILE"
 
 docker compose -f "$APP_DIR/deploy/docker/compose.db-redis.yml" --env-file "$DOCKER_ENV_FILE" up -d
 
@@ -310,6 +313,10 @@ REDIS_PORT_EFFECTIVE="$(grep -E '^REDIS_PORT=' "$DOCKER_ENV_FILE" | head -n 1 | 
 if [[ -z "$POSTGRES_PASSWORD_EFFECTIVE" ]]; then POSTGRES_PASSWORD_EFFECTIVE="$DB_PASSWORD"; fi
 if [[ -z "$POSTGRES_PORT_EFFECTIVE" ]]; then POSTGRES_PORT_EFFECTIVE="$DB_PORT"; fi
 if [[ -z "$REDIS_PORT_EFFECTIVE" ]]; then REDIS_PORT_EFFECTIVE="$REDIS_PORT"; fi
+EXECUTOR_SECRET_EFFECTIVE="$(grep -E '^EXECUTOR_SHARED_SECRET=' "$EXECUTOR_ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
+if [[ -z "$EXECUTOR_SECRET_EFFECTIVE" || "$EXECUTOR_SECRET_EFFECTIVE" == "change-me" ]]; then
+  EXECUTOR_SECRET_EFFECTIVE="$(openssl rand -hex 32)"
+fi
 
 cat >/tmp/sshship-write-env.php <<'PHP'
 <?php
@@ -331,6 +338,16 @@ $set = function (string $k, string $v) use (&$env): void {
     }
 };
 
+$get = function (string $k) use (&$env): string {
+    foreach ($env as $line) {
+        if (str_starts_with($line, $k . '=')) {
+            return substr($line, strlen($k) + 1);
+        }
+    }
+
+    return '';
+};
+
 $quote = function (string $raw): string {
     $raw = str_replace("\\", "\\\\", $raw);
     $raw = str_replace('"', '\\"', $raw);
@@ -338,6 +355,8 @@ $quote = function (string $raw): string {
 };
 
 $settings = [
+    'APP_ENV' => 'production',
+    'APP_DEBUG' => 'false',
     'APP_URL' => getenv('SSHSHIP_APP_URL') ?: '',
     'EXECUTOR_URL' => getenv('SSHSHIP_EXECUTOR_URL') ?: '',
     'EXECUTOR_WS_URL' => getenv('SSHSHIP_EXECUTOR_WS_URL') ?: '',
@@ -351,9 +370,26 @@ $settings = [
     'QUEUE_CONNECTION' => 'redis',
     'CACHE_STORE' => 'redis',
     'SESSION_DRIVER' => 'redis',
+    'SESSION_SECURE_COOKIE' => 'true',
+    'LOG_LEVEL' => 'info',
     'REDIS_HOST' => '127.0.0.1',
     'REDIS_PORT' => getenv('SSHSHIP_REDIS_PORT') ?: '6379',
 ];
+
+$currentMailMailer = strtolower(trim($get('MAIL_MAILER')));
+if ($currentMailMailer === '' || $currentMailMailer === 'log') {
+    $settings['MAIL_MAILER'] = 'smtp';
+}
+
+$currentMailFrom = trim($get('MAIL_FROM_ADDRESS'));
+if ($currentMailFrom === '' || str_contains($currentMailFrom, 'yourdomain.com')) {
+    $settings['MAIL_FROM_ADDRESS'] = $quote(getenv('SSHSHIP_MAIL_FROM_ADDRESS') ?: '');
+}
+
+$currentLogLevel = strtolower(trim($get('LOG_LEVEL')));
+if ($currentLogLevel !== '' && !in_array($currentLogLevel, ['debug', 'trace'], true)) {
+    unset($settings['LOG_LEVEL']);
+}
 
 foreach ($settings as $k => $v) {
     if ($v === '') continue;
@@ -363,15 +399,18 @@ foreach ($settings as $k => $v) {
 file_put_contents($path, implode("\n", $env) . "\n");
 PHP
 
-SSHSHIP_APP_URL="http://${DOMAIN}" \
+SSHSHIP_APP_URL="https://${DOMAIN}" \
 SSHSHIP_EXECUTOR_URL="http://127.0.0.1:9090" \
 SSHSHIP_EXECUTOR_WS_URL="wss://${DOMAIN}" \
-SSHSHIP_EXECUTOR_SHARED_SECRET="$(grep -E '^EXECUTOR_SHARED_SECRET=' "$EXECUTOR_ENV_FILE" | head -n 1 | cut -d= -f2- || true)" \
+SSHSHIP_EXECUTOR_SHARED_SECRET="${EXECUTOR_SECRET_EFFECTIVE}" \
 SSHSHIP_DB_PASSWORD="${POSTGRES_PASSWORD_EFFECTIVE}" \
 SSHSHIP_DB_PORT="${POSTGRES_PORT_EFFECTIVE}" \
 SSHSHIP_REDIS_PORT="${REDIS_PORT_EFFECTIVE}" \
+SSHSHIP_MAIL_FROM_ADDRESS="noreply@${DOMAIN}" \
 php /tmp/sshship-write-env.php
 rm -f /tmp/sshship-write-env.php
+chown www-data:www-data .env
+chmod 600 .env
 
 echo "==> Installing PHP dependencies + building assets"
 composer install --no-dev -o
@@ -406,7 +445,7 @@ install -d "$PERSIST_ENV_DIR"
 if [[ ! -f "$EXECUTOR_ENV_FILE" ]]; then
   cat > "$EXECUTOR_ENV_FILE" <<EOF
 EXECUTOR_ADDR=127.0.0.1:9090
-EXECUTOR_SHARED_SECRET=change-me
+EXECUTOR_SHARED_SECRET=${EXECUTOR_SECRET_EFFECTIVE}
 EXECUTOR_EXEC_ENABLED=true
 EXECUTOR_CONTROL_PLANE_URL=https://${DOMAIN}
 EOF
@@ -418,7 +457,12 @@ else
   else
     echo "EXECUTOR_CONTROL_PLANE_URL=https://${DOMAIN}" >> "$EXECUTOR_ENV_FILE"
   fi
+
+  if grep -qE '^EXECUTOR_SHARED_SECRET=change-me$' "$EXECUTOR_ENV_FILE"; then
+    sed -i "s#^EXECUTOR_SHARED_SECRET=change-me#EXECUTOR_SHARED_SECRET=${EXECUTOR_SECRET_EFFECTIVE}#" "$EXECUTOR_ENV_FILE"
+  fi
 fi
+chmod 600 "$EXECUTOR_ENV_FILE"
 
 install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-queue.service" /etc/systemd/system/sshship-queue.service
 install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-scheduler.service" /etc/systemd/system/sshship-scheduler.service

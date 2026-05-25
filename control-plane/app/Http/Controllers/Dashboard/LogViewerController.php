@@ -9,10 +9,16 @@ use Illuminate\Http\Request;
 
 class LogViewerController extends Controller
 {
+    /** @var list<string> */
+    private const ALLOWED_LOG_ROOTS = [
+        '/var/log',
+        '/usr/local/var/log',
+    ];
+
     /** Render the log viewer page */
     public function show(Request $request, Server $server)
     {
-        $this->authorizeServerView($request, $server);
+        $this->authorizeServerOperate($request, $server);
 
         return view('logs.show', [
             'title'  => 'Log viewer — '.$server->name,
@@ -26,18 +32,39 @@ class LogViewerController extends Controller
      */
     public function stream(Request $request, Server $server, ServerService $serverService)
     {
-        $this->authorizeServerView($request, $server);
+        $this->authorizeServerOperate($request, $server);
 
-        $file  = $request->query('file', '/var/log/syslog');
-        $lines = min((int) $request->query('lines', 100), 500);
+        $file  = (string) $request->query('file', '/var/log/syslog');
+        $lines = max(1, min((int) $request->query('lines', 100), 500));
 
-        // Sanitise path — only allow absolute paths, no semicolons/pipes/etc.
-        if (! preg_match('#^/[a-zA-Z0-9_./ -]+$#', $file)) {
+        if (! preg_match('#^/[a-zA-Z0-9_./ -]+$#', $file) || str_contains($file, '..')) {
             return response()->json(['error' => 'Invalid file path.'], 422);
         }
 
-        // Fetch last N lines via exec (one-shot, not a real tail -f — SSE polls every few seconds)
-        $script = "tail -n {$lines} ".escapeshellarg($file)." 2>&1";
+        $quotedFile = escapeshellarg($file);
+        $allowedRoots = implode(' ', array_map('escapeshellarg', self::ALLOWED_LOG_ROOTS));
+        $script = <<<BASH
+set -euo pipefail
+FILE=$(readlink -f -- {$quotedFile} 2>/dev/null || true)
+if [ -z "\$FILE" ] || [ ! -f "\$FILE" ]; then
+  echo "Requested log file was not found."
+  exit 1
+fi
+
+ALLOWED=0
+for root in {$allowedRoots}; do
+  case "\$FILE" in
+    "\$root"/*) ALLOWED=1; break ;;
+  esac
+done
+
+if [ "\$ALLOWED" -ne 1 ]; then
+  echo "Requested path is outside allowed log directories."
+  exit 1
+fi
+
+tail -n {$lines} -- "\$FILE" 2>&1
+BASH;
 
         return response()->stream(function () use ($server, $script, $serverService) {
             $result  = $serverService->execScript($server, $script);

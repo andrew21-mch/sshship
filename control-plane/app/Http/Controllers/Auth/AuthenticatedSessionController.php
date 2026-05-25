@@ -13,6 +13,11 @@ use Illuminate\Validation\ValidationException;
 
 class AuthenticatedSessionController extends Controller
 {
+    private function loginScope(Request $request): string
+    {
+        return hash('sha256', strtolower(trim((string) $request->input('email', ''))).'|'.$request->ip());
+    }
+
     public function create()
     {
         return view('auth.login', [
@@ -27,7 +32,8 @@ class AuthenticatedSessionController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $lockKey = 'login-lockout:'.strtolower($request->input('email', ''));
+        $scope = $this->loginScope($request);
+        $lockKey = 'login-lockout:'.$scope;
 
         // Check if this account is temporarily locked out (10 failures within 15 min)
         if (Cache::has($lockKey)) {
@@ -39,8 +45,9 @@ class AuthenticatedSessionController extends Controller
         }
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-            // Track per-account failures (separate from per-IP rate limiting)
-            $failKey   = 'login-fails:'.strtolower($request->input('email', ''));
+            // Scope failures to the attempted email + source IP so one attacker cannot
+            // remotely lock out a victim account for everyone else.
+            $failKey   = 'login-fails:'.$scope;
             $failures  = Cache::increment($failKey);
             Cache::put($failKey, $failures, now()->addMinutes(15));
 
@@ -61,7 +68,7 @@ class AuthenticatedSessionController extends Controller
         }
 
         // Successful login — clear failure counters
-        Cache::forget('login-fails:'.strtolower($request->input('email', '')));
+        Cache::forget('login-fails:'.$scope);
         Cache::forget($lockKey);
         Cache::forget($lockKey.':ttl');
 

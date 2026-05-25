@@ -120,7 +120,7 @@ class DatabaseMigrationWebController extends Controller
 
     public function show(Request $request, DatabaseMigration $dbMigration): View
     {
-        $this->authorizeWorkspaceResourceView($request, $dbMigration);
+        $this->authorizeWorkspaceResourceManage($request, $dbMigration);
 
         $dbMigration->loadMissing(['sourceServer', 'targetServer']);
 

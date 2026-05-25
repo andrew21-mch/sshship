@@ -8,8 +8,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Adds security-related HTTP response headers on every web response.
- * CSP is intentionally permissive to allow CDN resources (xterm.js, fonts, etc.)
- * while still blocking inline scripts not emitted by Blade.
+ * CSP is intentionally permissive for now because some Blade views still ship
+ * inline scripts/styles; keep tightening it as those are moved into Vite.
  */
 class SecurityHeaders
 {
@@ -17,12 +17,6 @@ class SecurityHeaders
     {
         /** @var Response $response */
         $response = $next($request);
-
-        // Only apply to HTML responses
-        $ct = $response->headers->get('Content-Type', '');
-        if (! str_contains($ct, 'text/html') && ! str_contains($ct, 'text/plain')) {
-            return $response;
-        }
 
         // Non-CSP headers are always applied — they have no dev/prod conflict
         $response->headers->set('X-Content-Type-Options', 'nosniff');
@@ -32,6 +26,16 @@ class SecurityHeaders
         $response->headers->remove('X-Powered-By');
         $response->headers->remove('Server');
 
+        if ($request->isSecure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+
+        // Only apply CSP to HTML-like responses.
+        $ct = $response->headers->get('Content-Type', '');
+        if (! str_contains($ct, 'text/html') && ! str_contains($ct, 'text/plain')) {
+            return $response;
+        }
+
         // Skip CSP in local development.
         // The Vite HMR dev server runs on a different port and origin; a strict CSP
         // would block every script/style/websocket it serves. CSP is a production concern.
@@ -39,10 +43,8 @@ class SecurityHeaders
             return $response;
         }
 
-        $app     = config('app.url', '');
-        $isHttps = str_starts_with($app, 'https://');
-
-        // Production CSP — tight, no Vite origins needed
+        // Production CSP — tightened where safe, but still temporarily allows some
+        // inline view scripts until the remaining Blade pages are externalized.
         $csp = implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net",
@@ -57,10 +59,6 @@ class SecurityHeaders
         ]);
 
         $response->headers->set('Content-Security-Policy', $csp);
-
-        if ($isHttps) {
-            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-        }
 
         return $response;
     }

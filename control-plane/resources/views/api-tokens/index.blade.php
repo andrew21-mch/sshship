@@ -27,7 +27,7 @@
             <div class="flex items-center gap-2">
                 <code id="new-token-val"
                       class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-100 break-all select-all">{{ session('new_token') }}</code>
-                <button onclick="copyToken()"
+                <button type="button" data-copy-token
                         class="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800 transition-colors">
                     Copy
                 </button>
@@ -105,7 +105,7 @@
                             </div>
                         </div>
                         <form method="POST" action="{{ route('tokens.destroy', $token->id) }}"
-                              onsubmit="return confirm('Revoke this token?')">
+                              data-confirm-message="Revoke this token?">
                             @csrf @method('DELETE')
                             <button type="submit"
                                     class="rounded-lg border border-red-700/50 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 transition-colors">
@@ -131,14 +131,4 @@
     </div>
 </div>
 
-<script>
-function copyToken() {
-    const val = document.getElementById('new-token-val')?.textContent?.trim();
-    if (!val) return;
-    navigator.clipboard.writeText(val).then(
-        () => window.showToast('Token copied to clipboard.', { variant: 'success' }),
-        () => window.showToast('Could not copy token.', { variant: 'error' })
-    );
-}
-</script>
 @endsection

@@ -13,7 +13,7 @@
             @if($ownedTeams->count() > 1)
             <form method="get" action="{{ route('billing.index') }}" class="shrink-0">
                 <label class="sr-only">Workspace</label>
-                <select name="team" onchange="this.form.submit()" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200">
+                <select name="team" data-auto-submit-select class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200">
                     @foreach($ownedTeams as $t)
                         <option value="{{ $t->id }}" @selected($t->id === $billTeam->id)>{{ $t->name }}</option>
                     @endforeach
@@ -94,12 +94,12 @@
     </div>
 
     @if($billingLimits->isFree() || $billingLimits->isStarter())
-    <div>
+    <div data-billing-scope data-billing-default-mode="monthly">
         <h2 class="text-sm font-semibold text-slate-300 mb-4">Upgrade this workspace</h2>
         <div class="flex items-center gap-3 mb-5">
             <div class="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 p-1 text-xs">
-                <button type="button" id="btn-monthly" onclick="setBilling('monthly')" class="rounded-full px-4 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">Monthly</button>
-                <button type="button" id="btn-yearly" onclick="setBilling('yearly')" class="rounded-full px-4 py-1.5 font-medium transition-colors text-slate-400 hover:text-slate-200">Yearly <span class="ml-1 text-emerald-400 font-semibold">–20%</span></button>
+                <button type="button" data-billing-mode="monthly" class="rounded-full px-4 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">Monthly</button>
+                <button type="button" data-billing-mode="yearly" class="rounded-full px-4 py-1.5 font-medium transition-colors text-slate-400 hover:text-slate-200">Yearly <span class="ml-1 text-emerald-400 font-semibold">–20%</span></button>
             </div>
         </div>
 
@@ -151,14 +151,4 @@
     @endif
 
 </div>
-<script>
-function setBilling(mode) {
-    const yearly = mode === 'yearly';
-    document.querySelectorAll('.monthly-price,.monthly-link').forEach(el => el.classList.toggle('hidden', yearly));
-    document.querySelectorAll('.yearly-price,.yearly-note,.yearly-link').forEach(el => el.classList.toggle('hidden', !yearly));
-    const m = document.getElementById('btn-monthly'), y = document.getElementById('btn-yearly');
-    m.classList.toggle('bg-slate-700',!yearly); m.classList.toggle('text-slate-50',!yearly); m.classList.toggle('text-slate-400',yearly);
-    y.classList.toggle('bg-slate-700',yearly);  y.classList.toggle('text-slate-50',yearly);  y.classList.toggle('text-slate-400',!yearly);
-}
-</script>
 @endsection

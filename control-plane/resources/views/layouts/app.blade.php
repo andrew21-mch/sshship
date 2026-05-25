@@ -32,18 +32,6 @@
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
 
-    {{-- Anti-FOUC: keep the page invisible until Vite has injected all CSS.
-         DOMContentLoaded fires after module scripts (including Vite's style injection) run.
-         The 2 s timeout is a safety net in case something goes wrong. --}}
-    <style>html{opacity:0}</style>
-    <script>
-        (function(){
-            var show=function(){document.documentElement.style.cssText='opacity:1;transition:opacity .15s ease'};
-            document.addEventListener('DOMContentLoaded',show,{once:true});
-            setTimeout(show,2000);
-        })();
-    </script>
-
     @vite('resources/js/app.js')
 </head>
 <body class="h-full bg-slate-950 text-slate-50 antialiased">
@@ -94,95 +82,5 @@
         </main>
     </div>
 </div>
-
-<script>
-// ── Notification bell ──────────────────────────────────────────────────────
-const NOTIF_FEED_URL     = '{{ route('notifications.feed') }}';
-const NOTIF_READ_URL     = '{{ url('/notifications') }}';
-const NOTIF_READ_ALL_URL = '{{ route('notifications.readAll') }}';
-const NOTIF_CSRF         = document.querySelector('meta[name=csrf-token]')?.content;
-
-function toggleNotifPanel() {
-    const p = document.getElementById('notif-panel');
-    p.classList.toggle('hidden');
-    if (!p.classList.contains('hidden')) {
-        document.addEventListener('click', closeOnOutside, { once: true });
-    }
-}
-function closeOnOutside(e) {
-    const w = document.getElementById('notif-wrapper');
-    if (w && !w.contains(e.target)) {
-        document.getElementById('notif-panel')?.classList.add('hidden');
-    }
-}
-
-function renderNotifications(data) {
-    const badge = document.getElementById('notif-badge');
-    const list  = document.getElementById('notif-list');
-    if (!badge || !list) return;
-
-    if (data.unread > 0) {
-        badge.textContent = data.unread > 99 ? '99+' : data.unread;
-        badge.classList.remove('hidden');
-        badge.classList.add('inline-flex');
-    } else {
-        badge.classList.add('hidden');
-        badge.classList.remove('inline-flex');
-    }
-
-    if (!data.notifications?.length) {
-        list.innerHTML = '<li class="px-4 py-6 text-center text-xs text-slate-500">No notifications yet.</li>';
-        return;
-    }
-
-    const typeIcon = {
-        'deploy.success': '<span class="h-2 w-2 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>',
-        'deploy.failed':  '<span class="h-2 w-2 rounded-full bg-red-400 mt-1.5 shrink-0"></span>',
-        'alert':          '<span class="h-2 w-2 rounded-full bg-amber-400 mt-1.5 shrink-0"></span>',
-    };
-
-    list.innerHTML = data.notifications.map(n => `
-        <li class="px-4 py-3 flex items-start gap-2.5 cursor-pointer hover:bg-slate-800/40 transition-colors ${n.read ? 'opacity-60' : ''}"
-            onclick="markRead(${n.id}, '${n.link || ''}')">
-            ${typeIcon[n.type] || '<span class="h-2 w-2 rounded-full bg-slate-500 mt-1.5 shrink-0"></span>'}
-            <div class="flex-1 min-w-0">
-                <p class="text-xs font-medium text-slate-200 truncate">${n.title}</p>
-                ${n.body ? `<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${n.body}</p>` : ''}
-                <p class="text-[10px] text-slate-600 mt-1">${n.time}</p>
-            </div>
-        </li>`).join('');
-}
-
-async function markRead(id, link) {
-    await fetch(`${NOTIF_READ_URL}/${id}/read`, {
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': NOTIF_CSRF }
-    });
-    if (link) window.location.href = link;
-    else document.getElementById('notif-panel')?.classList.add('hidden');
-}
-
-async function markAllRead() {
-    await fetch(NOTIF_READ_ALL_URL, {
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': NOTIF_CSRF }
-    });
-    document.querySelectorAll('#notif-list li').forEach(li => li.classList.add('opacity-60'));
-    const badge = document.getElementById('notif-badge');
-    if (badge) { badge.classList.add('hidden'); badge.classList.remove('inline-flex'); }
-}
-
-// Poll for notifications every 30 s — plain fetch, no persistent connection
-async function pollNotifications() {
-    try {
-        const res = await fetch(NOTIF_FEED_URL, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-        });
-        if (res.ok) renderNotifications(await res.json());
-    } catch (_) {}
-}
-pollNotifications();
-setInterval(pollNotifications, 30000);
-</script>
 </body>
 </html>

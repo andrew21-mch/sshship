@@ -49,6 +49,7 @@ class ProfileWebController extends Controller
         ]);
 
         $request->user()->update(['password' => Hash::make($data['password'])]);
+        $request->user()->tokens()->delete();
 
         return back()->with('status', 'Password updated.');
     }

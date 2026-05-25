@@ -109,13 +109,3 @@
         <a href="{{ $cancelUrl }}" class="text-sm text-slate-400 hover:text-slate-200">Cancel</a>
     </div>
 </form>
-
-<script>
-document.getElementById('uptime-type')?.addEventListener('change', function () {
-    const http = document.getElementById('uptime-http-fields');
-    const tcp = document.getElementById('uptime-tcp-fields');
-    const isHttp = this.value === 'http';
-    http?.classList.toggle('hidden', !isHttp);
-    tcp?.classList.toggle('hidden', isHttp);
-});
-</script>

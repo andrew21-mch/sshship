@@ -26,7 +26,7 @@ class OAuthController extends Controller
         /** @var mixed $driver */
         $driver = Socialite::driver($provider);
 
-        return $driver->stateless()->redirect();
+        return $driver->redirect();
     }
 
     /**
@@ -36,13 +36,18 @@ class OAuthController extends Controller
     {
         /** @var mixed $driver */
         $driver = Socialite::driver($provider);
-        /** @var SocialiteUser $social */
-        $social = $driver->stateless()->user();
+        try {
+            /** @var SocialiteUser $social */
+            $social = $driver->user();
+        } catch (\Throwable) {
+            return redirect()->route('login')->with('status', 'OAuth sign-in failed. Please try again.');
+        }
 
         $providerUserId = (string) $social->getId();
         $email = $social->getEmail();
         $name = $this->displayName($social, $email);
         $avatar = $social->getAvatar();
+        $providerVerified = $this->providerEmailVerified($provider, $social);
 
         // 1) Existing OAuth identity.
         $acct = OAuthAccount::query()
@@ -55,18 +60,19 @@ class OAuthController extends Controller
                 'avatar_url' => is_string($avatar) && $avatar !== '' ? $avatar : $acct->avatar_url,
             ]);
 
-            Auth::login($acct->user);
-            $request->session()->regenerate();
-            AuditLog::record('auth.login', $acct->user, ['via' => $provider], $acct->user);
-            app(AuthLoginNotifier::class)->notify($acct->user, $request, $provider);
-
-            return redirect()->route('dashboard');
+            return $this->finishLogin($request, $acct->user, $provider);
         }
 
-        // 2) Auto-link by email match (if present).
+        // 2) Existing local account with same email: require a verified provider identity.
         if (is_string($email) && $email !== '') {
             $existing = User::query()->whereRaw('LOWER(email) = ?', [Str::lower($email)])->first();
             if ($existing) {
+                if (! $providerVerified) {
+                    return redirect()
+                        ->route('login')
+                        ->with('status', 'This provider did not return a verified email address. Sign in with your password first to protect the existing account.');
+                }
+
                 OAuthAccount::query()->create([
                     'user_id' => $existing->id,
                     'provider' => $provider,
@@ -75,12 +81,7 @@ class OAuthController extends Controller
                     'avatar_url' => is_string($avatar) ? $avatar : null,
                 ]);
 
-                Auth::login($existing);
-                $request->session()->regenerate();
-                AuditLog::record('auth.login', $existing, ['via' => $provider], $existing);
-                app(AuthLoginNotifier::class)->notify($existing, $request, $provider);
-
-                return redirect()->route('dashboard');
+                return $this->finishLogin($request, $existing, $provider);
             }
         }
 
@@ -96,7 +97,7 @@ class OAuthController extends Controller
             'password' => Str::random(64),
         ]);
 
-        if ($this->providerEmailVerified($provider, $social)) {
+        if ($providerVerified) {
             $user->forceFill(['email_verified_at' => now()])->save();
         }
 
@@ -110,13 +111,30 @@ class OAuthController extends Controller
             'avatar_url' => is_string($avatar) ? $avatar : null,
         ]);
 
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        // If email is not verified, send them to the normal verification notice.
         if (! $user->hasVerifiedEmail()) {
+            Auth::login($user);
+            $request->session()->regenerate();
+
             return redirect()->route('verification.notice');
         }
+
+        return $this->finishLogin($request, $user, $provider);
+    }
+
+    private function finishLogin(Request $request, User $user, string $provider): RedirectResponse
+    {
+        if ($user->hasTwoFactorEnabled()) {
+            Auth::logout();
+            $request->session()->put('2fa.user_id', $user->id);
+            $request->session()->put('2fa.remember', false);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+        AuditLog::record('auth.login', $user, ['via' => $provider], $user);
+        app(AuthLoginNotifier::class)->notify($user, $request, $provider);
 
         return redirect()->route('dashboard');
     }
@@ -150,9 +168,7 @@ class OAuthController extends Controller
         }
 
         if ($provider === 'github') {
-            // GitHub OAuth user payload does not always include verified email. If we got an email at all,
-            // we treat it as verified for the purposes of skipping email verification in local setups.
-            return is_string($social->getEmail()) && $social->getEmail() !== '';
+            return ($raw['verified'] ?? false) === true || ($raw['email_verified'] ?? false) === true;
         }
 
         return false;

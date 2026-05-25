@@ -28,7 +28,7 @@ class AuthController extends Controller
             'password' => $data['password'],
         ]);
 
-        $token = $user->createToken('api')->plainTextToken;
+        $token = $user->createToken('api', ['admin'])->plainTextToken;
 
         return response()->json([
             'token' => $token,
@@ -54,8 +54,13 @@ class AuthController extends Controller
                 'email' => ['Invalid credentials.'],
             ]);
         }
+        if ($user->hasTwoFactorEnabled()) {
+            throw ValidationException::withMessages([
+                'email' => ['Password-based API login is disabled for accounts with two-factor authentication. Create a personal access token from the dashboard instead.'],
+            ]);
+        }
 
-        $token = $user->createToken('api')->plainTextToken;
+        $token = $user->createToken('api', ['admin'])->plainTextToken;
         AuditLog::record('auth.login', $user, ['via' => 'api'], $user);
         app(AuthLoginNotifier::class)->notify($user, $request, 'api');
 

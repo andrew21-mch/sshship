@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(\App\Http\Middleware\SuspiciousIpShield::class);
+        $middleware->prepend(\App\Http\Middleware\TrustProxies::class);
         $middleware->statefulApi();
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->validateCsrfTokens(except: ['stripe/*']);
@@ -32,9 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->booted(function (): void {
-        // 5 login attempts per minute per IP
+        // 5 login attempts per minute per email + IP pair
         RateLimiter::for('login', fn (Request $r) =>
-            Limit::perMinute(5)->by($r->ip())->response(fn () => redirect()->back()
+            Limit::perMinute(5)->by(strtolower(trim((string) $r->input('email', ''))).'|'.$r->ip())->response(fn () => redirect()->back()
                 ->withErrors(['email' => 'Too many login attempts. Please wait a minute.']))
         );
 

@@ -12,6 +12,7 @@ use App\Services\ServerRemoteFilesystem;
 use App\Services\ServerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DatabaseBackupController extends Controller
@@ -215,7 +216,13 @@ class DatabaseBackupController extends Controller
             's3_key'             => ['nullable', 'string', 'max:500'],
             's3_secret'          => ['nullable', 'string', 'max:500'],
             's3_endpoint'        => ['nullable', 'string', 'max:500'],
-            'storage_service_id' => ['nullable', 'integer'],
+            'storage_service_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('storage_services', 'id')->where(
+                    fn ($q) => $this->teamAccess($request)->scopeWorkspace($q)
+                ),
+            ],
             'notify_on_success'  => ['sometimes', 'boolean'],
             'notify_on_failure'  => ['sometimes', 'boolean'],
             'notify_email'       => ['nullable', 'email', 'max:255'],

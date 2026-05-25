@@ -63,13 +63,7 @@ class ProjectService
             'keep_releases'     => $data['keep_releases'] ?? 5,
         ]);
 
-        // Sync additional servers for multi-server deploy
-        if (! empty($data['additional_server_ids'])) {
-            $additionalIds = array_filter(array_map('intval', $data['additional_server_ids']));
-            $additionalIds = array_values(array_diff($additionalIds, [$server->id]));
-            $syncData = array_fill_keys($additionalIds, ['is_primary' => false]);
-            $project->servers()->sync($syncData);
-        }
+        $this->syncAdditionalServers($user, $project, $data['additional_server_ids'] ?? []);
 
         return [$project, $plainWebhookSecret];
     }
@@ -126,5 +120,30 @@ class ProjectService
         $project->save();
 
         return $project;
+    }
+
+    /**
+     * @param  array<int, mixed>  $additionalServerIds
+     */
+    public function syncAdditionalServers(User $user, Project $project, array $additionalServerIds): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $additionalServerIds))));
+        $ids = array_values(array_diff($ids, [$project->server_id]));
+
+        if ($ids === []) {
+            $project->servers()->sync([]);
+
+            return;
+        }
+
+        $allowedIds = TeamAccess::for($user)
+            ->constrainServers(Server::query())
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $syncData = array_fill_keys($allowedIds, ['is_primary' => false]);
+        $project->servers()->sync($syncData);
     }
 }
