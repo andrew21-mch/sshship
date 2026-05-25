@@ -7,40 +7,127 @@
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
-    @vite(['resources/js/app.js'])
-</head>
-<body class="h-full bg-slate-950 text-slate-50 antialiased flex items-center justify-center px-6">
+    <style>
+        :root {
+            color-scheme: dark;
+        }
 
-<div class="text-center max-w-md w-full">
-    {{-- Logo --}}
-    <div class="flex justify-center mb-8">
-        <a href="{{ url('/') }}" class="flex items-center gap-2">
-            <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-8 w-8">
-            <span class="text-lg font-semibold tracking-tight text-slate-100">sshship<span class="text-slate-400">.cloud</span></span>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: #020617;
+            color: #f8fafc;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 32rem;
+            text-align: center;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #e2e8f0;
+            text-decoration: none;
+            font-weight: 600;
+            margin-bottom: 2rem;
+        }
+
+        .brand-muted,
+        .message {
+            color: #94a3b8;
+        }
+
+        .code {
+            margin: 0 0 1rem;
+            font-size: clamp(4rem, 15vw, 6rem);
+            line-height: 1;
+            font-weight: 800;
+            color: #a78bfa;
+        }
+
+        .title {
+            margin: 0 0 0.75rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .message {
+            margin: 0 0 2rem;
+            line-height: 1.65;
+            font-size: 0.95rem;
+        }
+
+        .actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: opacity 0.15s ease-in-out;
+        }
+
+        .btn:hover {
+            opacity: 0.92;
+        }
+
+        .btn-secondary {
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #e2e8f0;
+        }
+
+        .btn-primary {
+            background: #4f46e5;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div>
+        <a href="{{ url('/') }}" class="brand">
+            <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" style="height:2rem;width:2rem;">
+            <span>sshship<span class="brand-muted">.cloud</span></span>
         </a>
     </div>
 
-    {{-- Error code --}}
-    <p class="text-8xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-indigo-400 to-purple-500 mb-4 select-none">
-        {{ $code }}
-    </p>
+    <p class="code">{{ $code }}</p>
 
-    {{-- Title --}}
-    <h1 class="text-xl font-semibold text-slate-100 mb-2">{{ $title }}</h1>
+    <h1 class="title">{{ $title }}</h1>
 
-    {{-- Message --}}
-    <p class="text-sm text-slate-400 mb-8 leading-relaxed">{{ $message }}</p>
+    <p class="message">{{ $message }}</p>
 
-    {{-- Actions --}}
-    <div class="flex items-center justify-center gap-3">
+    <div class="actions">
         <a href="{{ url()->previous() !== url()->current() ? url()->previous() : url('/') }}"
-           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 transition-colors">
-            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z" clip-rule="evenodd"/></svg>
+           class="btn btn-secondary">
             Go back
         </a>
         <a href="{{ url('/dashboard') }}"
-           class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 transition-colors">
-            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z" clip-rule="evenodd"/></svg>
+           class="btn btn-primary">
             Dashboard
         </a>
     </div>
