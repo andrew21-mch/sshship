@@ -43,7 +43,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // ── Read-only endpoints (require 'read', 'deploy', or 'admin' / wildcard) ──
         Route::middleware('ability:read,deploy,admin')->group(function (): void {
             Route::get('servers',                                      [ServerController::class, 'index']);
-            Route::get('servers/{server}',                             [ServerController::class, 'show']);
+            Route::get('servers/{server:id}',                          [ServerController::class, 'show']);
             Route::get('projects',                                     [ProjectController::class, 'index']);
             Route::get('projects/{project}',                           [ProjectController::class, 'show']);
             Route::get('projects/{project}/deployments',               [DeploymentController::class, 'index']);
@@ -58,8 +58,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         // ── Admin endpoints (require 'admin' / wildcard) ──
         Route::middleware('ability:admin')->group(function (): void {
-            Route::post('servers/{server}/test-ssh', [ServerController::class, 'testSsh']);
-            Route::apiResource('servers',  ServerController::class)->except(['index', 'show']);
+            Route::post('servers/{server:id}/test-ssh', [ServerController::class, 'testSsh']);
+            Route::post('servers', [ServerController::class, 'store']);
+            Route::match(['put', 'patch'], 'servers/{server:id}', [ServerController::class, 'update']);
+            Route::delete('servers/{server:id}', [ServerController::class, 'destroy']);
             Route::apiResource('projects', ProjectController::class)->except(['index', 'show']);
         });
     });

@@ -75,7 +75,7 @@
                                     View
                                 </a>
                                 <button type="button"
-                                        data-test-ssh="{{ $server->id }}"
+                                        data-test-ssh="{{ $server->public_id }}"
                                         class="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors">
                                     Test SSH
                                 </button>

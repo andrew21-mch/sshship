@@ -1,0 +1,75 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Server;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class ServerPublicIdRoutingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_server_model_generates_public_id_and_web_routes_use_it(): void
+    {
+        $user = User::factory()->create();
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'Edge',
+            'host' => '192.0.2.10',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'dummy-private-key',
+        ]);
+
+        $this->assertNotNull($server->public_id);
+        $this->assertSame('public_id', $server->getRouteKeyName());
+
+        $url = route('servers.terminal', $server);
+        $this->assertStringContainsString('/servers/'.$server->public_id.'/terminal', $url);
+        $this->assertStringNotContainsString('/servers/'.$server->id.'/terminal', $url);
+    }
+
+    public function test_legacy_numeric_web_server_links_still_resolve(): void
+    {
+        $user = User::factory()->create();
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'Legacy',
+            'host' => '192.0.2.20',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'dummy-private-key',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/servers/'.$server->id)
+            ->assertOk()
+            ->assertSee('Legacy');
+    }
+
+    public function test_api_server_show_still_uses_numeric_ids(): void
+    {
+        $user = User::factory()->create();
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'API Server',
+            'host' => '192.0.2.30',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'dummy-private-key',
+        ]);
+
+        Sanctum::actingAs($user, ['admin']);
+
+        $this->getJson('/api/v1/servers/'.$server->id)
+            ->assertOk()
+            ->assertJsonPath('id', $server->id)
+            ->assertJsonPath('public_id', $server->public_id);
+    }
+}

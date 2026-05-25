@@ -7,11 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 class Server extends Model
 {
     protected $fillable = [
         'user_id', 'team_id',
+        'public_id',
         'name', 'host', 'port', 'ssh_user', 'ssh_private_key', 'ssh_known_hosts',
         'maintenance_until',
         'infra_health_ignore',
@@ -31,6 +33,35 @@ class Server extends Model
             'maintenance_until' => 'datetime',
             'infra_health_ignore' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $server): void {
+            if (! is_string($server->public_id) || trim($server->public_id) === '') {
+                $server->public_id = (string) Str::ulid();
+            }
+        });
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $field ??= $this->getRouteKeyName();
+
+        $model = $this->newQuery()
+            ->where($field, $value)
+            ->first();
+
+        if ($model !== null || $field !== $this->getRouteKeyName() || ! ctype_digit((string) $value)) {
+            return $model;
+        }
+
+        return $this->newQuery()->whereKey($value)->first();
     }
 
     public function user(): BelongsTo

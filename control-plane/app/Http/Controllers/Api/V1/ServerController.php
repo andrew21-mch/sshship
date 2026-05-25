@@ -82,6 +82,7 @@ class ServerController extends Controller
     {
         return [
             'id' => $server->id,
+            'public_id' => $server->public_id,
             'name' => $server->name,
             'host' => $server->host,
             'port' => $server->port,

@@ -21,7 +21,7 @@
                         class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
                     <option value="">Select…</option>
                     @foreach($servers as $s)
-                        <option value="{{ $s->id }}" @selected(old('source_server_id') == $s->id)>{{ $s->name }} ({{ $s->host }})</option>
+                        <option value="{{ $s->id }}" data-server-public-id="{{ $s->public_id }}" @selected(old('source_server_id') == $s->id)>{{ $s->name }} ({{ $s->host }})</option>
                     @endforeach
                 </select>
                 @error('source_server_id')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
@@ -157,15 +157,16 @@
 
         async function load() {
             const serverId = src.value;
+            const serverPublicId = src.selectedOptions[0]?.dataset.serverPublicId || '';
             const e = engine.value;
-            if (!serverId) return;
+            if (!serverId || !serverPublicId) return;
 
             loadBtn.textContent = 'Loading...';
             loadBtn.disabled = true;
             if (list) list.innerHTML = '';
 
             try {
-                const res = await fetch(`/servers/${serverId}/databases.json?engine=${encodeURIComponent(e)}`, {
+                const res = await fetch(`/servers/${encodeURIComponent(serverPublicId)}/databases.json?engine=${encodeURIComponent(e)}`, {
                     headers: { 'Accept': 'application/json' }
                 });
                 const data = await res.json();
