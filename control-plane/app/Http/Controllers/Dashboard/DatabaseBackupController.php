@@ -8,8 +8,10 @@ use App\Models\DatabaseBackup;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\StorageService;
+use App\Services\Executor\ExecutorClient;
 use App\Services\ServerRemoteFilesystem;
 use App\Services\ServerService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Validation\Rule;
@@ -17,6 +19,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DatabaseBackupController extends Controller
 {
+    public function __construct(
+        private readonly ExecutorClient $executor,
+    ) {}
+
     public function index(Request $request, Project $project)
     {
         $this->authorizeProjectView($request, $project);
@@ -143,6 +149,25 @@ class DatabaseBackupController extends Controller
         return $this->downloadBackupFile($request, $backup, $fs);
     }
 
+    public function projectDockerContainers(Request $request, Project $project): JsonResponse
+    {
+        $this->authorizeProjectManage($request, $project);
+
+        $server = $project->server;
+        if (! $server) {
+            return response()->json(['ok' => false, 'message' => 'No server is attached to this project.'], 422);
+        }
+
+        return $this->dockerContainersResponse($server);
+    }
+
+    public function serverDockerContainers(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerManage($request, $server);
+
+        return $this->dockerContainersResponse($server);
+    }
+
     /**
      * @param  \Illuminate\Support\Collection<int, DatabaseBackup>|\Illuminate\Database\Eloquent\Collection<int, DatabaseBackup>  $backups
      * @param  array<string, string>  $routes
@@ -170,6 +195,7 @@ class DatabaseBackupController extends Controller
             'storageServices' => $storageServices,
             'backupRoutes'    => $routes,
             'inspectAppUrl'   => $activeServer ? route('servers.inspect-app', $activeServer) : null,
+            'detectContainersUrl' => $routes['containers'] ?? null,
         ]);
     }
 
@@ -182,6 +208,7 @@ class DatabaseBackupController extends Controller
             'files'     => route('backups.files', [$project, '__ID__']),
             'download'  => route('backups.files.download', [$project, '__ID__']),
             'destroy'   => route('backups.destroy', [$project, '__ID__']),
+            'containers' => route('backups.containers', $project),
         ];
     }
 
@@ -194,6 +221,7 @@ class DatabaseBackupController extends Controller
             'files'     => route('servers.backups.files', [$server, '__ID__']),
             'download'  => route('servers.backups.files.download', [$server, '__ID__']),
             'destroy'   => route('servers.backups.destroy', [$server, '__ID__']),
+            'containers' => route('servers.backups.containers', $server),
         ];
     }
 
@@ -350,6 +378,65 @@ class DatabaseBackupController extends Controller
             'entries' => $entries,
             'items'   => $entries,
         ]);
+    }
+
+    private function dockerContainersResponse(Server $server): JsonResponse
+    {
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then
+  echo "NO_DOCKER=1"
+  exit 0
+fi
+IDS="$(docker ps -aq)"
+if [ -z "$IDS" ]; then
+  echo "[]"
+  exit 0
+fi
+docker inspect $IDS
+BASH;
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (! ($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
+        }
+
+        $output = trim((string) ($res['output'] ?? ''));
+        if ($output === 'NO_DOCKER=1') {
+            return response()->json(['ok' => true, 'docker' => false, 'items' => []]);
+        }
+
+        $rows = json_decode($output, true);
+        if (! is_array($rows)) {
+            return response()->json(['ok' => false, 'message' => 'Could not parse Docker container data.'], 422);
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $labels = is_array($row['Config']['Labels'] ?? null) ? $row['Config']['Labels'] : [];
+            $name = ltrim((string) ($row['Name'] ?? ''), '/');
+            if ($name === '') {
+                continue;
+            }
+
+            $items[] = [
+                'id' => (string) ($row['Id'] ?? ''),
+                'name' => $name,
+                'image' => (string) ($row['Config']['Image'] ?? ''),
+                'status' => (string) ($row['State']['Status'] ?? ''),
+                'running' => (bool) ($row['State']['Running'] ?? false),
+                'compose_service' => is_string($labels['com.docker.compose.service'] ?? null) ? $labels['com.docker.compose.service'] : null,
+                'compose_project' => is_string($labels['com.docker.compose.project'] ?? null) ? $labels['com.docker.compose.project'] : null,
+            ];
+        }
+
+        usort($items, static fn (array $a, array $b): int => strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? '')));
+
+        return response()->json(['ok' => true, 'docker' => true, 'items' => $items]);
     }
 
     private function downloadBackupFile(Request $request, DatabaseBackup $backup, ServerRemoteFilesystem $fs): StreamedResponse|\Illuminate\Http\Response

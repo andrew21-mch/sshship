@@ -45,6 +45,7 @@
                     Scheduled SSH database dumps — MySQL, PostgreSQL, or SQLite. Stored on the server or uploaded to S3.
                 @endif
             </p>
+            <p class="mt-1 text-xs text-slate-500">You can create multiple backup configurations on the same server, for example one per app, database, or container.</p>
         </div>
         <button onclick="document.getElementById('new-backup-form').classList.toggle('hidden')"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
@@ -80,6 +81,25 @@
                         </button>
                     </div>
                     <p id="detect-app-status" class="hidden text-xs"></p>
+                </div>
+            @endif
+            @if ($detectContainersUrl)
+                <div class="rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-3">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-300">Load Docker containers</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Query Docker on this server and pick a container for the backup instead of typing its name manually.</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <button type="button" onclick="loadBackupContainers()"
+                                class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+                            Load containers
+                        </button>
+                        <select id="backup-container-picker"
+                                class="hidden flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                            <option value="">— pick a container —</option>
+                        </select>
+                    </div>
+                    <p id="backup-container-status" class="hidden text-xs"></p>
                 </div>
             @endif
             <div class="grid md:grid-cols-2 gap-4">
@@ -537,6 +557,8 @@ async function runBackup(id, btn) {
 const BACKUP_FILES_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['files'])]));
 const BACKUP_DOWNLOAD_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['download'])]));
 const INSPECT_APP_URL = @json($inspectAppUrl);
+const DETECT_CONTAINERS_URL = @json($detectContainersUrl);
+let BACKUP_CONTAINER_ITEMS = [];
 
 function humanBytes(bytes) {
     const b = Number(bytes || 0);
@@ -545,6 +567,90 @@ function humanBytes(bytes) {
     let v = b, i = 0;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return (Math.round(v * 10) / 10) + ' ' + u[i];
+}
+
+function applyBackupContainer(item) {
+    if (!item) return;
+
+    const executionMode = document.getElementById('backup-execution-mode');
+    const containerInput = document.querySelector('input[name="docker_container"]');
+    const composeServiceInput = document.querySelector('input[name="docker_compose_service"]');
+    const statusEl = document.getElementById('backup-container-status');
+
+    if (executionMode) {
+        executionMode.value = 'docker_container';
+        syncBackupExecutionMode();
+    }
+
+    if (containerInput) {
+        containerInput.value = item.name || '';
+    }
+
+    if (composeServiceInput && item.compose_service) {
+        composeServiceInput.value = item.compose_service;
+    }
+
+    if (statusEl) {
+        const extra = item.compose_service ? ` (compose service: ${item.compose_service})` : '';
+        statusEl.textContent = `Selected container ${item.name}${extra}.`;
+        statusEl.className = 'text-xs text-emerald-400';
+        statusEl.classList.remove('hidden');
+    }
+}
+
+async function loadBackupContainers() {
+    const picker = document.getElementById('backup-container-picker');
+    const statusEl = document.getElementById('backup-container-status');
+    if (!picker || !statusEl || !DETECT_CONTAINERS_URL) return;
+
+    statusEl.textContent = 'Loading Docker containers from the server...';
+    statusEl.className = 'text-xs text-slate-400';
+    statusEl.classList.remove('hidden');
+    picker.classList.add('hidden');
+    picker.innerHTML = '<option value="">— pick a container —</option>';
+
+    try {
+        const res = await fetch(DETECT_CONTAINERS_URL, { headers: { Accept: 'application/json' } });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.message || 'Could not load Docker containers.');
+        }
+
+        if (!data.docker) {
+            statusEl.textContent = 'Docker is not installed on this server.';
+            statusEl.className = 'text-xs text-amber-300';
+            return;
+        }
+
+        const items = Array.isArray(data.items) ? data.items : [];
+        BACKUP_CONTAINER_ITEMS = items;
+        if (!items.length) {
+            statusEl.textContent = 'No Docker containers were found on this server.';
+            statusEl.className = 'text-xs text-amber-300';
+            return;
+        }
+
+        for (const item of items) {
+            const option = document.createElement('option');
+            option.value = item.name || '';
+            const bits = [item.name || 'container'];
+            if (item.image) bits.push(item.image);
+            if (item.status) bits.push(item.status);
+            option.textContent = bits.join(' · ');
+            picker.appendChild(option);
+        }
+
+        picker.onchange = () => {
+            const item = BACKUP_CONTAINER_ITEMS.find((row) => row.name === picker.value);
+            applyBackupContainer(item || null);
+        };
+        picker.classList.remove('hidden');
+        statusEl.textContent = `Loaded ${items.length} container${items.length === 1 ? '' : 's'}. Pick one to fill the form.`;
+        statusEl.className = 'text-xs text-emerald-400';
+    } catch (e) {
+        statusEl.textContent = e.message || 'Failed to load containers.';
+        statusEl.className = 'text-xs text-red-400';
+    }
 }
 
 async function toggleFiles(id) {

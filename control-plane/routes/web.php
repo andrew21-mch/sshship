@@ -263,6 +263,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post(  'projects/{project}/backups/{backup}/run-now',          [DatabaseBackupController::class, 'runNow'])->name('backups.run-now');
         Route::get(   'projects/{project}/backups/{backup}/files',            [DatabaseBackupController::class, 'files'])->name('backups.files');
         Route::get(   'projects/{project}/backups/{backup}/files/download',  [DatabaseBackupController::class, 'downloadFile'])->name('backups.files.download');
+        Route::get(   'projects/{project}/backups/containers.json',          [DatabaseBackupController::class, 'projectDockerContainers'])->name('backups.containers');
         Route::get(   'servers/{server}/backups',                            [DatabaseBackupController::class, 'serverIndex'])->name('servers.backups.index');
         Route::post(  'servers/{server}/backups',                            [DatabaseBackupController::class, 'serverStore'])->name('servers.backups.store');
         Route::put(   'servers/{server}/backups/{backup}',                   [DatabaseBackupController::class, 'serverUpdate'])->name('servers.backups.update');
@@ -270,6 +271,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post(  'servers/{server}/backups/{backup}/run-now',           [DatabaseBackupController::class, 'serverRunNow'])->name('servers.backups.run-now');
         Route::get(   'servers/{server}/backups/{backup}/files',             [DatabaseBackupController::class, 'serverFiles'])->name('servers.backups.files');
         Route::get(   'servers/{server}/backups/{backup}/files/download',    [DatabaseBackupController::class, 'serverDownloadFile'])->name('servers.backups.files.download');
+        Route::get(   'servers/{server}/backups/containers.json',            [DatabaseBackupController::class, 'serverDockerContainers'])->name('servers.backups.containers');
     });
 
     // Compliance scanning (pro+)
