@@ -9,128 +9,146 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class PublicStatusPageController extends Controller
 {
     public function show(Request $request, string $slug)
     {
-        $page = StatusPage::query()
-            ->where('slug', $slug)
-            ->with(['items.check.openIncident'])
-            ->firstOrFail();
+        $page = null;
+        $checks = collect();
 
-        if (! $page->is_public) {
-            $token = (string) $request->query('token', '');
-            abort_if($token === '' || $token !== (string) $page->access_token, 404);
-        }
+        try {
+            $page = StatusPage::query()
+                ->where('slug', $slug)
+                ->with(['items.check.openIncident'])
+                ->firstOrFail();
 
-        $checks = $page->items
-            ->map(fn ($i) => $i->check)
-            ->filter()
-            ->values();
+            if (! $page->is_public) {
+                $token = (string) $request->query('token', '');
+                abort_if($token === '' || $token !== (string) $page->access_token, 404);
+            }
 
-        $checkIds = $checks->pluck('id')->all();
-        $latestByCheckId = collect();
-        if ($checkIds !== []) {
-            $latestByCheckId = UptimeCheckResult::query()
-                ->whereIn('uptime_check_id', $checkIds)
-                ->orderByDesc('checked_at')
-                ->get(['uptime_check_id', 'status', 'checked_at'])
-                ->groupBy('uptime_check_id')
-                ->map(function ($rows): array {
-                    $row = $rows->first();
-                    if (! $row instanceof UptimeCheckResult) {
-                        return [
-                            'status' => 'unknown',
-                            'checked_at_label' => null,
-                        ];
-                    }
-
-                    $checkedAt = $this->modelDateTime($row, 'checked_at');
-
-                    return [
-                        'status' => (string) $row->status,
-                        'checked_at_label' => $checkedAt?->diffForHumans(),
-                    ];
-                });
-        }
-
-        $slo = $this->computeSlo($checks, [7, 30, 90]);
-        $history24h = $this->historyBuckets($checks, hours: 24, bucketMinutes: 30);
-
-        $recentIncidents = collect();
-        if ($checkIds !== []) {
-            $recentIncidents = UptimeIncident::query()
-                ->whereIn('uptime_check_id', $checkIds)
-                ->latest('started_at')
-                ->limit(20)
-                ->get()
-                ->load('check:id,name')
-                ->map(function (UptimeIncident $incident): array {
-                    $startedAt = $this->modelDateTime($incident, 'started_at');
-                    $resolvedAt = $this->modelDateTime($incident, 'resolved_at');
-
-                    return [
-                        'check_name' => $incident->check?->name ?? 'Service',
-                        'started_at_label' => $startedAt?->toDayDateTimeString() ?? 'Unknown start time',
-                        'status' => (string) $incident->status,
-                        'last_http_status' => $incident->last_http_status,
-                        'last_latency_ms' => $incident->last_latency_ms,
-                        'last_error_message' => $incident->last_error_message ?: 'No additional details.',
-                        'duration_label' => $startedAt && $resolvedAt
-                            ? $startedAt->diffForHumans($resolvedAt, true)
-                            : null,
-                    ];
-                })
+            $checks = $page->items
+                ->map(fn ($i) => $i->check)
+                ->filter()
                 ->values();
+
+            $checkIds = $checks->pluck('id')->all();
+            $latestByCheckId = collect();
+            if ($checkIds !== []) {
+                $latestByCheckId = UptimeCheckResult::query()
+                    ->whereIn('uptime_check_id', $checkIds)
+                    ->orderByDesc('checked_at')
+                    ->get(['uptime_check_id', 'status', 'checked_at'])
+                    ->groupBy('uptime_check_id')
+                    ->map(function ($rows): array {
+                        $row = $rows->first();
+                        if (! $row instanceof UptimeCheckResult) {
+                            return [
+                                'status' => 'unknown',
+                                'checked_at_label' => null,
+                            ];
+                        }
+
+                        $checkedAt = $this->modelDateTime($row, 'checked_at');
+
+                        return [
+                            'status' => (string) $row->status,
+                            'checked_at_label' => $checkedAt?->diffForHumans(),
+                        ];
+                    });
+            }
+
+            $slo = $this->computeSlo($checks, [7, 30, 90]);
+            $history24h = $this->historyBuckets($checks, hours: 24, bucketMinutes: 30);
+
+            $recentIncidents = collect();
+            if ($checkIds !== []) {
+                $recentIncidents = UptimeIncident::query()
+                    ->whereIn('uptime_check_id', $checkIds)
+                    ->latest('started_at')
+                    ->limit(20)
+                    ->get()
+                    ->load('check:id,name')
+                    ->map(function (UptimeIncident $incident): array {
+                        $startedAt = $this->modelDateTime($incident, 'started_at');
+                        $resolvedAt = $this->modelDateTime($incident, 'resolved_at');
+
+                        return [
+                            'check_name' => $incident->check?->name ?? 'Service',
+                            'started_at_label' => $startedAt?->toDayDateTimeString() ?? 'Unknown start time',
+                            'status' => (string) $incident->status,
+                            'last_http_status' => $incident->last_http_status,
+                            'last_latency_ms' => $incident->last_latency_ms,
+                            'last_error_message' => $incident->last_error_message ?: 'No additional details.',
+                            'duration_label' => $startedAt && $resolvedAt
+                                ? $startedAt->diffForHumans($resolvedAt, true)
+                                : null,
+                        ];
+                    })
+                    ->values();
+            }
+
+            $overallDown = $checks->contains(fn ($c) => $c->openIncident !== null);
+
+            return view('status.show', [
+                'title' => $page->name,
+                'page' => $page,
+                'checks' => $checks,
+                'overallDown' => $overallDown,
+                'slo' => $slo,
+                'history24h' => $history24h,
+                'latestByCheckId' => $latestByCheckId,
+                'recentIncidents' => $recentIncidents,
+            ]);
+        } catch (Throwable $e) {
+            $this->logPublicStatusFailure('render', $request, $slug, $page, $checks, $e);
+            throw $e;
         }
-
-        $overallDown = $checks->contains(fn ($c) => $c->openIncident !== null);
-
-        return view('status.show', [
-            'title' => $page->name,
-            'page' => $page,
-            'checks' => $checks,
-            'overallDown' => $overallDown,
-            'slo' => $slo,
-            'history24h' => $history24h,
-            'latestByCheckId' => $latestByCheckId,
-            'recentIncidents' => $recentIncidents,
-        ]);
     }
 
     public function exportCsv(Request $request, string $slug)
     {
-        $page = StatusPage::query()
-            ->where('slug', $slug)
-            ->with(['items.check'])
-            ->firstOrFail();
+        $page = null;
+        $checks = collect();
 
-        if (! $page->is_public) {
-            $token = (string) $request->query('token', '');
-            abort_if($token === '' || $token !== (string) $page->access_token, 404);
-        }
+        try {
+            $page = StatusPage::query()
+                ->where('slug', $slug)
+                ->with(['items.check'])
+                ->firstOrFail();
 
-        $checks = $page->items->map(fn ($i) => $i->check)->filter()->values();
-        $slo = $this->computeSlo($checks, [7, 30, 90]);
-
-        $filename = 'status-'.$page->slug.'-slo.csv';
-
-        return response()->streamDownload(function () use ($page, $slo) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['page', 'days', 'uptime_percent', 'incident_count', 'mttr_minutes', 'total_checks']);
-            foreach ($slo as $row) {
-                fputcsv($out, [
-                    $page->slug,
-                    $row['days'],
-                    $row['uptime_percent'],
-                    $row['incident_count'],
-                    $row['mttr_minutes'],
-                    $row['total_checks'],
-                ]);
+            if (! $page->is_public) {
+                $token = (string) $request->query('token', '');
+                abort_if($token === '' || $token !== (string) $page->access_token, 404);
             }
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+
+            $checks = $page->items->map(fn ($i) => $i->check)->filter()->values();
+            $slo = $this->computeSlo($checks, [7, 30, 90]);
+
+            $filename = 'status-'.$page->slug.'-slo.csv';
+
+            return response()->streamDownload(function () use ($page, $slo) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, ['page', 'days', 'uptime_percent', 'incident_count', 'mttr_minutes', 'total_checks']);
+                foreach ($slo as $row) {
+                    fputcsv($out, [
+                        $page->slug,
+                        $row['days'],
+                        $row['uptime_percent'],
+                        $row['incident_count'],
+                        $row['mttr_minutes'],
+                        $row['total_checks'],
+                    ]);
+                }
+                fclose($out);
+            }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        } catch (Throwable $e) {
+            $this->logPublicStatusFailure('export', $request, $slug, $page, $checks, $e);
+            throw $e;
+        }
     }
 
     /**
@@ -290,6 +308,37 @@ class PublicStatusPageController extends Controller
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * @param \Illuminate\Support\Collection<int, mixed> $checks
+     */
+    private function logPublicStatusFailure(
+        string $operation,
+        Request $request,
+        string $slug,
+        ?StatusPage $page,
+        Collection $checks,
+        Throwable $e
+    ): void {
+        $requestId = (string) str()->uuid();
+
+        Log::error('Public status page failed', [
+            'request_id' => $requestId,
+            'operation' => $operation,
+            'slug' => $slug,
+            'full_url' => $request->fullUrl(),
+            'method' => $request->method(),
+            'ip' => $request->ip(),
+            'has_token' => $request->query->has('token'),
+            'page_id' => $page?->id,
+            'team_id' => $page?->team_id,
+            'is_public' => $page?->is_public,
+            'check_count' => $checks->count(),
+            'check_ids' => $checks->pluck('id')->values()->all(),
+            'exception_class' => $e::class,
+            'exception' => $e->getMessage(),
+        ]);
     }
 }
 
