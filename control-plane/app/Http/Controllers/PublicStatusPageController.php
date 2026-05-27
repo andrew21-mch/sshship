@@ -84,7 +84,7 @@ class PublicStatusPageController extends Controller
                             'last_latency_ms' => $incident->last_latency_ms,
                             'last_error_message' => $incident->last_error_message ?: 'No additional details.',
                             'duration_label' => $startedAt && $resolvedAt
-                                ? $startedAt->diffForHumans($resolvedAt, true)
+                                ? $startedAt->diffForHumans($resolvedAt, Carbon::DIFF_ABSOLUTE)
                                 : null,
                         ];
                     })
@@ -246,45 +246,67 @@ class PublicStatusPageController extends Controller
 
         $out = [];
         foreach ($checks as $check) {
-            $buckets = array_fill(0, $bucketCount, 'unknown'); // up | down | unknown
-
-            $results = UptimeCheckResult::query()
-                ->where('uptime_check_id', $check->id)
-                ->where('checked_at', '>=', $since)
-                ->orderBy('checked_at')
-                ->get(['status', 'checked_at']);
-
-            foreach ($results as $r) {
-                if (! $r instanceof UptimeCheckResult) {
-                    continue;
-                }
-
-                $checkedAt = $this->modelDateTime($r, 'checked_at');
-                if ($checkedAt === null) {
-                    continue;
-                }
-
-                $minsFromStart = (int) floor($since->diffInMinutes($checkedAt, false));
-                if ($minsFromStart < 0) continue;
-                $idx = (int) floor($minsFromStart / $bucketMinutes);
-                if ($idx < 0 || $idx >= $bucketCount) {
-                    continue;
-                }
-                // down dominates
-                if ($r->status === 'down') {
-                    $buckets[$idx] = 'down';
-                } elseif ($buckets[$idx] !== 'down') {
-                    $buckets[$idx] = 'up';
-                }
+            try {
+                $out[] = $this->historyBucketsForCheck($check->id, $since, $bucketCount, $bucketMinutes);
+            } catch (Throwable) {
+                $out[] = [
+                    'check_id' => $check->id,
+                    'buckets' => array_fill(0, $bucketCount, 'unknown'),
+                ];
             }
-
-            $out[] = [
-                'check_id' => $check->id,
-                'buckets' => $buckets,
-            ];
         }
 
         return $out;
+    }
+
+    /**
+     * @return array{check_id: int, buckets: array<int, string>}
+     */
+    private function historyBucketsForCheck(int $checkId, Carbon $since, int $bucketCount, int $bucketMinutes): array
+    {
+        $buckets = array_fill(0, $bucketCount, 'unknown');
+        $processed = 0;
+        $maxRows = 10_000;
+
+        $results = UptimeCheckResult::query()
+            ->where('uptime_check_id', $checkId)
+            ->where('checked_at', '>=', $since)
+            ->orderBy('checked_at')
+            ->cursor(['status', 'checked_at']);
+
+        foreach ($results as $r) {
+            if (++$processed > $maxRows) {
+                break;
+            }
+
+            if (! $r instanceof UptimeCheckResult) {
+                continue;
+            }
+
+            $checkedAt = $this->modelDateTime($r, 'checked_at');
+            if ($checkedAt === null) {
+                continue;
+            }
+
+            $minsFromStart = (int) floor($since->diffInMinutes($checkedAt, false));
+            if ($minsFromStart < 0) {
+                continue;
+            }
+            $idx = (int) floor($minsFromStart / $bucketMinutes);
+            if ($idx < 0 || $idx >= $bucketCount) {
+                continue;
+            }
+            if ($r->status === 'down') {
+                $buckets[$idx] = 'down';
+            } elseif ($buckets[$idx] !== 'down') {
+                $buckets[$idx] = 'up';
+            }
+        }
+
+        return [
+            'check_id' => $checkId,
+            'buckets' => $buckets,
+        ];
     }
 
     private function modelDateTime(Model $model, string $column): ?Carbon

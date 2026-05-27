@@ -64,16 +64,16 @@
                         <div class="min-w-0">
                             <p class="text-sm font-medium text-slate-200 truncate">{{ $c->name }}</p>
                             <p class="text-xs text-slate-500 truncate mt-1">
-                                {{ strtoupper($c->type) }}
-                                @if($c->type === \App\Models\UptimeCheck::TYPE_HTTP)
-                                    · {{ $c->url }}
+                                {{ strtoupper((string) ($c->type ?? 'unknown')) }}
+                                @if(($c->type ?? '') === \App\Models\UptimeCheck::TYPE_HTTP)
+                                    · {{ $c->url ?: 'n/a' }}
                                 @else
-                                    · {{ $c->host }}:{{ $c->port }}
+                                    · {{ $c->host ?: 'n/a' }}:{{ $c->port ?? '—' }}
                                 @endif
                             </p>
                             @php
                                 $row = collect($history24h ?? [])->firstWhere('check_id', $c->id);
-                                $buckets = $row['buckets'] ?? [];
+                                $buckets = is_array($row) ? ($row['buckets'] ?? []) : [];
                             @endphp
                             @if(!empty($buckets))
                                 <div class="mt-3 flex items-center gap-0.5" title="Last 24h (30m buckets)">

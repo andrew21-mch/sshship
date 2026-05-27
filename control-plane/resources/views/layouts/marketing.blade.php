@@ -30,14 +30,14 @@
     @php
         $orgSchema = [
             '@'.'context' => 'https://schema.org',
-            '@type' => 'Organization',
+            '@'.'type' => 'Organization',
             'name' => 'sshship',
             'url' => url('/'),
             'logo' => asset('brand/sshship-mark.svg'),
         ];
         $siteSchema = [
             '@'.'context' => 'https://schema.org',
-            '@type' => 'WebSite',
+            '@'.'type' => 'WebSite',
             'name' => 'sshship',
             'url' => url('/'),
         ];
