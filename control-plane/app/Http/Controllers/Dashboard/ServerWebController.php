@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Support\ServerMetricsScript;
 use App\Http\Requests\StoreServerRequest;
 use App\Models\AuditLog;
 use App\Http\Requests\UpdateServerRequest;
@@ -668,6 +669,7 @@ class ServerWebController extends Controller
                 'cpu_iowait'    => round($m->cpu_iowait_percent ?? 0, 1),
                 'cpu_steal'     => round($m->cpu_steal_percent ?? 0, 1),
                 'ram_pct'       => $m->ramPercent(),
+                'swap_pct'      => $m->swapPercent(),
                 'disk_pct'      => $m->diskPercent(),
                 'ram_used_mb'   => $m->ram_used_mb,
                 'ram_total_mb'  => $m->ram_total_mb,
@@ -691,56 +693,30 @@ class ServerWebController extends Controller
         $this->authorizeServerView($request, $server);
 
         try {
-            $script = <<<'BASH'
-set -euo pipefail
-CPU_IDLE=$(awk '/^cpu /{idle=$5; total=0; for(i=2;i<=NF;i++) total+=$i; printf "%.1f", idle/total*100}' /proc/stat)
-CPU=$(awk "BEGIN{printf \"%.1f\", 100 - $CPU_IDLE}")
-RAM_USED=$(free -m | awk '/^Mem:/{print $3}')
-RAM_TOTAL=$(free -m | awk '/^Mem:/{print $2}')
-DISK_USED=$(df -BG / | awk 'NR==2{gsub("G",""); print $3}')
-DISK_TOTAL=$(df -BG / | awk 'NR==2{gsub("G",""); print $2}')
-LOAD=$(awk '{print $1" "$2" "$3}' /proc/loadavg)
-echo "CPU=$CPU"
-echo "RAM_USED=$RAM_USED"
-echo "RAM_TOTAL=$RAM_TOTAL"
-echo "DISK_USED=$DISK_USED"
-echo "DISK_TOTAL=$DISK_TOTAL"
-echo "LOAD=$LOAD"
-BASH;
-
-            $result = $this->servers->execScript($server, $script);
+            $result = $this->servers->execScript($server, ServerMetricsScript::CORE);
 
             if (! $result['ok']) {
                 return response()->json(['ok' => false, 'message' => $result['message'] ?? 'Script failed.'], 422);
             }
 
-            $data = [];
-            foreach (explode("\n", trim($result['output'])) as $line) {
-                if (! str_contains($line, '=')) {
-                    continue;
-                }
-                [$key, $val] = array_pad(explode('=', $line, 2), 2, '');
-                $data[trim($key)] = trim($val);
-            }
+            $data = ServerMetricsScript::parseOutput((string) ($result['output'] ?? ''));
 
             $metric = \App\Models\ServerMetric::create([
-                'server_id'     => $server->id,
-                'cpu_percent'   => is_numeric($data['CPU']        ?? null) ? (float) $data['CPU']        : null,
-                'ram_used_mb'   => is_numeric($data['RAM_USED']   ?? null) ? (float) $data['RAM_USED']   : null,
-                'ram_total_mb'  => is_numeric($data['RAM_TOTAL']  ?? null) ? (float) $data['RAM_TOTAL']  : null,
-                'disk_used_gb'  => is_numeric($data['DISK_USED']  ?? null) ? (float) $data['DISK_USED']  : null,
-                'disk_total_gb' => is_numeric($data['DISK_TOTAL'] ?? null) ? (float) $data['DISK_TOTAL'] : null,
-                'load_avg'      => $data['LOAD'] ?? null,
-                'recorded_at'   => now(),
+                'server_id' => $server->id,
+                ...ServerMetricsScript::metricAttributes($data),
+                'recorded_at' => now(),
             ]);
 
             return response()->json([
                 'ok'       => true,
                 'cpu'      => round($metric->cpu_percent ?? 0, 1),
                 'ram_pct'  => $metric->ramPercent(),
+                'swap_pct' => $metric->swapPercent(),
                 'disk_pct' => $metric->diskPercent(),
                 'ram_used_mb'   => $metric->ram_used_mb,
                 'ram_total_mb'  => $metric->ram_total_mb,
+                'swap_used_mb'  => $metric->swap_used_mb,
+                'swap_total_mb' => $metric->swap_total_mb,
                 'disk_used_gb'  => $metric->disk_used_gb,
                 'disk_total_gb' => $metric->disk_total_gb,
                 'load'     => $metric->load_avg,

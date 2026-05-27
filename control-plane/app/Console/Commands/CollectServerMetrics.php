@@ -6,6 +6,7 @@ use App\Models\Server;
 use App\Models\ServerAlertRule;
 use App\Models\ServerMetric;
 use App\Models\InAppNotification;
+use App\Support\ServerMetricsScript;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\PlanLimits;
@@ -33,47 +34,10 @@ class CollectServerMetrics extends Command
      */
     private array $infraEmailDigestByUserId = [];
 
-    private const SCRIPT = <<<'BASH'
-set -euo pipefail
+    private static function metricsScript(): string
+    {
+        return ServerMetricsScript::CORE.<<<'BASH'
 
-# CPU — delta between two /proc/stat samples 1 second apart (actual current usage + iowait + steal)
-get_cpu_stat() { awk '/^cpu /{print $2" "$3" "$4" "$5" "$6" "$7" "$8; exit}' /proc/stat; }
-S1=$(get_cpu_stat)
-sleep 1
-S2=$(get_cpu_stat)
-CPU_OUT=$(awk -v s1="$S1" -v s2="$S2" 'BEGIN{
-    n=split(s1,a," "); split(s2,b," ")
-    dt=0; for(i=1;i<=n;i++) dt+=(b[i]-a[i])
-    di=b[4]-a[4]   # idle
-    dw=b[5]-a[5]   # iowait
-    ds=b[7]-a[7]   # steal
-    if(dt<=0) { printf "0.0"; exit }
-    cpu=(1-(di/dt))*100
-    iw=(dw/dt)*100
-    st=(ds/dt)*100
-    printf "%.1f %.1f %.1f", cpu, iw, st
-}')
-CPU=$(echo "$CPU_OUT" | awk '{print $1}')
-CPU_IOWAIT=$(echo "$CPU_OUT" | awk '{print $2}')
-CPU_STEAL=$(echo "$CPU_OUT" | awk '{print $3}')
-
-# RAM — "used" = total - free - buffers - cache (actual application usage)
-RAM_USED=$(free -m | awk '/^Mem:/{print $3}')
-RAM_TOTAL=$(free -m | awk '/^Mem:/{print $2}')
-
-# Swap
-SWAP_USED=$(free -m | awk '/^Swap:/{print $3}')
-SWAP_TOTAL=$(free -m | awk '/^Swap:/{print $2}')
-
-# Disk / in GB (use 1G blocks for fractional precision)
-DISK_USED=$(df --output=used -BG / | tail -1 | tr -d 'G ')
-DISK_TOTAL=$(df --output=size -BG / | tail -1 | tr -d 'G ')
-
-# Root inode usage percent
-INODE_USED_PCT=$(df -i / | awk 'NR==2{gsub("%","",$5); print $5}')
-
-# Load averages
-LOAD=$(awk '{print $1" "$2" "$3}' /proc/loadavg)
 
 # Network rx/tx KB/s (all non-loopback interfaces combined)
 NET_RX_BYTES=$(awk -F'[: ]+' 'NR>2 && $1 !~ /^lo$/ && $1 != "" {rx+=$3} END{print rx+0}' /proc/net/dev)
@@ -98,8 +62,6 @@ fi
 
 NET_RX_KBPS=$(awk -v cur="$NET_RX_BYTES" -v prev="${NET_RX_BYTES_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/1024}')
 NET_TX_KBPS=$(awk -v cur="$NET_TX_BYTES" -v prev="${NET_TX_BYTES_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/1024}')
-
-# sectors are typically 512 bytes → KB/s = sectors*512/dt/1024 = sectors/2/dt
 DISK_READ_KBPS=$(awk -v cur="$DISK_R_SECT" -v prev="${DISK_R_SECT_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/2}')
 DISK_WRITE_KBPS=$(awk -v cur="$DISK_W_SECT" -v prev="${DISK_W_SECT_PREV:-0}" -v dt="$DT" 'BEGIN{printf "%.1f", (cur-prev)/dt/2}')
 
@@ -111,17 +73,6 @@ DISK_R_SECT_PREV=$DISK_R_SECT
 DISK_W_SECT_PREV=$DISK_W_SECT
 EOF
 
-echo "CPU=$CPU"
-echo "CPU_IOWAIT=$CPU_IOWAIT"
-echo "CPU_STEAL=$CPU_STEAL"
-echo "RAM_USED=$RAM_USED"
-echo "RAM_TOTAL=$RAM_TOTAL"
-echo "SWAP_USED=$SWAP_USED"
-echo "SWAP_TOTAL=$SWAP_TOTAL"
-echo "DISK_USED=$DISK_USED"
-echo "DISK_TOTAL=$DISK_TOTAL"
-echo "INODE_USED_PCT=$INODE_USED_PCT"
-echo "LOAD=$LOAD"
 echo "NET_RX_KBPS=$NET_RX_KBPS"
 echo "NET_TX_KBPS=$NET_TX_KBPS"
 echo "DISK_READ_KBPS=$DISK_READ_KBPS"
@@ -139,6 +90,7 @@ echo "FS_B64=$FS_B64"
 echo "TOP_B64=$TOP_B64"
 echo "FAILED_B64=$FAILED_B64"
 BASH;
+    }
 
     public function handle(ExecutorClient $client, NotificationService $notifications): int
     {
@@ -173,34 +125,17 @@ BASH;
     private function collectFor(Server $server, ExecutorClient $client, NotificationService $notifications): void
     {
         try {
-            $result = $client->exec($server->executorSshPayload(), self::SCRIPT);
+            $result = $client->exec($server->executorSshPayload(), self::metricsScript());
 
             if (! $result['ok']) {
                 throw new \RuntimeException($result['message'] ?? 'exec failed');
             }
 
-            $data = [];
-            foreach (explode("\n", trim($result['output'])) as $line) {
-                if (! str_contains($line, '=')) {
-                    continue;
-                }
-                [$key, $val] = array_pad(explode('=', $line, 2), 2, '');
-                $data[trim($key)] = trim($val);
-            }
+            $data = ServerMetricsScript::parseOutput((string) ($result['output'] ?? ''));
 
             ServerMetric::create([
-                'server_id'     => $server->id,
-                'cpu_percent'   => is_numeric($data['CPU']        ?? null) ? (float) $data['CPU']        : null,
-                'cpu_iowait_percent' => is_numeric($data['CPU_IOWAIT'] ?? null) ? (float) $data['CPU_IOWAIT'] : null,
-                'cpu_steal_percent'  => is_numeric($data['CPU_STEAL']  ?? null) ? (float) $data['CPU_STEAL']  : null,
-                'ram_used_mb'   => is_numeric($data['RAM_USED']   ?? null) ? (float) $data['RAM_USED']   : null,
-                'ram_total_mb'  => is_numeric($data['RAM_TOTAL']  ?? null) ? (float) $data['RAM_TOTAL']  : null,
-                'swap_used_mb'  => is_numeric($data['SWAP_USED']  ?? null) ? (float) $data['SWAP_USED']  : null,
-                'swap_total_mb' => is_numeric($data['SWAP_TOTAL'] ?? null) ? (float) $data['SWAP_TOTAL'] : null,
-                'disk_used_gb'  => is_numeric($data['DISK_USED']  ?? null) ? (float) $data['DISK_USED']  : null,
-                'disk_total_gb' => is_numeric($data['DISK_TOTAL'] ?? null) ? (float) $data['DISK_TOTAL'] : null,
-                'inode_used_percent' => is_numeric($data['INODE_USED_PCT'] ?? null) ? (float) $data['INODE_USED_PCT'] : null,
-                'load_avg'      => $data['LOAD'] ?? null,
+                'server_id' => $server->id,
+                ...ServerMetricsScript::metricAttributes($data),
                 'net_rx_kbps'   => is_numeric($data['NET_RX_KBPS'] ?? null) ? (float) $data['NET_RX_KBPS'] : null,
                 'net_tx_kbps'   => is_numeric($data['NET_TX_KBPS'] ?? null) ? (float) $data['NET_TX_KBPS'] : null,
                 'disk_read_kbps'  => is_numeric($data['DISK_READ_KBPS'] ?? null) ? (float) $data['DISK_READ_KBPS'] : null,

@@ -117,7 +117,9 @@
         $m = $latestMetric;
         $cpu  = $m ? round($m->cpu_percent ?? 0, 1) : null;
         $ram  = $m ? $m->ramPercent() : null;
+        $swap = $m ? $m->swapPercent() : null;
         $disk = $m ? $m->diskPercent() : null;
+        $hasSwap = $m && ($m->swap_total_mb ?? 0) > 0;
         $gaugeColor = fn (float $pct): string => $pct >= 85 ? '#ef4444' : ($pct >= 60 ? '#f59e0b' : '#22c55e');
     @endphp
 
@@ -171,10 +173,26 @@
                 </span>
             </div>
             <span class="text-3xl font-bold text-slate-50" id="val-ram">{{ $ram }}%</span>
+            <p class="mt-1 text-[10px] text-slate-600">Excludes reclaimable cache (matches <code class="text-slate-500">MemAvailable</code>)</p>
             <div class="mt-3 h-2 rounded-full bg-slate-800 overflow-hidden">
                 <div class="h-2 rounded-full transition-all" id="bar-ram"
                      style="width:{{ min($ram,100) }}%; background:{{ $gaugeColor($ram) }}"></div>
             </div>
+            @if($hasSwap)
+            <div class="mt-3 pt-3 border-t border-slate-800" id="swap-block">
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-[11px] font-medium text-slate-500">Swap usage</p>
+                    <span class="text-[11px] text-slate-500" id="val-swap-abs">
+                        {{ number_format($m->swap_used_mb) }} / {{ number_format($m->swap_total_mb) }} MB
+                    </span>
+                </div>
+                <span class="text-xl font-semibold text-slate-200" id="val-swap">{{ $swap }}%</span>
+                <div class="mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div class="h-1.5 rounded-full transition-all" id="bar-swap"
+                         style="width:{{ min($swap ?? 0,100) }}%; background:{{ $gaugeColor($swap ?? 0) }}"></div>
+                </div>
+            </div>
+            @endif
         </div>
 
         {{-- Disk --}}
@@ -241,6 +259,7 @@
                         <th class="px-2 py-1 text-right text-slate-400">IOwait</th>
                         <th class="px-2 py-1 text-right text-slate-400">Steal</th>
                         <th class="px-2 py-1 text-right text-sky-400">RAM %</th>
+                        <th class="px-2 py-1 text-right text-violet-400">Swap %</th>
                         <th class="px-2 py-1 text-right text-amber-400">Disk %</th>
                         <th class="px-2 py-1 text-right text-slate-400">RAM MB</th>
                         <th class="px-2 py-1 text-right text-slate-400">Disk GB</th>
@@ -257,6 +276,7 @@
                         <td class="px-2 py-1 text-right text-slate-400">{{ $m->cpu_iowait_percent !== null ? round($m->cpu_iowait_percent, 1) : '—' }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ $m->cpu_steal_percent !== null ? round($m->cpu_steal_percent, 1) : '—' }}</td>
                         <td class="px-2 py-1 text-right {{ $m->ramPercent() >= 85 ? 'text-red-400' : 'text-sky-400' }}">{{ round($m->ramPercent(), 1) }}</td>
+                        <td class="px-2 py-1 text-right text-slate-400">{{ $m->swapPercent() !== null ? round($m->swapPercent(), 1) : '—' }}</td>
                         <td class="px-2 py-1 text-right {{ $m->diskPercent() >= 85 ? 'text-red-400' : 'text-amber-400' }}">{{ round($m->diskPercent(), 1) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ round($m->ram_used_mb) }} / {{ round($m->ram_total_mb) }}</td>
                         <td class="px-2 py-1 text-right text-slate-400">{{ round($m->disk_used_gb, 1) }} / {{ round($m->disk_total_gb, 1) }}</td>
@@ -1320,6 +1340,13 @@ async function collectNow() {
             const diskAbs = document.getElementById('val-disk-abs');
             if (ramAbs)  ramAbs.textContent  = Math.round(data.ram_used_mb).toLocaleString() + ' / ' + Math.round(data.ram_total_mb).toLocaleString() + ' MB';
             if (diskAbs) diskAbs.textContent = parseFloat(data.disk_used_gb).toFixed(1) + ' / ' + parseFloat(data.disk_total_gb).toFixed(1) + ' GB';
+            if (data.swap_total_mb > 0 && data.swap_pct != null) {
+                const valSwap = document.getElementById('val-swap');
+                const swapAbs = document.getElementById('val-swap-abs');
+                if (valSwap) valSwap.textContent = data.swap_pct + '%';
+                if (swapAbs) swapAbs.textContent = Math.round(data.swap_used_mb).toLocaleString() + ' / ' + Math.round(data.swap_total_mb).toLocaleString() + ' MB';
+                bar('bar-swap', data.swap_pct);
+            }
             // Reload page after short delay so sparkline & gauges section appear if first time
             if (msg) { msg.textContent = 'Collected! Reloading…'; msg.className = 'mt-3 text-xs text-emerald-400'; }
             setTimeout(() => location.reload(), 1000);
@@ -1637,6 +1664,13 @@ async function runServerQuickCommand(action) {
             const diskAbs = document.getElementById('val-disk-abs');
             if (ramAbs)  ramAbs.textContent  = Math.round(latest.ram_used_mb).toLocaleString() + ' / ' + Math.round(latest.ram_total_mb).toLocaleString() + ' MB';
             if (diskAbs) diskAbs.textContent = parseFloat(latest.disk_used_gb).toFixed(1) + ' / ' + parseFloat(latest.disk_total_gb).toFixed(1) + ' GB';
+            if ((latest.swap_total_mb || 0) > 0 && latest.swap_pct != null) {
+                const valSwap = document.getElementById('val-swap');
+                const swapAbs = document.getElementById('val-swap-abs');
+                if (valSwap) valSwap.textContent = latest.swap_pct + '%';
+                if (swapAbs) swapAbs.textContent = Math.round(latest.swap_used_mb).toLocaleString() + ' / ' + Math.round(latest.swap_total_mb).toLocaleString() + ' MB';
+                bar('bar-swap', latest.swap_pct);
+            }
 
             // Update reading count label
             const countEl = document.getElementById('reading-count');

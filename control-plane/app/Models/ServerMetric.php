@@ -39,7 +39,17 @@ class ServerMetric extends Model
         if (! $this->ram_total_mb || $this->ram_total_mb == 0) {
             return 0;
         }
+
         return round(($this->ram_used_mb / $this->ram_total_mb) * 100, 1);
+    }
+
+    public function swapPercent(): ?float
+    {
+        if (! $this->swap_total_mb || $this->swap_total_mb <= 0) {
+            return null;
+        }
+
+        return round((($this->swap_used_mb ?? 0) / $this->swap_total_mb) * 100, 1);
     }
 
     public function diskPercent(): float
