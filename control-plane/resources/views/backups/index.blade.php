@@ -66,11 +66,11 @@
         <h2 class="text-sm font-semibold text-slate-200">New backup configuration</h2>
         <form method="POST" action="{{ $backupRoutes['store'] }}" class="space-y-4">
             @csrf
-            @if (($scope ?? 'project') === 'server' && $inspectAppUrl)
+            @if ($inspectAppUrl)
                 <div class="rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-3">
                     <div>
                         <p class="text-xs font-semibold text-slate-300">Detect from app folder</p>
-                        <p class="text-[11px] text-slate-500 mt-0.5">Read a local <code class="text-slate-400">.env</code> on this server and prefill database settings. No deploy project is required.</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Read a local <code class="text-slate-400">.env</code> in the project root and prefill database settings. If the app uses Docker Compose, the backup form will also suggest the compose service and compose path.</p>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input id="detect-app-path" type="text" placeholder="/var/www/myapp"
@@ -569,16 +569,19 @@ function humanBytes(bytes) {
     return (Math.round(v * 10) / 10) + ' ' + u[i];
 }
 
-function applyBackupContainer(item) {
+function applyBackupContainer(item, options = {}) {
     if (!item) return;
 
     const executionMode = document.getElementById('backup-execution-mode');
     const containerInput = document.querySelector('input[name="docker_container"]');
     const composeServiceInput = document.querySelector('input[name="docker_compose_service"]');
+    const composePathInput = document.querySelector('input[name="docker_compose_path"]');
     const statusEl = document.getElementById('backup-container-status');
+    const mode = options.executionMode || 'docker_container';
+    const announce = options.announce !== false;
 
     if (executionMode) {
-        executionMode.value = 'docker_container';
+        executionMode.value = mode;
         syncBackupExecutionMode();
     }
 
@@ -586,19 +589,76 @@ function applyBackupContainer(item) {
         containerInput.value = item.name || '';
     }
 
-    if (composeServiceInput && item.compose_service) {
-        composeServiceInput.value = item.compose_service;
+    if (composeServiceInput) {
+        composeServiceInput.value = options.composeService || item.compose_service || composeServiceInput.value || '';
     }
 
-    if (statusEl) {
-        const extra = item.compose_service ? ` (compose service: ${item.compose_service})` : '';
-        statusEl.textContent = `Selected container ${item.name}${extra}.`;
+    if (composePathInput && options.composePath) {
+        composePathInput.value = options.composePath;
+    }
+
+    if (statusEl && announce) {
+        const extra = (options.composeService || item.compose_service) ? ` (compose service: ${options.composeService || item.compose_service})` : '';
+        const modeLabel = mode === 'docker_compose' ? ' for Docker Compose backup' : ' for Docker container backup';
+        statusEl.textContent = `Selected container ${item.name}${extra}${modeLabel}.`;
         statusEl.className = 'text-xs text-emerald-400';
         statusEl.classList.remove('hidden');
     }
 }
 
-async function loadBackupContainers() {
+function scoreBackupContainerMatch(item, context = {}) {
+    if (!item) return -1;
+
+    const tokens = [
+        item.name || '',
+        item.image || '',
+        item.compose_service || '',
+        item.compose_project || '',
+    ].map((v) => String(v).toLowerCase());
+
+    let score = 0;
+    const composeService = String(context.composeService || '').toLowerCase();
+    const host = String(context.host || '').toLowerCase();
+    const engine = String(context.engine || '').toLowerCase();
+
+    if (composeService) {
+        if (String(item.compose_service || '').toLowerCase() === composeService) score += 100;
+        if (String(item.name || '').toLowerCase() === composeService) score += 70;
+        if (tokens.some((token) => token.includes(composeService))) score += 35;
+    }
+
+    if (host && host !== '127.0.0.1' && host !== 'localhost') {
+        if (String(item.name || '').toLowerCase() === host) score += 60;
+        if (String(item.compose_service || '').toLowerCase() === host) score += 80;
+        if (tokens.some((token) => token.includes(host))) score += 25;
+    }
+
+    if (engine) {
+        const engineAliases = {
+            mysql: ['mysql', 'mariadb'],
+            postgres: ['postgres', 'postgresql', 'pg'],
+        };
+        const aliases = engineAliases[engine] || [engine];
+        if (aliases.some((alias) => tokens.some((token) => token.includes(alias)))) {
+            score += 20;
+        }
+    }
+
+    if (item.running) score += 5;
+
+    return score;
+}
+
+function findBestBackupContainer(items, context = {}) {
+    const ranked = (Array.isArray(items) ? items : [])
+        .map((item) => ({ item, score: scoreBackupContainerMatch(item, context) }))
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score);
+
+    return ranked[0]?.item || null;
+}
+
+async function loadBackupContainers(options = {}) {
     const picker = document.getElementById('backup-container-picker');
     const statusEl = document.getElementById('backup-container-status');
     if (!picker || !statusEl || !DETECT_CONTAINERS_URL) return;
@@ -645,7 +705,22 @@ async function loadBackupContainers() {
             applyBackupContainer(item || null);
         };
         picker.classList.remove('hidden');
-        statusEl.textContent = `Loaded ${items.length} container${items.length === 1 ? '' : 's'}. Pick one to fill the form.`;
+
+        const matched = findBestBackupContainer(items, options.match || {});
+        if (matched) {
+            picker.value = matched.name || '';
+            applyBackupContainer(matched, {
+                executionMode: options.executionMode || 'docker_container',
+                composeService: options.composeService || '',
+                composePath: options.composePath || '',
+                announce: false,
+            });
+
+            const extra = matched.compose_service ? ` (compose service: ${matched.compose_service})` : '';
+            statusEl.textContent = `Loaded ${items.length} container${items.length === 1 ? '' : 's'} and matched ${matched.name}${extra}.`;
+        } else {
+            statusEl.textContent = `Loaded ${items.length} container${items.length === 1 ? '' : 's'}. Pick one to fill the form.`;
+        }
         statusEl.className = 'text-xs text-emerald-400';
     } catch (e) {
         statusEl.textContent = e.message || 'Failed to load containers.';
@@ -754,7 +829,7 @@ async function detectBackupDb() {
             throw new Error(data.message || 'Could not inspect that folder.');
         }
 
-        const db = data.db || {};
+        const db = data.backup_db || data.db || {};
         if (!db.engine || db.engine === 'mongo') {
             statusEl.textContent = 'No local MySQL or PostgreSQL database was found in .env for that folder.';
             statusEl.className = 'text-xs text-amber-300';
@@ -768,19 +843,47 @@ async function detectBackupDb() {
         const userInput = document.querySelector('input[name="db_user"]');
         const passInput = document.querySelector('input[name="db_password"]');
         const nameField = document.querySelector('input[name="name"]');
+        const executionModeEl = document.getElementById('backup-execution-mode');
+        const composeServiceInput = document.querySelector('input[name="docker_compose_service"]');
+        const composePathInput = document.querySelector('input[name="docker_compose_path"]');
 
-        if (typeEl) typeEl.value = db.engine === 'postgres' ? 'postgres' : 'mysql';
+        if (typeEl) {
+            typeEl.value = db.engine === 'postgres' ? 'postgres' : (db.engine === 'sqlite' ? 'sqlite' : 'mysql');
+        }
         if (typeEl) typeEl.dispatchEvent(new Event('change'));
+        if (executionModeEl && db.suggested_execution_mode) {
+            executionModeEl.value = String(db.suggested_execution_mode);
+            syncBackupExecutionMode();
+        }
         if (portEl && db.port) portEl.value = String(db.port);
         if (hostInput && db.host) hostInput.value = db.host;
         if (nameInput && db.name) nameInput.value = db.name;
         if (userInput && db.user) userInput.value = db.user;
         if (passInput && db.password) passInput.value = db.password;
+        if (composeServiceInput && db.docker_compose_service) composeServiceInput.value = db.docker_compose_service;
+        if (composePathInput && db.docker_compose_path) composePathInput.value = db.docker_compose_path;
         if (nameField && !nameField.value && db.name) {
             nameField.value = `${db.name} backup`;
         }
 
-        statusEl.textContent = `Detected ${db.engine} database “${db.name || 'database'}” from .env. Review the fields, then save.`;
+        const hasDockerMarker = Array.isArray(data.markers) && data.markers.includes('docker');
+        if (db.suggested_execution_mode === 'docker_compose' || hasDockerMarker) {
+            await loadBackupContainers({
+                executionMode: db.suggested_execution_mode === 'docker_compose' ? 'docker_compose' : 'docker_container',
+                composeService: db.docker_compose_service || '',
+                composePath: db.docker_compose_path || '',
+                match: {
+                    composeService: db.docker_compose_service || '',
+                    host: db.host || '',
+                    engine: db.engine || '',
+                },
+            });
+        }
+
+        const modeLabel = db.suggested_execution_mode === 'docker_compose'
+            ? ' Suggested Docker Compose backup settings were filled too.'
+            : '';
+        statusEl.textContent = `Detected ${db.engine} database “${db.name || 'database'}” from .env.${modeLabel} Review the fields, then save.`;
         statusEl.className = 'text-xs text-emerald-400';
     } catch (e) {
         statusEl.textContent = e.message || 'Detection failed.';

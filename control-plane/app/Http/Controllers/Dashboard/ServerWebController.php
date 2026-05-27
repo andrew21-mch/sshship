@@ -144,6 +144,12 @@ class ServerWebController extends Controller
             'markers' => $result['markers'] ?? [],
             'git_remote' => $result['git_remote'] ?? null,
             'db' => $detected,
+            'backup_db' => $this->detectBackupDbFromEnv(
+                $env ?? '',
+                is_array($result['markers'] ?? null) ? $result['markers'] : [],
+                is_string($result['path'] ?? null) ? (string) $result['path'] : null,
+                is_string($result['compose_file'] ?? null) ? (string) $result['compose_file'] : null,
+            ),
             // We intentionally do not return env content to the browser.
         ]);
     }
@@ -343,6 +349,72 @@ class ServerWebController extends Controller
             'port' => $port,
             'user' => (string) ($env['DB_USERNAME'] ?? ''),
             'password' => (string) ($env['DB_PASSWORD'] ?? ''),
+        ];
+    }
+
+    /**
+     * Detect backup-friendly DB settings from env, including Docker Compose hints.
+     *
+     * @param  list<string>  $markers
+     * @return array<string, mixed>
+     */
+    private function detectBackupDbFromEnv(
+        string $envText,
+        array $markers = [],
+        ?string $projectRoot = null,
+        ?string $composeFile = null
+    ): array {
+        $env = $this->parseDotEnv($envText);
+
+        $conn = strtolower((string) ($env['DB_CONNECTION'] ?? ''));
+        if (in_array($conn, ['sqlite'], true)) {
+            $database = trim((string) ($env['DB_DATABASE'] ?? ''));
+            if ($database === '') {
+                return [];
+            }
+
+            return [
+                'engine' => 'sqlite',
+                'name' => $database,
+                'host' => null,
+                'port' => null,
+                'user' => null,
+                'password' => null,
+                'suggested_execution_mode' => 'direct',
+                'docker_compose_service' => null,
+                'docker_compose_path' => null,
+                'project_root' => $projectRoot,
+            ];
+        }
+
+        $engine = match ($conn) {
+            'pgsql', 'postgres', 'postgresql' => 'postgres',
+            'mysql', 'mariadb' => 'mysql',
+            default => null,
+        };
+        if (! $engine) {
+            return [];
+        }
+
+        $host = trim((string) ($env['DB_HOST'] ?? ''));
+        $host = $host === '' ? '127.0.0.1' : $host;
+        $hostLc = strtolower($host);
+        $looksLocal = in_array($hostLc, ['127.0.0.1', 'localhost', '::1'], true);
+        $hasDockerMarker = in_array('docker', $markers, true);
+        $useCompose = $hasDockerMarker && ! $looksLocal;
+        $port = ($env['DB_PORT'] ?? '') !== '' ? (int) $env['DB_PORT'] : ($engine === 'postgres' ? 5432 : 3306);
+
+        return [
+            'engine' => $engine,
+            'name' => (string) ($env['DB_DATABASE'] ?? ''),
+            'host' => $host,
+            'port' => $port,
+            'user' => (string) ($env['DB_USERNAME'] ?? ''),
+            'password' => (string) ($env['DB_PASSWORD'] ?? ''),
+            'suggested_execution_mode' => $useCompose ? 'docker_compose' : 'direct',
+            'docker_compose_service' => $useCompose ? $host : null,
+            'docker_compose_path' => $useCompose ? ($composeFile ?: $projectRoot) : null,
+            'project_root' => $projectRoot,
         ];
     }
 

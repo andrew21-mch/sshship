@@ -41,7 +41,7 @@ is_app_dir() {
   [[ -d "\$d/.git" ]] && m="\$m git"
   [[ -f "\$d/composer.json" ]] && m="\$m composer"
   [[ -f "\$d/package.json" ]] && m="\$m node"
-  [[ -f "\$d/docker-compose.yml" || -f "\$d/docker-compose.yaml" ]] && m="\$m docker"
+  [[ -f "\$d/docker-compose.yml" || -f "\$d/docker-compose.yaml" || -f "\$d/compose.yml" || -f "\$d/compose.yaml" ]] && m="\$m docker"
   [[ -f "\$d/artisan" ]] && m="\$m laravel"
   [[ -f "\$d/public/index.php" ]] && m="\$m php"
   [[ -n "\${m// }" ]]
@@ -59,7 +59,7 @@ while IFS= read -r root || [[ -n "\$root" ]]; do
       [[ -d "\$d/.git" ]] && m="\$m,git"
       [[ -f "\$d/composer.json" ]] && m="\$m,composer"
       [[ -f "\$d/package.json" ]] && m="\$m,node"
-      [[ -f "\$d/docker-compose.yml" || -f "\$d/docker-compose.yaml" ]] && m="\$m,docker"
+      [[ -f "\$d/docker-compose.yml" || -f "\$d/docker-compose.yaml" || -f "\$d/compose.yml" || -f "\$d/compose.yaml" ]] && m="\$m,docker"
       [[ -f "\$d/artisan" ]] && m="\$m,laravel"
       [[ -f "\$d/public/index.php" ]] && m="\$m,php"
       m="\${m#,}"
@@ -118,7 +118,7 @@ BASH;
     /**
      * Inspect a specific app directory for metadata (.env + git remote).
      *
-     * @return array{ok: bool, path?: string, env_b64?: string|null, git_remote?: string|null, markers?: list<string>, message?: string, output?: string}
+     * @return array{ok: bool, path?: string, env_b64?: string|null, git_remote?: string|null, markers?: list<string>, compose_file?: string|null, message?: string, output?: string}
      */
     public function inspect(Server $server, string $absolutePath, int $timeoutSeconds = 30): array
     {
@@ -138,10 +138,18 @@ markers=""
 [[ -d "\$P/.git" ]] && markers="\$markers,git"
 [[ -f "\$P/composer.json" ]] && markers="\$markers,composer"
 [[ -f "\$P/package.json" ]] && markers="\$markers,node"
-[[ -f "\$P/docker-compose.yml" || -f "\$P/docker-compose.yaml" ]] && markers="\$markers,docker"
+[[ -f "\$P/docker-compose.yml" || -f "\$P/docker-compose.yaml" || -f "\$P/compose.yml" || -f "\$P/compose.yaml" ]] && markers="\$markers,docker"
 [[ -f "\$P/artisan" ]] && markers="\$markers,laravel"
 [[ -f "\$P/public/index.php" ]] && markers="\$markers,php"
 markers="\${markers#,}"
+
+compose_file=""
+for candidate in "\$P/docker-compose.yml" "\$P/docker-compose.yaml" "\$P/compose.yml" "\$P/compose.yaml"; do
+  if [ -f "\$candidate" ]; then
+    compose_file="\$candidate"
+    break
+  fi
+done
 
 echo "__INSPECT__"
 printf '%s\n' "\$P"
@@ -153,6 +161,8 @@ if command -v git >/dev/null 2>&1 && [ -d "\$P/.git" ]; then
 else
   echo ""
 fi
+
+printf '%s\n' "\$compose_file"
 
 # .env (base64)
 if [ -f "\$P/.env" ]; then
@@ -187,6 +197,7 @@ BASH;
         $pathOut = $lines[0] ?? '';
         $markersRaw = $lines[1] ?? '';
         $remote = $lines[2] ?? '';
+        $composeFile = $lines[3] ?? '';
 
         $markers = $markersRaw !== '' ? array_values(array_filter(array_map('trim', explode(',', $markersRaw)))) : [];
         $envB64 = trim((string) $envPart);
@@ -196,6 +207,7 @@ BASH;
             'path' => $pathOut,
             'markers' => $markers,
             'git_remote' => trim((string) $remote) !== '' ? trim((string) $remote) : null,
+            'compose_file' => trim((string) $composeFile) !== '' ? trim((string) $composeFile) : null,
             'env_b64' => $envB64 !== '' ? $envB64 : null,
         ];
     }
