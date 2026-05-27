@@ -27,22 +27,26 @@
     <meta property="og:url" content="{{ $canonical }}">
 
     {{-- Structured data (helps Google understand site + can enable sitelinks) --}}
+    @php
+        $orgSchema = [
+            '@'.'context' => 'https://schema.org',
+            '@type' => 'Organization',
+            'name' => 'sshship',
+            'url' => url('/'),
+            'logo' => asset('brand/sshship-mark.svg'),
+        ];
+        $siteSchema = [
+            '@'.'context' => 'https://schema.org',
+            '@type' => 'WebSite',
+            'name' => 'sshship',
+            'url' => url('/'),
+        ];
+    @endphp
     <script type="application/ld+json">
-{!! json_encode([
-  '@context' => 'https://schema.org',
-  '@type' => 'Organization',
-  'name' => 'sshship',
-  'url' => url('/'),
-  'logo' => asset('brand/sshship-mark.svg'),
-], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}
+{!! json_encode($orgSchema, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}
     </script>
     <script type="application/ld+json">
-{!! json_encode([
-  '@context' => 'https://schema.org',
-  '@type' => 'WebSite',
-  'name' => 'sshship',
-  'url' => url('/'),
-], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}
+{!! json_encode($siteSchema, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}
     </script>
 
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">

@@ -198,7 +198,7 @@
         </p>
     @endif
 
-    @if (($code ?? '') === '500' && $showDiagnostics && $exception instanceof Throwable)
+    @if (($code ?? '') === '500' && $showDiagnostics && $exception instanceof \Throwable)
         <div class="diagnostics">
             <div class="diagnostics-head">Error details</div>
             <div class="diagnostics-body">

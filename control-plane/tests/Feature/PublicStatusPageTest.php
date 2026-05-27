@@ -147,4 +147,14 @@ class PublicStatusPageTest extends TestCase
             ->assertSee('Unknown start time')
             ->assertSee('Legacy broken timestamp row');
     }
+
+    public function test_marketing_layout_json_ld_is_not_broken_by_blade_context_directive(): void
+    {
+        $html = view('layouts.marketing', [
+            'title' => 'Status test',
+        ])->render();
+
+        $this->assertStringContainsString('"@context":"https://schema.org"', preg_replace('/\s+/', '', $html) ?: '');
+        $this->assertStringNotContainsString('__contextArgs', $html);
+    }
 }

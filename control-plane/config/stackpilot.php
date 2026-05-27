@@ -55,6 +55,7 @@ return [
             'two-factor/*',
             'stripe/*',
             'api/internal/*',
+            'status/*',
         ],
     ],
 

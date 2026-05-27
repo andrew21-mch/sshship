@@ -105,6 +105,14 @@ class PublicStatusPageController extends Controller
             ]);
         } catch (Throwable $e) {
             $this->logPublicStatusFailure('render', $request, $slug, $page, $checks, $e);
+
+            if ($page instanceof StatusPage) {
+                return view('status.show', [
+                    ...$this->emptyStatusPayload($page),
+                    'loadWarning' => 'Some status metrics are temporarily unavailable. Core page data is shown below.',
+                ]);
+            }
+
             throw $e;
         }
     }
@@ -308,6 +316,23 @@ class PublicStatusPageController extends Controller
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function emptyStatusPayload(StatusPage $page): array
+    {
+        return [
+            'title' => $page->name,
+            'page' => $page,
+            'checks' => collect(),
+            'overallDown' => false,
+            'slo' => $this->computeSlo(collect(), [7, 30, 90]),
+            'history24h' => [],
+            'latestByCheckId' => collect(),
+            'recentIncidents' => collect(),
+        ];
     }
 
     /**

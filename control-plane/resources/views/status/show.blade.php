@@ -5,6 +5,11 @@
 <div class="pt-20 pb-16">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
         <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+            @if(!empty($loadWarning))
+                <div class="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+                    {{ $loadWarning }}
+                </div>
+            @endif
             <div class="flex items-start justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-semibold text-slate-50">{{ $page->name }}</h1>

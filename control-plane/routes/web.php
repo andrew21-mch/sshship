@@ -87,8 +87,8 @@ Route::view('/privacy', 'marketing.privacy')->name('privacy');
 Route::view('/contact', 'marketing.contact')->name('contact');
 
 // ── Public status pages (no auth) ────────────────────────────────────────────
-Route::get('/status/{slug}', [PublicStatusPageController::class, 'show'])->name('status.show');
 Route::get('/status/{slug}.csv', [PublicStatusPageController::class, 'exportCsv'])->name('status.export');
+Route::get('/status/{slug}', [PublicStatusPageController::class, 'show'])->name('status.show');
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {

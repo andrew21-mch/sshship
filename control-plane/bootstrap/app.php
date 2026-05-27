@@ -101,11 +101,22 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], $statusCode);
             }
 
+            if ($statusCode >= 500 && ($request->routeIs('status.*') || $request->is('status/*'))) {
+                $reference = (string) ($request->attributes->get('error_reference') ?: str()->uuid());
+
+                return response()->view('errors.500', [
+                    'code' => '500',
+                    'title' => 'Status page unavailable',
+                    'message' => 'This status page could not be loaded right now. Please try again shortly.',
+                    'exception' => $e,
+                ], 500);
+            }
+
             if ($statusCode < 500 || ! $request->user()) {
                 return null;
             }
 
-            if ($request->routeIs('status.*') || $request->is('api/*')) {
+            if ($request->is('api/*')) {
                 return null;
             }
 
