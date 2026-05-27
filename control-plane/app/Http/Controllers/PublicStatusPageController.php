@@ -210,7 +210,7 @@ class PublicStatusPageController extends Controller
                         return null;
                     }
 
-                    return $startedAt->diffInMinutes($resolvedAt);
+                    return (int) round($startedAt->diffInMinutes($resolvedAt));
                 })
                 ->filter(static fn ($minutes) => $minutes !== null);
             $mttrMin = $resolvedMinutes->isNotEmpty()
@@ -264,7 +264,7 @@ class PublicStatusPageController extends Controller
                     continue;
                 }
 
-                $minsFromStart = $since->diffInMinutes($checkedAt, false);
+                $minsFromStart = (int) floor($since->diffInMinutes($checkedAt, false));
                 if ($minsFromStart < 0) continue;
                 $idx = (int) floor($minsFromStart / $bucketMinutes);
                 if ($idx < 0 || $idx >= $bucketCount) {
