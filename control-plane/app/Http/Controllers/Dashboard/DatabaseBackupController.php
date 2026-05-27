@@ -336,6 +336,17 @@ class DatabaseBackupController extends Controller
             }
         }
 
+        $dockerMode = (string) ($data['execution_mode'] ?? 'direct');
+        if (in_array($dockerMode, ['docker_container', 'docker_compose'], true)) {
+            // Docker dumps run inside the container — host/port are not used at save time.
+            if (! filled($data['db_host'] ?? null)) {
+                $data['db_host'] = null;
+            }
+            if (! filled($data['db_port'] ?? null)) {
+                $data['db_port'] = null;
+            }
+        }
+
         if (($data['execution_mode'] ?? 'direct') !== 'docker_container') {
             $data['docker_container'] = null;
         }
@@ -715,15 +726,11 @@ BASH;
         $message = $e->getMessage();
         $hint = 'Could not save backup.';
 
-        if (preg_match('/column "([^"]+)" of relation "database_backups"/i', $message, $matches)) {
-            $hint .= ' The database is missing column `'.$matches[1].'`.';
-        } elseif (str_contains($message, 'docker_env_') || str_contains($message, 'execution_mode') || str_contains($message, 'docker_container')) {
-            $hint .= ' Docker backup columns have not been migrated yet.';
+        if (str_contains($message, '23502') || str_contains($message, 'Not null violation')) {
+            $hint .= ' A required database field was empty. For Docker backups, deploy the latest code and run: php artisan migrate --force';
+        } elseif (str_contains($message, '42703') || str_contains($message, 'does not exist')) {
+            $hint .= ' The database schema is missing a column. Run: php artisan migrate --force';
         }
-
-        $hint .= ' Deploy the latest code, then on the StackPilot server run: cd '
-            .base_path()
-            .' && php artisan migrate --force';
 
         return back()->withInput()->with('error', $hint.' ('.$message.')');
     }
