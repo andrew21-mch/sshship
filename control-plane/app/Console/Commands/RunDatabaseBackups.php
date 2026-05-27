@@ -270,58 +270,33 @@ BASH;
         $user = is_string($backup->db_user) ? trim($backup->db_user) : '';
         $password = is_string($backup->db_password) ? $backup->db_password : '';
         $dbName = is_string($backup->db_name) ? trim($backup->db_name) : '';
-        $useEnvKeys = ($backup->docker_env_mode ?? 'auto') === 'env_keys';
-        $userKey = $useEnvKeys ? trim((string) ($backup->docker_env_user_key ?? '')) : '';
-        $passKey = $useEnvKeys ? trim((string) ($backup->docker_env_password_key ?? '')) : '';
-        $dbKey = $useEnvKeys ? trim((string) ($backup->docker_env_db_key ?? '')) : '';
-        $envFile = $this->resolveDockerEnvFilePath($backup);
 
-        $passwordVar = $engine === 'postgres' ? 'PGPASSWORD' : 'MYSQL_PWD';
-        $containerFallbackUser = $engine === 'postgres'
-            ? '${DB_USERNAME:-${POSTGRES_USER:-${POSTGRESQL_USER:-postgres}}}'
-            : '${DB_USERNAME:-${MYSQL_USER:-${MARIADB_USER:-root}}}';
-        $containerFallbackPass = $engine === 'postgres'
-            ? '${DB_PASSWORD:-${POSTGRES_PASSWORD:-${POSTGRESQL_PASSWORD:-}}}'
-            : '${DB_PASSWORD:-${MYSQL_PASSWORD:-${MYSQL_ROOT_PASSWORD:-${MARIADB_PASSWORD:-}}}}';
-
-        $hostLines = [$this->readDotenvHelperDefinition()];
-        $passEnv = [];
-
-        $hostLines[] = $this->dockerCredentialAssignment(
-            'DB_USER',
-            $user,
-            $userKey,
-            $envFile,
-            $containerFallbackUser
-        );
-        $passEnv[] = 'DB_USER';
-
-        $hostLines[] = $this->dockerCredentialAssignment(
-            $passwordVar,
-            $password,
-            $passKey,
-            $envFile,
-            $containerFallbackPass
-        );
-        $passEnv[] = $passwordVar;
-
-        if ($dbName === '' && $dbKey !== '') {
-            $hostLines[] = $this->dockerCredentialAssignment(
-                'DB_NAME',
-                '',
-                $dbKey,
-                $envFile,
-                ''
+        if ($user !== '' && $dbName !== '') {
+            return $this->wrapCommandForExecutionMode(
+                $backup,
+                $this->buildLiteralDockerDumpCommand($backup, $host, $engine, $user, $password, $dbName)
             );
-            $passEnv[] = 'DB_NAME';
         }
 
-        $dbTarget = $dbName !== ''
-            ? $this->shellArg($dbName)
-            : ($dbKey !== '' ? '"$DB_NAME"' : $this->shellArg(''));
+        return $this->buildDockerDatabaseCommandFromContainerEnv($backup, $host, $engine);
+    }
 
-        $dumpLine = $engine === 'postgres'
-            ? trim(implode(' ', array_filter([
+    private function buildLiteralDockerDumpCommand(
+        DatabaseBackup $backup,
+        ?string $host,
+        string $engine,
+        string $user,
+        string $password,
+        string $dbName
+    ): string {
+        $lines = [];
+
+        if ($engine === 'postgres') {
+            if ($password !== '') {
+                $lines[] = 'PGPASSWORD='.$this->shellArg($password);
+            }
+
+            $lines[] = trim(implode(' ', array_filter([
                 'pg_dump',
                 '--clean',
                 '--if-exists',
@@ -329,10 +304,15 @@ BASH;
                 '--no-privileges',
                 $this->optionalFlag('-h', $host),
                 $this->optionalFlag('-p', $backup->db_port),
-                '-U "$DB_USER"',
-                $dbTarget,
-            ])))
-            : trim(implode(' ', array_filter([
+                '-U '.$this->shellArg($user),
+                $this->shellArg($dbName),
+            ])));
+        } else {
+            if ($password !== '') {
+                $lines[] = 'MYSQL_PWD='.$this->shellArg($password);
+            }
+
+            $lines[] = trim(implode(' ', array_filter([
                 'mysqldump',
                 '--single-transaction',
                 '--quick',
@@ -341,13 +321,99 @@ BASH;
                 '--hex-blob',
                 $this->optionalFlag('-h', $host),
                 $this->optionalFlag('-P', $backup->db_port),
-                '-u "$DB_USER"',
-                $dbTarget,
+                '-u '.$this->shellArg($user),
+                $this->shellArg($dbName),
             ])));
+        }
 
-        $hostLines[] = $this->wrapCommandForExecutionMode($backup, $dumpLine, $passEnv);
+        return trim(implode("\n", $lines));
+    }
 
-        return trim(implode("\n", array_filter($hostLines)));
+    private function buildDockerDatabaseCommandFromContainerEnv(DatabaseBackup $backup, ?string $host, string $engine): string
+    {
+        $useEnvKeys = ($backup->docker_env_mode ?? 'auto') === 'env_keys';
+        $userKey = $useEnvKeys ? trim((string) ($backup->docker_env_user_key ?? '')) : '';
+        $passKey = $useEnvKeys ? trim((string) ($backup->docker_env_password_key ?? '')) : '';
+        $dbKey = $useEnvKeys ? trim((string) ($backup->docker_env_db_key ?? '')) : '';
+        $envFile = $this->resolveDockerEnvFilePath($backup);
+        $dbName = is_string($backup->db_name) ? trim($backup->db_name) : '';
+
+        $passwordVar = $engine === 'postgres' ? 'PGPASSWORD' : 'MYSQL_PWD';
+        $hostPrefix = $envFile !== null ? [$this->readDotenvHelperDefinition()] : [];
+        $innerLines = [];
+
+        if ($envFile !== null) {
+            $hostPrefix[] = $this->dockerCredentialAssignment('DB_USER', '', $userKey, $envFile, '');
+            $hostPrefix[] = $this->dockerCredentialAssignment($passwordVar, '', $passKey, $envFile, '');
+            if ($dbName === '' && $dbKey !== '') {
+                $hostPrefix[] = $this->dockerCredentialAssignment('DB_NAME', '', $dbKey, $envFile, '');
+            }
+
+            $dbTarget = $dbName !== '' ? $this->shellArg($dbName) : ($dbKey !== '' ? '"$DB_NAME"' : $this->shellArg(''));
+
+            if ($engine === 'postgres') {
+                $innerLines[] = trim(implode(' ', array_filter([
+                    'pg_dump', '--clean', '--if-exists', '--no-owner', '--no-privileges',
+                    $this->optionalFlag('-h', $host), $this->optionalFlag('-p', $backup->db_port),
+                    '-U "$DB_USER"', $dbTarget,
+                ])));
+            } else {
+                $innerLines[] = trim(implode(' ', array_filter([
+                    'mysqldump', '--single-transaction', '--quick', '--routines', '--triggers', '--hex-blob',
+                    $this->optionalFlag('-h', $host), $this->optionalFlag('-P', $backup->db_port),
+                    '-u "$DB_USER"', $dbTarget,
+                ])));
+            }
+
+            $passEnv = ['DB_USER', $passwordVar];
+            if ($dbName === '' && $dbKey !== '') {
+                $passEnv[] = 'DB_NAME';
+            }
+
+            $runner = $this->wrapCommandForExecutionMode($backup, trim(implode("\n", $innerLines)), $passEnv);
+
+            return trim(implode("\n", [...$hostPrefix, $runner]));
+        }
+
+        // Resolve credentials inside the container with printenv.
+        $innerLines[] = $this->inContainerEnvAssignment('DB_USER', $userKey, ['DB_USERNAME', 'POSTGRES_USER', 'POSTGRESQL_USER', 'MYSQL_USER', 'MARIADB_USER']);
+        $innerLines[] = $this->inContainerEnvAssignment($passwordVar, $passKey, ['DB_PASSWORD', 'POSTGRES_PASSWORD', 'POSTGRESQL_PASSWORD', 'MYSQL_PASSWORD', 'MYSQL_ROOT_PASSWORD', 'MARIADB_PASSWORD']);
+        if ($dbName === '') {
+            $innerLines[] = $this->inContainerEnvAssignment('DB_NAME', $dbKey, ['DB_DATABASE', 'POSTGRES_DB', 'POSTGRES_DATABASE', 'MYSQL_DATABASE', 'MARIADB_DATABASE']);
+        }
+
+        $dbTarget = $dbName !== '' ? $this->shellArg($dbName) : '"$DB_NAME"';
+
+        if ($engine === 'postgres') {
+            $innerLines[] = trim(implode(' ', array_filter([
+                'pg_dump', '--clean', '--if-exists', '--no-owner', '--no-privileges',
+                $this->optionalFlag('-h', $host), $this->optionalFlag('-p', $backup->db_port),
+                '-U "$DB_USER"', $dbTarget,
+            ])));
+        } else {
+            $innerLines[] = trim(implode(' ', array_filter([
+                'mysqldump', '--single-transaction', '--quick', '--routines', '--triggers', '--hex-blob',
+                $this->optionalFlag('-h', $host), $this->optionalFlag('-P', $backup->db_port),
+                '-u "$DB_USER"', $dbTarget,
+            ])));
+        }
+
+        return $this->wrapCommandForExecutionMode($backup, trim(implode("\n", $innerLines)));
+    }
+
+    /** @param  list<string>  $fallbackKeys */
+    private function inContainerEnvAssignment(string $variable, string $preferredKey, array $fallbackKeys): string
+    {
+        if ($preferredKey !== '') {
+            return $variable.'="$(printenv '.$this->shellArg($preferredKey).' 2>/dev/null || true)"';
+        }
+
+        $parts = array_map(
+            fn (string $key): string => 'printenv '.$this->shellArg($key).' 2>/dev/null',
+            $fallbackKeys
+        );
+
+        return $variable.'="$('.implode(' || ', $parts).' || true)"';
     }
 
     private function resolveDockerEnvFilePath(DatabaseBackup $backup): ?string

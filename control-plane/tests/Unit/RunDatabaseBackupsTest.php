@@ -43,13 +43,13 @@ class RunDatabaseBackupsTest extends TestCase
             'storage_type' => 'server',
         ]));
 
-        $this->assertStringContainsString("docker exec -e DB_USER -e PGPASSWORD 'sshship-postgres' sh -lc", $script);
-        $this->assertStringContainsString("DB_USER=", $script);
-        $this->assertStringContainsString("myapp", $script);
-        $this->assertStringContainsString("PGPASSWORD=", $script);
-        $this->assertStringContainsString("secret", $script);
+        $this->assertStringContainsString("docker exec 'sshship-postgres' sh -lc", $script);
+        $this->assertStringContainsString("PGPASSWORD='secret'", $script);
+        $this->assertStringContainsString("-U 'myapp'", $script);
+        $this->assertStringContainsString("'stackpilot'", $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
-        $this->assertStringContainsString('-U "$DB_USER"', $script);
+        $this->assertStringNotContainsString('-e DB_USER', $script);
+        $this->assertStringNotContainsString('-U "$DB_USER"', $script);
         $this->assertStringNotContainsString("-h '127.0.0.1'", $script);
     }
 
@@ -66,8 +66,10 @@ class RunDatabaseBackupsTest extends TestCase
             'storage_type' => 'server',
         ]));
 
+        $this->assertStringContainsString('printenv', $script);
         $this->assertStringContainsString('POSTGRES_USER', $script);
         $this->assertStringContainsString('-U "$DB_USER"', $script);
+        $this->assertStringNotContainsString('-e DB_USER', $script);
     }
 
     public function test_builds_docker_compose_postgres_backup_script(): void
@@ -84,7 +86,9 @@ class RunDatabaseBackupsTest extends TestCase
             'storage_type' => 'server',
         ]));
 
-        $this->assertStringContainsString("docker compose -f '/opt/sshship/docker-compose.yml' exec -T 'postgres' -e DB_USER -e PGPASSWORD sh -lc", $script);
+        $this->assertStringContainsString("docker compose -f '/opt/sshship/docker-compose.yml' exec -T 'postgres' sh -lc", $script);
+        $this->assertStringContainsString("PGPASSWORD='secret'", $script);
+        $this->assertStringContainsString("-U 'postgres'", $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 
@@ -101,9 +105,11 @@ class RunDatabaseBackupsTest extends TestCase
             'storage_type' => 'server',
         ]));
 
+        $this->assertStringContainsString('printenv', $script);
         $this->assertStringContainsString('DB_USERNAME', $script);
         $this->assertStringContainsString('POSTGRES_USER', $script);
         $this->assertStringContainsString('-U "$DB_USER"', $script);
+        $this->assertStringNotContainsString('-e DB_USER', $script);
     }
 
     public function test_builds_docker_postgres_script_with_explicit_env_keys_from_host_env_file(): void
