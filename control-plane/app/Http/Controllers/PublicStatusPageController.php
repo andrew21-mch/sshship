@@ -36,30 +36,7 @@ class PublicStatusPageController extends Controller
                 ->values();
 
             $checkIds = $checks->pluck('id')->all();
-            $latestByCheckId = collect();
-            if ($checkIds !== []) {
-                $latestByCheckId = UptimeCheckResult::query()
-                    ->whereIn('uptime_check_id', $checkIds)
-                    ->orderByDesc('checked_at')
-                    ->get(['uptime_check_id', 'status', 'checked_at'])
-                    ->groupBy('uptime_check_id')
-                    ->map(function ($rows): array {
-                        $row = $rows->first();
-                        if (! $row instanceof UptimeCheckResult) {
-                            return [
-                                'status' => 'unknown',
-                                'checked_at_label' => null,
-                            ];
-                        }
-
-                        $checkedAt = $this->modelDateTime($row, 'checked_at');
-
-                        return [
-                            'status' => (string) $row->status,
-                            'checked_at_label' => $checkedAt?->diffForHumans(),
-                        ];
-                    });
-            }
+            $latestByCheckId = $this->latestResultsByCheckId($checkIds);
 
             $slo = $this->computeSlo($checks, [7, 30, 90]);
             $history24h = $this->historyBuckets($checks, hours: 24, bucketMinutes: 30);
@@ -196,37 +173,91 @@ class PublicStatusPageController extends Controller
 
             $pct = $total > 0 ? round(($up / $total) * 100, 3) : null;
 
-            $incidents = UptimeIncident::query()
+            $incidentCount = UptimeIncident::query()
                 ->whereIn('uptime_check_id', $checkIds)
                 ->where('started_at', '>=', $since)
-                ->get();
-
-            $resolvedMinutes = $incidents
-                ->map(function (UptimeIncident $incident): ?int {
-                    $startedAt = $this->modelDateTime($incident, 'started_at');
-                    $resolvedAt = $this->modelDateTime($incident, 'resolved_at');
-
-                    if (! $startedAt || ! $resolvedAt) {
-                        return null;
-                    }
-
-                    return (int) round($startedAt->diffInMinutes($resolvedAt));
-                })
-                ->filter(static fn ($minutes) => $minutes !== null);
-            $mttrMin = $resolvedMinutes->isNotEmpty()
-                ? round($resolvedMinutes->avg(), 1)
-                : null;
+                ->count();
 
             $out[$days] = [
                 'days' => $days,
                 'total_checks' => $total,
                 'uptime_percent' => $pct,
-                'incident_count' => $incidents->count(),
-                'mttr_minutes' => $mttrMin,
+                'incident_count' => $incidentCount,
+                'mttr_minutes' => $this->averageResolvedMinutes($checkIds, $since),
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<int>  $checkIds
+     * @return \Illuminate\Support\Collection<int, array{status: string, checked_at_label: string|null}>
+     */
+    private function latestResultsByCheckId(array $checkIds): Collection
+    {
+        $latestByCheckId = collect();
+
+        if ($checkIds === []) {
+            return $latestByCheckId;
+        }
+
+        foreach ($checkIds as $checkId) {
+            $row = UptimeCheckResult::query()
+                ->where('uptime_check_id', $checkId)
+                ->orderByDesc('checked_at')
+                ->first(['uptime_check_id', 'status', 'checked_at']);
+
+            if (! $row instanceof UptimeCheckResult) {
+                continue;
+            }
+
+            $checkedAt = $this->modelDateTime($row, 'checked_at');
+
+            $latestByCheckId->put((int) $checkId, [
+                'status' => (string) $row->status,
+                'checked_at_label' => $checkedAt?->diffForHumans(),
+            ]);
+        }
+
+        return $latestByCheckId;
+    }
+
+    /**
+     * @param  list<int>  $checkIds
+     */
+    private function averageResolvedMinutes(array $checkIds, Carbon $since): ?float
+    {
+        if ($checkIds === []) {
+            return null;
+        }
+
+        $totalMinutes = 0;
+        $resolvedCount = 0;
+
+        $incidents = UptimeIncident::query()
+            ->whereIn('uptime_check_id', $checkIds)
+            ->where('started_at', '>=', $since)
+            ->whereNotNull('resolved_at')
+            ->cursor(['started_at', 'resolved_at']);
+
+        foreach ($incidents as $incident) {
+            if (! $incident instanceof UptimeIncident) {
+                continue;
+            }
+
+            $startedAt = $this->modelDateTime($incident, 'started_at');
+            $resolvedAt = $this->modelDateTime($incident, 'resolved_at');
+
+            if (! $startedAt || ! $resolvedAt) {
+                continue;
+            }
+
+            $totalMinutes += (int) round($startedAt->diffInMinutes($resolvedAt));
+            $resolvedCount++;
+        }
+
+        return $resolvedCount > 0 ? round($totalMinutes / $resolvedCount, 1) : null;
     }
 
     /**
