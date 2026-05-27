@@ -52,15 +52,6 @@
         </a>
     @endif
 
-    @if(($canManageServer ?? true) && $limits->can('ssh_terminal'))
-        <a href="{{ route('servers.reset', $server) }}"
-           class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/10 transition-colors"
-           title="Reboot, Docker prune, server status">
-            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
-            Reset VPS
-        </a>
-    @endif
-
     @if($canManageServer ?? true)
         <a href="{{ route('servers.edit', $server) }}"
            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
@@ -845,6 +836,24 @@
         @endif
     </div>
     @endif {{-- plan:alerts --}}
+
+    @if(($canManageServer ?? true) && $limits->can('ssh_terminal'))
+    <details class="rounded-xl border border-slate-800/60 bg-slate-950/20">
+        <summary class="cursor-pointer select-none px-5 py-3 text-xs text-slate-500 hover:text-slate-400 transition-colors">
+            Advanced server maintenance
+        </summary>
+        <div class="border-t border-slate-800/60 px-5 py-4 space-y-3">
+            <p class="text-[11px] text-slate-500 leading-relaxed max-w-2xl">
+                Reboot the VPS, prune Docker, or run other maintenance commands. These actions can interrupt running apps — only use when you know what you are doing.
+            </p>
+            <a href="{{ route('servers.reset', $server) }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-400 hover:border-amber-500/30 hover:bg-amber-500/5 hover:text-amber-200 transition-colors">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                Open reset &amp; maintenance
+            </a>
+        </div>
+    </details>
+    @endif
 
 </div>
 
