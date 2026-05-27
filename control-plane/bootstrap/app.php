@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\UserFacingException;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -89,13 +90,15 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
 
                 $reference = (string) ($request->attributes->get('error_reference') ?: str()->uuid());
-                $showDetails = (bool) config('app.debug') || $request->user()?->isAdmin();
+                $message = $request->user() || config('app.debug')
+                    ? UserFacingException::message($e)
+                    : 'Something went wrong.';
 
-                return response()->json(array_filter([
-                    'message' => $showDetails ? $e->getMessage() : 'Something went wrong.',
+                return response()->json([
+                    'message' => $message,
                     'error_reference' => $reference,
-                    'exception' => $showDetails ? $e::class : null,
-                ]), $statusCode);
+                    'exception' => config('app.debug') || $request->user()?->isAdmin() ? $e::class : null,
+                ], $statusCode);
             }
 
             if ($statusCode < 500 || ! $request->user()) {
@@ -107,15 +110,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             $reference = (string) ($request->attributes->get('error_reference') ?: str()->uuid());
-            $showDetails = (bool) config('app.debug') || $request->user()->isAdmin();
-            $message = $showDetails
-                ? $e->getMessage()
-                : 'Something went wrong. Please try again.';
-
-            $flash = $message.' (Ref: '.$reference.')';
-            if (strlen($flash) > 500) {
-                $flash = substr($message, 0, 460).'… (Ref: '.$reference.')';
-            }
+            $message = UserFacingException::message($e);
 
             $redirect = redirect(
                 $request->isMethod('GET')
@@ -124,7 +119,7 @@ return Application::configure(basePath: dirname(__DIR__))
             );
 
             return $redirect
-                ->with('error', $flash)
+                ->with('error', $message)
                 ->with('error_reference', $reference);
         });
     })
