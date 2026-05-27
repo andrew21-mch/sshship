@@ -713,10 +713,18 @@ BASH;
     private function backupStoreFailed(QueryException $e): \Illuminate\Http\RedirectResponse
     {
         $message = $e->getMessage();
-        if (str_contains($message, 'docker_env_') || str_contains($message, 'execution_mode') || str_contains($message, 'docker_container')) {
-            return back()->withInput()->with('error', 'Database schema is out of date for Docker backups. On the StackPilot server run: php artisan migrate');
+        $hint = 'Could not save backup.';
+
+        if (preg_match('/column "([^"]+)" of relation "database_backups"/i', $message, $matches)) {
+            $hint .= ' The database is missing column `'.$matches[1].'`.';
+        } elseif (str_contains($message, 'docker_env_') || str_contains($message, 'execution_mode') || str_contains($message, 'docker_container')) {
+            $hint .= ' Docker backup columns have not been migrated yet.';
         }
 
-        return back()->withInput()->with('error', 'Could not save backup: '.$message);
+        $hint .= ' Deploy the latest code, then on the StackPilot server run: cd '
+            .base_path()
+            .' && php artisan migrate --force';
+
+        return back()->withInput()->with('error', $hint.' ('.$message.')');
     }
 }

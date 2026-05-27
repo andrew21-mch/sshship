@@ -181,9 +181,10 @@
                     </div>
                     <input type="hidden" name="docker_env_mode" id="docker-env-mode" value="auto">
                     <p id="docker-env-status" class="hidden text-xs"></p>
+                    <p id="docker-env-filled-summary" class="hidden text-xs text-emerald-400/90"></p>
                     <div id="docker-env-pickers" class="hidden grid md:grid-cols-3 gap-3">
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-slate-300">Username variable</label>
+                            <label class="text-xs font-medium text-slate-300">Which env var is the username?</label>
                             <select name="docker_env_user_key" id="docker-env-user-pick"
                                     onchange="applyContainerEnvMapping()"
                                     class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 appearance-none">
@@ -191,7 +192,7 @@
                             </select>
                         </div>
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-slate-300">Password variable</label>
+                            <label class="text-xs font-medium text-slate-300">Which env var is the password?</label>
                             <select name="docker_env_password_key" id="docker-env-pass-pick"
                                     onchange="applyContainerEnvMapping()"
                                     class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 appearance-none">
@@ -199,7 +200,7 @@
                             </select>
                         </div>
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-slate-300">Database variable</label>
+                            <label class="text-xs font-medium text-slate-300">Which env var is the database name?</label>
                             <select name="docker_env_db_key" id="docker-env-db-pick"
                                     onchange="applyContainerEnvMapping()"
                                     class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 appearance-none">
@@ -211,6 +212,7 @@
                         <summary class="cursor-pointer select-none px-3 py-2 text-xs text-slate-400 hover:text-slate-300">All environment variables</summary>
                         <ul id="docker-env-list" class="max-h-48 overflow-y-auto divide-y divide-slate-800 text-xs font-mono"></ul>
                     </details>
+                    <p class="text-[11px] text-slate-500">These dropdowns pick which container env vars to use. The actual values are copied into Username, Password, and Database name below.</p>
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300" id="db-name-label">Database name</label>
@@ -639,6 +641,21 @@ function applyContainerEnvMapping() {
     }
     if (nameInput && dbKey && BACKUP_CONTAINER_ENV[dbKey] !== undefined) {
         nameInput.value = BACKUP_CONTAINER_ENV[dbKey];
+    }
+
+    const summaryEl = document.getElementById('docker-env-filled-summary');
+    if (summaryEl) {
+        const bits = [];
+        if (userInput?.value) bits.push('user: ' + userInput.value);
+        if (nameInput?.value) bits.push('database: ' + nameInput.value);
+        if (passInput?.value) bits.push('password: set');
+        if (bits.length) {
+            summaryEl.textContent = 'Filled credentials from container env — ' + bits.join(', ');
+            summaryEl.classList.remove('hidden');
+        } else {
+            summaryEl.textContent = '';
+            summaryEl.classList.add('hidden');
+        }
     }
 }
 
