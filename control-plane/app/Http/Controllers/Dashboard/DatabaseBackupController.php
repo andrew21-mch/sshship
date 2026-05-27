@@ -245,6 +245,10 @@ class DatabaseBackupController extends Controller
             'docker_container'   => [Rule::requiredIf($executionMode === 'docker_container'), 'nullable', 'string', 'max:255'],
             'docker_compose_service' => [Rule::requiredIf($executionMode === 'docker_compose'), 'nullable', 'string', 'max:255'],
             'docker_compose_path' => [Rule::requiredIf($executionMode === 'docker_compose'), 'nullable', 'string', 'max:500'],
+            'docker_env_mode' => ['sometimes', 'in:auto,env_keys'],
+            'docker_env_user_key' => ['nullable', 'string', 'max:100'],
+            'docker_env_password_key' => ['nullable', 'string', 'max:100'],
+            'docker_env_db_key' => ['nullable', 'string', 'max:100'],
             'schedule'           => ['required', 'string', 'max:100'],
             'storage_type'       => ['required', 'in:server,s3,storage_service'],
             'storage_path'       => ['required', 'string', 'max:500'],
@@ -281,6 +285,10 @@ class DatabaseBackupController extends Controller
             'docker_container',
             'docker_compose_service',
             'docker_compose_path',
+            'docker_env_mode',
+            'docker_env_user_key',
+            'docker_env_password_key',
+            'docker_env_db_key',
             's3_bucket',
             's3_region',
             's3_key',
@@ -305,6 +313,19 @@ class DatabaseBackupController extends Controller
         if (($data['execution_mode'] ?? 'direct') !== 'docker_compose') {
             $data['docker_compose_service'] = null;
             $data['docker_compose_path'] = null;
+        }
+
+        $dockerMode = (string) ($data['execution_mode'] ?? 'direct');
+        if (! in_array($dockerMode, ['docker_container', 'docker_compose'], true)) {
+            $data['docker_env_mode'] = 'auto';
+            $data['docker_env_user_key'] = null;
+            $data['docker_env_password_key'] = null;
+            $data['docker_env_db_key'] = null;
+        } elseif (($data['docker_env_mode'] ?? 'auto') !== 'env_keys') {
+            $data['docker_env_mode'] = 'auto';
+            $data['docker_env_user_key'] = null;
+            $data['docker_env_password_key'] = null;
+            $data['docker_env_db_key'] = null;
         }
 
         return $data;

@@ -11,6 +11,7 @@ class DatabaseBackup extends Model
     protected $fillable = [
         'project_id', 'server_id', 'name', 'db_type', 'db_host', 'db_port', 'db_name',
         'db_user', 'db_password', 'execution_mode', 'docker_container', 'docker_compose_service', 'docker_compose_path',
+        'docker_env_mode', 'docker_env_user_key', 'docker_env_password_key', 'docker_env_db_key',
         'schedule', 'enabled',
         'storage_type', 'storage_path',
         's3_bucket', 's3_region', 's3_key', 's3_secret', 's3_endpoint',

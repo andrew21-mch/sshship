@@ -45,6 +45,8 @@ class RunDatabaseBackupsTest extends TestCase
 
         $this->assertStringContainsString("docker exec 'sshship-postgres' sh -lc", $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
+        // Even if an old config saved db_user=postgres, prefer container env fallback.
+        $this->assertStringContainsString('POSTGRES_USER', $script);
     }
 
     public function test_builds_docker_compose_postgres_backup_script(): void
@@ -81,6 +83,30 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString('DB_USERNAME', $script);
         $this->assertStringContainsString('POSTGRES_USER', $script);
         $this->assertStringContainsString('-U "$DB_USER"', $script);
+    }
+
+    public function test_builds_docker_postgres_script_with_explicit_env_keys(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'ignored',
+            'db_user' => null,
+            'db_password' => null,
+            'execution_mode' => 'docker_container',
+            'docker_container' => 'sshship-postgres',
+            'docker_env_mode' => 'env_keys',
+            'docker_env_user_key' => 'PGUSER',
+            'docker_env_password_key' => 'PGPASSWORD',
+            'docker_env_db_key' => 'PGDATABASE',
+            'storage_type' => 'server',
+        ]));
+
+        $this->assertStringContainsString('printenv', $script);
+        $this->assertStringContainsString('PGUSER', $script);
+        $this->assertStringContainsString('PGPASSWORD', $script);
+        $this->assertStringContainsString('PGDATABASE', $script);
+        $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 
     private function buildScriptFor(DatabaseBackup $backup): string

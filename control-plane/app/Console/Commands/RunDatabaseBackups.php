@@ -175,6 +175,40 @@ BASH;
 
     private function mysqlDump(DatabaseBackup $b, string $file): string
     {
+        if (in_array($b->execution_mode ?: 'direct', ['docker_container', 'docker_compose'], true) && ($b->docker_env_mode ?? 'auto') === 'env_keys') {
+            $userKey = is_string($b->docker_env_user_key) ? trim($b->docker_env_user_key) : '';
+            $passKey = is_string($b->docker_env_password_key) ? trim($b->docker_env_password_key) : '';
+            $dbKey = is_string($b->docker_env_db_key) ? trim($b->docker_env_db_key) : '';
+
+            $assign = [];
+            if ($userKey !== '') $assign[] = 'DB_USER="$(printenv '.escapeshellarg($userKey).' 2>/dev/null || true)"';
+            if ($passKey !== '') $assign[] = 'MYSQL_PWD="$(printenv '.escapeshellarg($passKey).' 2>/dev/null || true)"';
+            if ($dbKey !== '') $assign[] = 'DB_NAME="$(printenv '.escapeshellarg($dbKey).' 2>/dev/null || true)"';
+
+            $command = trim(implode("\n", array_filter([
+                ...$assign,
+                trim(implode(' ', array_filter([
+                    'mysqldump',
+                    '--single-transaction',
+                    '--quick',
+                    '--routines',
+                    '--triggers',
+                    '--hex-blob',
+                    $this->optionalFlag('-h', $b->db_host),
+                    $this->optionalFlag('-P', $b->db_port),
+                    $userKey !== '' ? '-u "$DB_USER"' : ($b->db_user ? '-u '.$this->shellArg((string) $b->db_user) : null),
+                    $dbKey !== '' ? '"$DB_NAME"' : $this->shellArg((string) $b->db_name),
+                ]))),
+            ])));
+
+            $runner = $this->wrapCommandForExecutionMode($b, $command);
+
+            return <<<BASH
+FILE={$this->shellArg("{$file}.sql.gz")}
+{$runner} | gzip -9 > "\${FILE}"
+BASH;
+        }
+
         $command = trim(implode(' ', array_filter([
             $b->db_password ? 'MYSQL_PWD='.$this->shellArg((string) $b->db_password) : null,
             'mysqldump',
@@ -200,8 +234,43 @@ BASH;
     private function postgresDump(DatabaseBackup $b, string $file): string
     {
         if (in_array($b->execution_mode ?: 'direct', ['docker_container', 'docker_compose'], true)) {
-            $userAssignment = $b->db_user
-                ? 'DB_USER='.$this->shellArg((string) $b->db_user)
+            if (($b->docker_env_mode ?? 'auto') === 'env_keys') {
+                $userKey = is_string($b->docker_env_user_key) ? trim($b->docker_env_user_key) : '';
+                $passKey = is_string($b->docker_env_password_key) ? trim($b->docker_env_password_key) : '';
+                $dbKey = is_string($b->docker_env_db_key) ? trim($b->docker_env_db_key) : '';
+
+                $assign = [];
+                if ($userKey !== '') $assign[] = 'DB_USER="$(printenv '.escapeshellarg($userKey).' 2>/dev/null || true)"';
+                if ($passKey !== '') $assign[] = 'PGPASSWORD="$(printenv '.escapeshellarg($passKey).' 2>/dev/null || true)"';
+                if ($dbKey !== '') $assign[] = 'DB_NAME="$(printenv '.escapeshellarg($dbKey).' 2>/dev/null || true)"';
+
+                $command = trim(implode("\n", array_filter([
+                    ...$assign,
+                    trim(implode(' ', array_filter([
+                        'pg_dump',
+                        '--clean',
+                        '--if-exists',
+                        '--no-owner',
+                        '--no-privileges',
+                        $this->optionalFlag('-h', $b->db_host),
+                        $this->optionalFlag('-p', $b->db_port),
+                        $userKey !== '' ? '-U "$DB_USER"' : null,
+                        $dbKey !== '' ? '"$DB_NAME"' : $this->shellArg((string) $b->db_name),
+                    ]))),
+                ])));
+
+                $runner = $this->wrapCommandForExecutionMode($b, $command);
+
+                return <<<BASH
+FILE={$this->shellArg("{$file}.sql.gz")}
+{$runner} | gzip -9 > "\${FILE}"
+BASH;
+            }
+
+            $userRaw = is_string($b->db_user) ? trim($b->db_user) : '';
+            $useExplicitUser = $userRaw !== '' && strtolower($userRaw) !== 'postgres';
+            $userAssignment = $useExplicitUser
+                ? 'DB_USER='.$this->shellArg($userRaw)
                 : 'DB_USER="${DB_USERNAME:-${POSTGRES_USER:-${POSTGRESQL_USER:-postgres}}}"';
             $passwordAssignment = $b->db_password
                 ? 'PGPASSWORD='.$this->shellArg((string) $b->db_password)

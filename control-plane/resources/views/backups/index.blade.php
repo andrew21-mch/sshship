@@ -155,6 +155,36 @@
                     </div>
                     <p class="md:col-span-2 text-[11px] text-slate-500">Use the directory that contains your compose project, or the full path to the compose YAML file.</p>
                 </div>
+                <div id="docker-env-keys-fields" class="hidden md:col-span-2 rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-300">Docker env key mapping (no guessing)</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Optional. If set, StackPilot will read these keys inside the container/service when running the dump.</p>
+                        </div>
+                        <select name="docker_env_mode" id="docker-env-mode"
+                                class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 outline-none focus:border-emerald-500">
+                            <option value="auto">Auto (common keys)</option>
+                            <option value="env_keys">Use these env keys</option>
+                        </select>
+                    </div>
+                    <div id="docker-env-keys-grid" class="hidden grid md:grid-cols-3 gap-3">
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-medium text-slate-300">User env key</label>
+                            <input name="docker_env_user_key" type="text" placeholder="POSTGRES_USER"
+                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-medium text-slate-300">Password env key</label>
+                            <input name="docker_env_password_key" type="text" placeholder="POSTGRES_PASSWORD"
+                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-medium text-slate-300">Database env key</label>
+                            <input name="docker_env_db_key" type="text" placeholder="POSTGRES_DB"
+                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                        </div>
+                    </div>
+                </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300" id="db-name-label">Database name</label>
                     <input name="db_name" type="text" required placeholder="my_database"
@@ -488,10 +518,16 @@ function syncBackupExecutionMode() {
     document.getElementById('docker-container-fields')?.classList.toggle('hidden', executionMode !== 'docker_container');
     document.getElementById('docker-compose-fields')?.classList.toggle('hidden', executionMode !== 'docker_compose');
     document.getElementById('backup-connection-hint')?.classList.toggle('hidden', executionMode === 'direct');
+    document.getElementById('docker-env-keys-fields')?.classList.toggle('hidden', !(executionMode === 'docker_container' || executionMode === 'docker_compose'));
 
     document.querySelectorAll('.db-host-port-field').forEach((el) => {
         el.style.display = executionMode === 'direct' ? '' : 'none';
     });
+}
+
+function syncDockerEnvKeysMode() {
+    const mode = document.getElementById('docker-env-mode')?.value || 'auto';
+    document.getElementById('docker-env-keys-grid')?.classList.toggle('hidden', mode !== 'env_keys');
 }
 
 function syncBackupDbType() {
@@ -517,6 +553,7 @@ function syncBackupDbType() {
 }
 
 document.getElementById('backup-execution-mode')?.addEventListener('change', syncBackupExecutionMode);
+document.getElementById('docker-env-mode')?.addEventListener('change', syncDockerEnvKeysMode);
 document.getElementById('db-type')?.addEventListener('change', function() {
     const portEl = document.getElementById('db-port');
     const ports = { mysql: '3306', mariadb: '3306', postgres: '5432', sqlite: '' };
@@ -525,6 +562,7 @@ document.getElementById('db-type')?.addEventListener('change', function() {
 });
 syncBackupExecutionMode();
 syncBackupDbType();
+syncDockerEnvKeysMode();
 
 async function runBackup(id, btn) {
     const toast  = document.getElementById('backup-toast');
@@ -893,7 +931,3 @@ async function detectBackupDb() {
 </script>
 @endsection
 
-
-
-DB_PASSWORD=***REMOVED***
-DB_DATABASE=myapp_db

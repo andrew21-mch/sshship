@@ -322,8 +322,16 @@ class ServerWebController extends Controller
             ];
         }
 
-        $conn = strtolower((string) ($env['DB_CONNECTION'] ?? ''));
-        $host = (string) ($env['DB_HOST'] ?? '');
+        $engine = $this->inferDatabaseEngine($env);
+        if (! $engine) {
+            return [];
+        }
+
+        $host = (string) ($this->pickEnvValue($env, match ($engine) {
+            'postgres' => ['DB_HOST', 'POSTGRES_HOST', 'POSTGRESQL_HOST'],
+            'mysql' => ['DB_HOST', 'MYSQL_HOST', 'MARIADB_HOST'],
+            default => ['DB_HOST'],
+        }) ?? '');
         $host = $host === '' ? '127.0.0.1' : $host;
         $hostLc = strtolower(trim($host));
         $isLocal = in_array($hostLc, ['127.0.0.1', 'localhost', '::1'], true);
@@ -331,24 +339,32 @@ class ServerWebController extends Controller
             return [];
         }
 
-        $engine = match ($conn) {
-            'pgsql', 'postgres', 'postgresql' => 'postgres',
-            'mysql', 'mariadb' => 'mysql',
-            default => null,
-        };
-        if (! $engine) {
-            return [];
-        }
-
-        $port = (int) (($env['DB_PORT'] ?? '') !== '' ? (int) $env['DB_PORT'] : ($engine === 'postgres' ? 5432 : 3306));
+        $portRaw = $this->pickEnvValue($env, match ($engine) {
+            'postgres' => ['DB_PORT', 'POSTGRES_PORT', 'POSTGRESQL_PORT'],
+            'mysql' => ['DB_PORT', 'MYSQL_PORT', 'MARIADB_PORT'],
+            default => ['DB_PORT'],
+        });
+        $port = $portRaw !== null && $portRaw !== '' ? (int) $portRaw : ($engine === 'postgres' ? 5432 : 3306);
 
         return [
             'engine' => $engine,
-            'name' => (string) ($env['DB_DATABASE'] ?? ''),
+            'name' => (string) ($this->pickEnvValue($env, match ($engine) {
+                'postgres' => ['DB_DATABASE', 'POSTGRES_DB', 'POSTGRES_DATABASE'],
+                'mysql' => ['DB_DATABASE', 'MYSQL_DATABASE', 'MARIADB_DATABASE'],
+                default => ['DB_DATABASE'],
+            }) ?? ''),
             'host' => $host,
             'port' => $port,
-            'user' => (string) ($env['DB_USERNAME'] ?? ''),
-            'password' => (string) ($env['DB_PASSWORD'] ?? ''),
+            'user' => (string) ($this->pickEnvValue($env, match ($engine) {
+                'postgres' => ['DB_USERNAME', 'POSTGRES_USER', 'POSTGRESQL_USER'],
+                'mysql' => ['DB_USERNAME', 'MYSQL_USER', 'MARIADB_USER', 'MYSQL_ROOT_USER'],
+                default => ['DB_USERNAME'],
+            }) ?? ''),
+            'password' => (string) ($this->pickEnvValue($env, match ($engine) {
+                'postgres' => ['DB_PASSWORD', 'POSTGRES_PASSWORD', 'POSTGRESQL_PASSWORD'],
+                'mysql' => ['DB_PASSWORD', 'MYSQL_PASSWORD', 'MARIADB_PASSWORD', 'MYSQL_ROOT_PASSWORD'],
+                default => ['DB_PASSWORD'],
+            }) ?? ''),
         ];
     }
 
@@ -387,35 +403,97 @@ class ServerWebController extends Controller
             ];
         }
 
-        $engine = match ($conn) {
-            'pgsql', 'postgres', 'postgresql' => 'postgres',
-            'mysql', 'mariadb' => 'mysql',
-            default => null,
-        };
+        $engine = $this->inferDatabaseEngine($env);
         if (! $engine) {
             return [];
         }
 
-        $host = trim((string) ($env['DB_HOST'] ?? ''));
+        $host = trim((string) ($this->pickEnvValue($env, match ($engine) {
+            'postgres' => ['DB_HOST', 'POSTGRES_HOST', 'POSTGRESQL_HOST'],
+            'mysql' => ['DB_HOST', 'MYSQL_HOST', 'MARIADB_HOST'],
+            default => ['DB_HOST'],
+        }) ?? ''));
         $host = $host === '' ? '127.0.0.1' : $host;
         $hostLc = strtolower($host);
         $looksLocal = in_array($hostLc, ['127.0.0.1', 'localhost', '::1'], true);
         $hasDockerMarker = in_array('docker', $markers, true);
         $useCompose = $hasDockerMarker && ! $looksLocal;
-        $port = ($env['DB_PORT'] ?? '') !== '' ? (int) $env['DB_PORT'] : ($engine === 'postgres' ? 5432 : 3306);
+        $portRaw = $this->pickEnvValue($env, match ($engine) {
+            'postgres' => ['DB_PORT', 'POSTGRES_PORT', 'POSTGRESQL_PORT'],
+            'mysql' => ['DB_PORT', 'MYSQL_PORT', 'MARIADB_PORT'],
+            default => ['DB_PORT'],
+        });
+        $port = $portRaw !== null && $portRaw !== '' ? (int) $portRaw : ($engine === 'postgres' ? 5432 : 3306);
 
         return [
             'engine' => $engine,
-            'name' => (string) ($env['DB_DATABASE'] ?? ''),
+            'name' => (string) ($this->pickEnvValue($env, match ($engine) {
+                'postgres' => ['DB_DATABASE', 'POSTGRES_DB', 'POSTGRES_DATABASE'],
+                'mysql' => ['DB_DATABASE', 'MYSQL_DATABASE', 'MARIADB_DATABASE'],
+                default => ['DB_DATABASE'],
+            }) ?? ''),
             'host' => $host,
             'port' => $port,
-            'user' => (string) ($env['DB_USERNAME'] ?? ''),
-            'password' => (string) ($env['DB_PASSWORD'] ?? ''),
+            'user' => (string) ($this->pickEnvValue($env, match ($engine) {
+                'postgres' => ['DB_USERNAME', 'POSTGRES_USER', 'POSTGRESQL_USER'],
+                'mysql' => ['DB_USERNAME', 'MYSQL_USER', 'MARIADB_USER', 'MYSQL_ROOT_USER'],
+                default => ['DB_USERNAME'],
+            }) ?? ''),
+            'password' => (string) ($this->pickEnvValue($env, match ($engine) {
+                'postgres' => ['DB_PASSWORD', 'POSTGRES_PASSWORD', 'POSTGRESQL_PASSWORD'],
+                'mysql' => ['DB_PASSWORD', 'MYSQL_PASSWORD', 'MARIADB_PASSWORD', 'MYSQL_ROOT_PASSWORD'],
+                default => ['DB_PASSWORD'],
+            }) ?? ''),
             'suggested_execution_mode' => $useCompose ? 'docker_compose' : 'direct',
             'docker_compose_service' => $useCompose ? $host : null,
             'docker_compose_path' => $useCompose ? ($composeFile ?: $projectRoot) : null,
             'project_root' => $projectRoot,
         ];
+    }
+
+    /**
+     * @param  array<string, string>  $env
+     */
+    private function inferDatabaseEngine(array $env): ?string
+    {
+        $conn = strtolower((string) ($env['DB_CONNECTION'] ?? ''));
+        if (in_array($conn, ['pgsql', 'postgres', 'postgresql'], true)) {
+            return 'postgres';
+        }
+
+        if (in_array($conn, ['mysql', 'mariadb'], true)) {
+            return 'mysql';
+        }
+
+        if ($this->pickEnvValue($env, ['POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRESQL_USER', 'POSTGRESQL_PASSWORD']) !== null) {
+            return 'postgres';
+        }
+
+        if ($this->pickEnvValue($env, ['MYSQL_DATABASE', 'MYSQL_USER', 'MYSQL_PASSWORD', 'MYSQL_ROOT_PASSWORD', 'MARIADB_DATABASE', 'MARIADB_USER', 'MARIADB_PASSWORD']) !== null) {
+            return 'mysql';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string>  $env
+     * @param  array<int, string>  $keys
+     */
+    private function pickEnvValue(array $env, array $keys): ?string
+    {
+        foreach ($keys as $key) {
+            if (! array_key_exists($key, $env)) {
+                continue;
+            }
+
+            $value = trim((string) $env[$key]);
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        return null;
     }
 
     /**
