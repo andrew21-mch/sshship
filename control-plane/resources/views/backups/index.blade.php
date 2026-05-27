@@ -892,3 +892,8 @@ async function detectBackupDb() {
 }
 </script>
 @endsection
+
+
+
+DB_PASSWORD=***REMOVED***
+DB_DATABASE=myapp_db

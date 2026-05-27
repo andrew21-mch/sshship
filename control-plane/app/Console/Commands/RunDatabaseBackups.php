@@ -199,6 +199,38 @@ BASH;
 
     private function postgresDump(DatabaseBackup $b, string $file): string
     {
+        if (in_array($b->execution_mode ?: 'direct', ['docker_container', 'docker_compose'], true)) {
+            $userAssignment = $b->db_user
+                ? 'DB_USER='.$this->shellArg((string) $b->db_user)
+                : 'DB_USER="${DB_USERNAME:-${POSTGRES_USER:-${POSTGRESQL_USER:-postgres}}}"';
+            $passwordAssignment = $b->db_password
+                ? 'PGPASSWORD='.$this->shellArg((string) $b->db_password)
+                : 'PGPASSWORD="${DB_PASSWORD:-${POSTGRES_PASSWORD:-${POSTGRESQL_PASSWORD:-}}}"';
+
+            $command = trim(implode("\n", array_filter([
+                $userAssignment,
+                $passwordAssignment,
+                trim(implode(' ', array_filter([
+                    'pg_dump',
+                    '--clean',
+                    '--if-exists',
+                    '--no-owner',
+                    '--no-privileges',
+                    $this->optionalFlag('-h', $b->db_host),
+                    $this->optionalFlag('-p', $b->db_port),
+                    '-U "$DB_USER"',
+                    $this->shellArg((string) $b->db_name),
+                ]))),
+            ])));
+
+            $runner = $this->wrapCommandForExecutionMode($b, $command);
+
+            return <<<BASH
+FILE={$this->shellArg("{$file}.sql.gz")}
+{$runner} | gzip -9 > "\${FILE}"
+BASH;
+        }
+
         $user = $b->db_user ?: 'postgres';
         $command = trim(implode(' ', array_filter([
             $b->db_password ? 'PGPASSWORD='.$this->shellArg((string) $b->db_password) : null,

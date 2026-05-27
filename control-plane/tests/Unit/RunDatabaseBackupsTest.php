@@ -65,6 +65,24 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 
+    public function test_builds_docker_postgres_script_with_container_env_user_fallback(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'stackpilot',
+            'db_user' => null,
+            'db_password' => null,
+            'execution_mode' => 'docker_container',
+            'docker_container' => 'sshship-postgres',
+            'storage_type' => 'server',
+        ]));
+
+        $this->assertStringContainsString('DB_USERNAME', $script);
+        $this->assertStringContainsString('POSTGRES_USER', $script);
+        $this->assertStringContainsString('-U "$DB_USER"', $script);
+    }
+
     private function buildScriptFor(DatabaseBackup $backup): string
     {
         $command = new RunDatabaseBackups;
