@@ -11,6 +11,7 @@ use App\Models\StorageService;
 use App\Services\Executor\ExecutorClient;
 use App\Services\ServerRemoteFilesystem;
 use App\Services\ServerService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -53,10 +54,14 @@ class DatabaseBackupController extends Controller
         $this->authorizeProjectManage($request, $project);
 
         $data = $this->validatedBackupData($request);
-        $project->databaseBackups()->create($data + [
-            'enabled'   => true,
-            'server_id' => $project->server_id,
-        ]);
+        try {
+            $project->databaseBackups()->create($data + [
+                'enabled'   => true,
+                'server_id' => $project->server_id,
+            ]);
+        } catch (QueryException $e) {
+            return $this->backupStoreFailed($e);
+        }
 
         return back()->with('status', 'Backup configuration saved.');
     }
@@ -66,7 +71,11 @@ class DatabaseBackupController extends Controller
         $this->authorizeServerManage($request, $server);
 
         $data = $this->validatedBackupData($request);
-        $server->databaseBackups()->create($data + ['enabled' => true]);
+        try {
+            $server->databaseBackups()->create($data + ['enabled' => true]);
+        } catch (QueryException $e) {
+            return $this->backupStoreFailed($e);
+        }
 
         return back()->with('status', 'Backup configuration saved.');
     }
@@ -168,6 +177,25 @@ class DatabaseBackupController extends Controller
         return $this->dockerContainersResponse($server);
     }
 
+    public function projectDockerContainerEnv(Request $request, Project $project): JsonResponse
+    {
+        $this->authorizeProjectManage($request, $project);
+
+        $server = $project->server;
+        if (! $server) {
+            return response()->json(['ok' => false, 'message' => 'No server is attached to this project.'], 422);
+        }
+
+        return $this->dockerContainerEnvResponse($server, $request);
+    }
+
+    public function serverDockerContainerEnv(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerManage($request, $server);
+
+        return $this->dockerContainerEnvResponse($server, $request);
+    }
+
     /**
      * @param  \Illuminate\Support\Collection<int, DatabaseBackup>|\Illuminate\Database\Eloquent\Collection<int, DatabaseBackup>  $backups
      * @param  array<string, string>  $routes
@@ -209,6 +237,7 @@ class DatabaseBackupController extends Controller
             'download'  => route('backups.files.download', [$project, '__ID__']),
             'destroy'   => route('backups.destroy', [$project, '__ID__']),
             'containers' => route('backups.containers', $project),
+            'container_env' => route('backups.container-env', $project),
         ];
     }
 
@@ -222,6 +251,7 @@ class DatabaseBackupController extends Controller
             'download'  => route('servers.backups.files.download', [$server, '__ID__']),
             'destroy'   => route('servers.backups.destroy', [$server, '__ID__']),
             'containers' => route('servers.backups.containers', $server),
+            'container_env' => route('servers.backups.container-env', $server),
         ];
     }
 
@@ -312,11 +342,11 @@ class DatabaseBackupController extends Controller
 
         if (($data['execution_mode'] ?? 'direct') !== 'docker_compose') {
             $data['docker_compose_service'] = null;
-            $data['docker_compose_path'] = null;
         }
 
         $dockerMode = (string) ($data['execution_mode'] ?? 'direct');
         if (! in_array($dockerMode, ['docker_container', 'docker_compose'], true)) {
+            $data['docker_compose_path'] = null;
             $data['docker_env_mode'] = 'auto';
             $data['docker_env_user_key'] = null;
             $data['docker_env_password_key'] = null;
@@ -460,6 +490,149 @@ BASH;
         return response()->json(['ok' => true, 'docker' => true, 'items' => $items]);
     }
 
+    private function dockerContainerEnvResponse(Server $server, Request $request): JsonResponse
+    {
+        $container = trim((string) $request->query('container', ''));
+        $composeService = trim((string) $request->query('compose_service', ''));
+        $composePath = trim((string) $request->query('compose_path', ''));
+
+        if ($container === '' && $composeService === '') {
+            return response()->json(['ok' => false, 'message' => 'Pick a container or compose service first.'], 422);
+        }
+
+        if ($container !== '') {
+            $script = 'docker inspect --format '.escapeshellarg('{{json .Config.Env}}').' '.escapeshellarg($container);
+        } else {
+            $prefix = 'docker compose';
+            if ($composePath !== '') {
+                if (preg_match('/\.ya?ml$/i', $composePath)) {
+                    $prefix .= ' -f '.escapeshellarg($composePath);
+                } else {
+                    $prefix .= ' --project-directory '.escapeshellarg($composePath);
+                }
+            }
+            $script = $prefix.' exec -T '.escapeshellarg($composeService).' printenv';
+        }
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (! ($res['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Could not read container environment.'], 422);
+        }
+
+        $items = $container !== ''
+            ? $this->parseDockerInspectEnvOutput(trim((string) ($res['output'] ?? '')))
+            : $this->parsePrintenvOutput(trim((string) ($res['output'] ?? '')));
+
+        if ($items === null) {
+            return response()->json(['ok' => false, 'message' => 'Could not parse container environment.'], 422);
+        }
+
+        usort($items, fn (array $a, array $b): int => strcasecmp((string) $a['key'], (string) $b['key']));
+
+        return response()->json([
+            'ok' => true,
+            'items' => $items,
+            'suggested' => [
+                'user' => $this->suggestEnvKey($items, ['DB_USERNAME', 'POSTGRES_USER', 'POSTGRESQL_USER', 'MYSQL_USER', 'MARIADB_USER', 'MYSQL_ROOT_USER', 'PGUSER']),
+                'password' => $this->suggestEnvKey($items, ['DB_PASSWORD', 'POSTGRES_PASSWORD', 'POSTGRESQL_PASSWORD', 'MYSQL_PASSWORD', 'MARIADB_PASSWORD', 'MYSQL_ROOT_PASSWORD', 'PGPASSWORD']),
+                'database' => $this->suggestEnvKey($items, ['DB_DATABASE', 'POSTGRES_DB', 'POSTGRES_DATABASE', 'MYSQL_DATABASE', 'MARIADB_DATABASE', 'PGDATABASE']),
+            ],
+        ]);
+    }
+
+    /** @return list<array{key: string, value: string, masked: string, sensitive: bool}>|null */
+    private function parseDockerInspectEnvOutput(string $output): ?array
+    {
+        if ($output === '' || $output === 'null') {
+            return [];
+        }
+
+        $rows = json_decode($output, true);
+        if (! is_array($rows)) {
+            return null;
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            if (! is_string($row) || ! str_contains($row, '=')) {
+                continue;
+            }
+
+            [$key, $value] = explode('=', $row, 2);
+            $key = trim($key);
+            if ($key === '') {
+                continue;
+            }
+
+            $items[] = $this->formatEnvItem($key, $value);
+        }
+
+        return $items;
+    }
+
+    /** @return list<array{key: string, value: string, masked: string, sensitive: bool}>|null */
+    private function parsePrintenvOutput(string $output): ?array
+    {
+        if ($output === '') {
+            return [];
+        }
+
+        $items = [];
+        foreach (preg_split('/\R/', $output) ?: [] as $line) {
+            $line = trim((string) $line);
+            if ($line === '' || ! str_contains($line, '=')) {
+                continue;
+            }
+
+            [$key, $value] = explode('=', $line, 2);
+            $key = trim($key);
+            if ($key === '') {
+                continue;
+            }
+
+            $items[] = $this->formatEnvItem($key, $value);
+        }
+
+        return $items;
+    }
+
+    /** @return array{key: string, value: string, masked: string, sensitive: bool} */
+    private function formatEnvItem(string $key, string $value): array
+    {
+        $sensitive = (bool) preg_match('/(pass|secret|token|key)/i', $key);
+
+        return [
+            'key' => $key,
+            'value' => $value,
+            'masked' => $sensitive ? $this->maskSecretValue($value) : $value,
+            'sensitive' => $sensitive,
+        ];
+    }
+
+    private function maskSecretValue(string $value): string
+    {
+        $length = strlen($value);
+        if ($length <= 4) {
+            return str_repeat('•', $length);
+        }
+
+        return substr($value, 0, 2).str_repeat('•', min(12, $length - 4)).substr($value, -2);
+    }
+
+    /** @param  list<array{key: string, value: string, masked: string, sensitive: bool}>  $items */
+    /** @param  list<string>  $candidates */
+    private function suggestEnvKey(array $items, array $candidates): ?string
+    {
+        $keys = array_column($items, 'key');
+        foreach ($candidates as $candidate) {
+            if (in_array($candidate, $keys, true)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
     private function downloadBackupFile(Request $request, DatabaseBackup $backup, ServerRemoteFilesystem $fs): StreamedResponse|\Illuminate\Http\Response
     {
         $server = $backup->targetServer();
@@ -535,5 +708,15 @@ BASH;
         }
 
         return $path;
+    }
+
+    private function backupStoreFailed(QueryException $e): \Illuminate\Http\RedirectResponse
+    {
+        $message = $e->getMessage();
+        if (str_contains($message, 'docker_env_') || str_contains($message, 'execution_mode') || str_contains($message, 'docker_container')) {
+            return back()->withInput()->with('error', 'Database schema is out of date for Docker backups. On the StackPilot server run: php artisan migrate');
+        }
+
+        return back()->withInput()->with('error', 'Could not save backup: '.$message);
     }
 }

@@ -22,6 +22,7 @@
         'run_now' => '',
         'files' => '',
         'download' => '',
+        'container_env' => '',
     ];
 @endphp
 <div class="w-full space-y-6">
@@ -58,6 +59,12 @@
         <div class="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
             <svg class="h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/></svg>
             {{ session('status') }}
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 whitespace-pre-wrap break-words">
+            {{ session('error') }}
         </div>
     @endif
 
@@ -142,48 +149,68 @@
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
                     <p class="text-[11px] text-slate-500">StackPilot will run the dump with <code class="text-slate-400">docker exec &lt;container&gt;</code> on the target server.</p>
                 </div>
+                <div id="docker-project-path-field" class="hidden space-y-1.5 md:col-span-2">
+                    <label class="text-xs font-medium text-slate-300">Project path on server (for .env)</label>
+                    <input name="docker_compose_path" type="text" placeholder="/var/www/myapp"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                    <p class="text-[11px] text-slate-500">Folder that contains your app <code class="text-slate-400">.env</code>, or the full path to the compose YAML file. Used when reading DB credentials from .env.</p>
+                </div>
                 <div id="docker-compose-fields" class="hidden md:col-span-2 grid md:grid-cols-2 gap-4">
                     <div class="space-y-1.5">
                         <label class="text-xs font-medium text-slate-300">Compose service name</label>
                         <input name="docker_compose_service" type="text" placeholder="postgres"
                                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
                     </div>
-                    <div class="space-y-1.5">
+                    <div class="space-y-1.5 md:col-span-2 hidden">
                         <label class="text-xs font-medium text-slate-300">Compose path or file</label>
-                        <input name="docker_compose_path" type="text" placeholder="/opt/myapp/docker-compose.yml"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                        <input type="text" disabled tabindex="-1" aria-hidden="true"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 opacity-50">
                     </div>
-                    <p class="md:col-span-2 text-[11px] text-slate-500">Use the directory that contains your compose project, or the full path to the compose YAML file.</p>
+                    <p class="md:col-span-2 text-[11px] text-slate-500">For Docker Compose mode, also set the project path above.</p>
                 </div>
                 <div id="docker-env-keys-fields" class="hidden md:col-span-2 rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-3">
-                    <div class="flex items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
-                            <p class="text-xs font-semibold text-slate-300">Docker env key mapping (no guessing)</p>
-                            <p class="text-[11px] text-slate-500 mt-0.5">Optional. If set, StackPilot will read these keys inside the container/service when running the dump.</p>
+                            <p class="text-xs font-semibold text-slate-300">Container credentials</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Pick a container above, then load its environment and map user, password, and database.</p>
                         </div>
-                        <select name="docker_env_mode" id="docker-env-mode"
-                                class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 outline-none focus:border-emerald-500">
-                            <option value="auto">Auto (common keys)</option>
-                            <option value="env_keys">Use these env keys</option>
-                        </select>
+                        <button type="button" onclick="loadContainerEnv()"
+                                class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+                            Load container environment
+                        </button>
                     </div>
-                    <div id="docker-env-keys-grid" class="hidden grid md:grid-cols-3 gap-3">
+                    <input type="hidden" name="docker_env_mode" id="docker-env-mode" value="auto">
+                    <p id="docker-env-status" class="hidden text-xs"></p>
+                    <div id="docker-env-pickers" class="hidden grid md:grid-cols-3 gap-3">
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-slate-300">User env key</label>
-                            <input name="docker_env_user_key" type="text" placeholder="POSTGRES_USER"
-                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                            <label class="text-xs font-medium text-slate-300">Username variable</label>
+                            <select name="docker_env_user_key" id="docker-env-user-pick"
+                                    onchange="applyContainerEnvMapping()"
+                                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                                <option value="">— pick env var —</option>
+                            </select>
                         </div>
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-slate-300">Password env key</label>
-                            <input name="docker_env_password_key" type="text" placeholder="POSTGRES_PASSWORD"
-                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                            <label class="text-xs font-medium text-slate-300">Password variable</label>
+                            <select name="docker_env_password_key" id="docker-env-pass-pick"
+                                    onchange="applyContainerEnvMapping()"
+                                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                                <option value="">— pick env var —</option>
+                            </select>
                         </div>
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-slate-300">Database env key</label>
-                            <input name="docker_env_db_key" type="text" placeholder="POSTGRES_DB"
-                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                            <label class="text-xs font-medium text-slate-300">Database variable</label>
+                            <select name="docker_env_db_key" id="docker-env-db-pick"
+                                    onchange="applyContainerEnvMapping()"
+                                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                                <option value="">— pick env var —</option>
+                            </select>
                         </div>
                     </div>
+                    <details id="docker-env-list-wrap" class="hidden rounded-lg border border-slate-800 bg-slate-950/60">
+                        <summary class="cursor-pointer select-none px-3 py-2 text-xs text-slate-400 hover:text-slate-300">All environment variables</summary>
+                        <ul id="docker-env-list" class="max-h-48 overflow-y-auto divide-y divide-slate-800 text-xs font-mono"></ul>
+                    </details>
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300" id="db-name-label">Database name</label>
@@ -201,7 +228,7 @@
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 transition">
                 </div>
                 <div id="backup-connection-hint" class="hidden md:col-span-2 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2 text-[11px] text-slate-500">
-                    For Docker backups, pick the database container itself (for example the Postgres or MySQL service), not the app container. Username, password, and database name from the form are used directly inside that container. Host and port are optional.
+                    Pick the database container, then use <strong class="text-slate-400">Load container environment</strong> to map credentials automatically. You can still edit username, password, and database below before saving.
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Schedule</label>
@@ -515,10 +542,12 @@ function onStorageServiceSelect(svcId) {
 
 function syncBackupExecutionMode() {
     const executionMode = document.getElementById('backup-execution-mode')?.value || 'direct';
+    const isDocker = executionMode === 'docker_container' || executionMode === 'docker_compose';
     document.getElementById('docker-container-fields')?.classList.toggle('hidden', executionMode !== 'docker_container');
     document.getElementById('docker-compose-fields')?.classList.toggle('hidden', executionMode !== 'docker_compose');
+    document.getElementById('docker-project-path-field')?.classList.toggle('hidden', !isDocker);
     document.getElementById('backup-connection-hint')?.classList.toggle('hidden', executionMode === 'direct');
-    document.getElementById('docker-env-keys-fields')?.classList.toggle('hidden', !(executionMode === 'docker_container' || executionMode === 'docker_compose'));
+    document.getElementById('docker-env-keys-fields')?.classList.toggle('hidden', !isDocker);
 
     const hostInput = document.querySelector('input[name="db_host"]');
     const portInput = document.getElementById('db-port');
@@ -534,8 +563,146 @@ function syncBackupExecutionMode() {
 }
 
 function syncDockerEnvKeysMode() {
-    const mode = document.getElementById('docker-env-mode')?.value || 'auto';
-    document.getElementById('docker-env-keys-grid')?.classList.toggle('hidden', mode !== 'env_keys');
+    // Pickers are shown after loadContainerEnv().
+}
+
+function populateEnvPickers(items, suggested = {}) {
+    const userPick = document.getElementById('docker-env-user-pick');
+    const passPick = document.getElementById('docker-env-pass-pick');
+    const dbPick = document.getElementById('docker-env-db-pick');
+    const pickers = document.getElementById('docker-env-pickers');
+    const listWrap = document.getElementById('docker-env-list-wrap');
+    const listEl = document.getElementById('docker-env-list');
+    if (!userPick || !passPick || !dbPick || !pickers) return;
+
+    BACKUP_CONTAINER_ENV = {};
+    for (const item of Array.isArray(items) ? items : []) {
+        if (item?.key) BACKUP_CONTAINER_ENV[item.key] = item.value ?? '';
+    }
+
+    for (const select of [userPick, passPick, dbPick]) {
+        const current = select.value;
+        select.innerHTML = '<option value="">— pick env var —</option>';
+        for (const item of Array.isArray(items) ? items : []) {
+            const option = document.createElement('option');
+            option.value = item.key;
+            option.textContent = item.key + ' = ' + (item.masked ?? item.value ?? '');
+            select.appendChild(option);
+        }
+        if (current && BACKUP_CONTAINER_ENV[current] !== undefined) {
+            select.value = current;
+        }
+    }
+
+    if (suggested.user) userPick.value = suggested.user;
+    if (suggested.password) passPick.value = suggested.password;
+    if (suggested.database) dbPick.value = suggested.database;
+
+    pickers.classList.remove('hidden');
+
+    if (listEl && listWrap) {
+        listEl.innerHTML = '';
+        for (const item of Array.isArray(items) ? items : []) {
+            const li = document.createElement('li');
+            li.className = 'px-3 py-1.5 flex justify-between gap-3 text-slate-400';
+            li.innerHTML = `<span class="text-slate-300">${item.key}</span><span class="truncate">${item.masked ?? item.value ?? ''}</span>`;
+            listEl.appendChild(li);
+        }
+        listWrap.classList.toggle('hidden', !items.length);
+    }
+
+    applyContainerEnvMapping();
+}
+
+function applyContainerEnvMapping() {
+    const userPick = document.getElementById('docker-env-user-pick');
+    const passPick = document.getElementById('docker-env-pass-pick');
+    const dbPick = document.getElementById('docker-env-db-pick');
+    const modeEl = document.getElementById('docker-env-mode');
+    const userInput = document.querySelector('input[name="db_user"]');
+    const passInput = document.querySelector('input[name="db_password"]');
+    const nameInput = document.querySelector('input[name="db_name"]');
+
+    const userKey = userPick?.value || '';
+    const passKey = passPick?.value || '';
+    const dbKey = dbPick?.value || '';
+
+    if (modeEl) {
+        modeEl.value = (userKey || passKey || dbKey) ? 'env_keys' : 'auto';
+    }
+
+    if (userInput && userKey && BACKUP_CONTAINER_ENV[userKey] !== undefined) {
+        userInput.value = BACKUP_CONTAINER_ENV[userKey];
+    }
+    if (passInput && passKey && BACKUP_CONTAINER_ENV[passKey] !== undefined) {
+        passInput.value = BACKUP_CONTAINER_ENV[passKey];
+    }
+    if (nameInput && dbKey && BACKUP_CONTAINER_ENV[dbKey] !== undefined) {
+        nameInput.value = BACKUP_CONTAINER_ENV[dbKey];
+    }
+}
+
+async function loadContainerEnv(options = {}) {
+    const statusEl = document.getElementById('docker-env-status');
+    const executionMode = document.getElementById('backup-execution-mode')?.value || 'direct';
+    const container = document.querySelector('input[name="docker_container"]')?.value?.trim() || '';
+    const composeService = document.querySelector('input[name="docker_compose_service"]')?.value?.trim() || '';
+    const composePath = document.querySelector('input[name="docker_compose_path"]')?.value?.trim() || '';
+
+    if (!CONTAINER_ENV_URL) return;
+    if (executionMode === 'docker_container' && !container) {
+        if (!options.quiet && statusEl) {
+            statusEl.textContent = 'Pick a Docker container first.';
+            statusEl.className = 'text-xs text-amber-300';
+            statusEl.classList.remove('hidden');
+        }
+        return;
+    }
+    if (executionMode === 'docker_compose' && !composeService) {
+        if (!options.quiet && statusEl) {
+            statusEl.textContent = 'Enter the compose service name first.';
+            statusEl.className = 'text-xs text-amber-300';
+            statusEl.classList.remove('hidden');
+        }
+        return;
+    }
+
+    if (statusEl) {
+        statusEl.textContent = 'Reading container environment from the server…';
+        statusEl.className = 'text-xs text-slate-400';
+        statusEl.classList.remove('hidden');
+    }
+
+    try {
+        const url = new URL(CONTAINER_ENV_URL, window.location.origin);
+        if (executionMode === 'docker_compose') {
+            url.searchParams.set('compose_service', composeService);
+            if (composePath) url.searchParams.set('compose_path', composePath);
+        } else {
+            url.searchParams.set('container', container);
+        }
+
+        const res = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.message || 'Could not load container environment.');
+        }
+
+        populateEnvPickers(data.items || [], data.suggested || {});
+
+        if (statusEl) {
+            const count = (data.items || []).length;
+            statusEl.textContent = count
+                ? `Loaded ${count} environment variable${count === 1 ? '' : 's'}. Pick user, password, and database below — credentials were filled automatically where possible.`
+                : 'No environment variables were found in that container.';
+            statusEl.className = 'text-xs text-emerald-400';
+        }
+    } catch (e) {
+        if (statusEl) {
+            statusEl.textContent = e.message || 'Failed to load container environment.';
+            statusEl.className = 'text-xs text-red-400';
+        }
+    }
 }
 
 function syncBackupDbType() {
@@ -561,7 +728,6 @@ function syncBackupDbType() {
 }
 
 document.getElementById('backup-execution-mode')?.addEventListener('change', syncBackupExecutionMode);
-document.getElementById('docker-env-mode')?.addEventListener('change', syncDockerEnvKeysMode);
 document.getElementById('db-type')?.addEventListener('change', function() {
     const portEl = document.getElementById('db-port');
     const ports = { mysql: '3306', mariadb: '3306', postgres: '5432', sqlite: '' };
@@ -570,7 +736,6 @@ document.getElementById('db-type')?.addEventListener('change', function() {
 });
 syncBackupExecutionMode();
 syncBackupDbType();
-syncDockerEnvKeysMode();
 
 async function runBackup(id, btn) {
     const toast  = document.getElementById('backup-toast');
@@ -604,7 +769,9 @@ const BACKUP_FILES_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->i
 const BACKUP_DOWNLOAD_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['download'])]));
 const INSPECT_APP_URL = @json($inspectAppUrl);
 const DETECT_CONTAINERS_URL = @json($detectContainersUrl);
+const CONTAINER_ENV_URL = @json($backupRoutes['container_env'] ?? null);
 let BACKUP_CONTAINER_ITEMS = [];
+let BACKUP_CONTAINER_ENV = {};
 
 function humanBytes(bytes) {
     const b = Number(bytes || 0);
@@ -646,9 +813,13 @@ function applyBackupContainer(item, options = {}) {
     if (statusEl && announce) {
         const extra = (options.composeService || item.compose_service) ? ` (compose service: ${options.composeService || item.compose_service})` : '';
         const modeLabel = mode === 'docker_compose' ? ' for Docker Compose backup' : ' for Docker container backup';
-        statusEl.textContent = `Selected container ${item.name}${extra}${modeLabel}.`;
+        statusEl.textContent = `Selected container ${item.name}${extra}${modeLabel}. Loading environment…`;
         statusEl.className = 'text-xs text-emerald-400';
         statusEl.classList.remove('hidden');
+    }
+
+    if (options.loadEnv !== false) {
+        loadContainerEnv({ quiet: true });
     }
 }
 
@@ -892,6 +1063,10 @@ async function detectBackupDb() {
         const executionModeEl = document.getElementById('backup-execution-mode');
         const composeServiceInput = document.querySelector('input[name="docker_compose_service"]');
         const composePathInput = document.querySelector('input[name="docker_compose_path"]');
+        const envModeEl = document.getElementById('docker-env-mode');
+        const envUserKeyInput = document.getElementById('docker-env-user-pick');
+        const envPassKeyInput = document.getElementById('docker-env-pass-pick');
+        const envDbKeyInput = document.getElementById('docker-env-db-pick');
 
         if (typeEl) {
             typeEl.value = db.engine === 'postgres' ? 'postgres' : (db.engine === 'sqlite' ? 'sqlite' : 'mysql');
@@ -908,6 +1083,14 @@ async function detectBackupDb() {
         if (passInput && db.password) passInput.value = db.password;
         if (composeServiceInput && db.docker_compose_service) composeServiceInput.value = db.docker_compose_service;
         if (composePathInput && db.docker_compose_path) composePathInput.value = db.docker_compose_path;
+        if (composePathInput && !composePathInput.value && db.project_root) composePathInput.value = db.project_root;
+        if (envModeEl && db.env_keys) {
+            envModeEl.value = 'env_keys';
+        }
+        if (envUserKeyInput && db.env_keys?.user) envUserKeyInput.value = db.env_keys.user;
+        if (envPassKeyInput && db.env_keys?.password) envPassKeyInput.value = db.env_keys.password;
+        if (envDbKeyInput && db.env_keys?.database) envDbKeyInput.value = db.env_keys.database;
+        applyContainerEnvMapping();
         if (nameField && !nameField.value && db.name) {
             nameField.value = `${db.name} backup`;
         }

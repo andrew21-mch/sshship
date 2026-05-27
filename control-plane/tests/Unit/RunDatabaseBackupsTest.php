@@ -43,7 +43,7 @@ class RunDatabaseBackupsTest extends TestCase
             'storage_type' => 'server',
         ]));
 
-        $this->assertStringContainsString("docker exec 'sshship-postgres' sh -lc", $script);
+        $this->assertStringContainsString("docker exec -e DB_USER -e PGPASSWORD 'sshship-postgres' sh -lc", $script);
         $this->assertStringContainsString("DB_USER=", $script);
         $this->assertStringContainsString("myapp", $script);
         $this->assertStringContainsString("PGPASSWORD=", $script);
@@ -84,7 +84,7 @@ class RunDatabaseBackupsTest extends TestCase
             'storage_type' => 'server',
         ]));
 
-        $this->assertStringContainsString("docker compose -f '/opt/sshship/docker-compose.yml' exec -T 'postgres' sh -lc", $script);
+        $this->assertStringContainsString("docker compose -f '/opt/sshship/docker-compose.yml' exec -T 'postgres' -e DB_USER -e PGPASSWORD sh -lc", $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 
@@ -106,7 +106,7 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString('-U "$DB_USER"', $script);
     }
 
-    public function test_builds_docker_postgres_script_with_explicit_env_keys(): void
+    public function test_builds_docker_postgres_script_with_explicit_env_keys_from_host_env_file(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
             'storage_path' => '/var/backups/stackpilot',
@@ -116,18 +116,20 @@ class RunDatabaseBackupsTest extends TestCase
             'db_password' => null,
             'execution_mode' => 'docker_container',
             'docker_container' => 'sshship-postgres',
+            'docker_compose_path' => '/var/www/myapp',
             'docker_env_mode' => 'env_keys',
-            'docker_env_user_key' => 'PGUSER',
-            'docker_env_password_key' => 'PGPASSWORD',
-            'docker_env_db_key' => 'PGDATABASE',
+            'docker_env_user_key' => 'DB_USERNAME',
+            'docker_env_password_key' => 'DB_PASSWORD',
+            'docker_env_db_key' => 'DB_DATABASE',
             'storage_type' => 'server',
         ]));
 
-        $this->assertStringContainsString('printenv', $script);
-        $this->assertStringContainsString('PGUSER', $script);
-        $this->assertStringContainsString('PGPASSWORD', $script);
-        $this->assertStringContainsString('PGDATABASE', $script);
-        $this->assertStringContainsString('"$DB_NAME"', $script);
+        $this->assertStringContainsString('read_dotenv_key', $script);
+        $this->assertStringContainsString('/var/www/myapp/.env', $script);
+        $this->assertStringContainsString('DB_USERNAME', $script);
+        $this->assertStringContainsString('DB_PASSWORD', $script);
+        $this->assertStringContainsString('DB_DATABASE', $script);
+        $this->assertStringContainsString("docker exec -e DB_USER -e PGPASSWORD -e DB_NAME 'sshship-postgres' sh -lc", $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 

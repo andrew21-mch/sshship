@@ -424,30 +424,40 @@ class ServerWebController extends Controller
             default => ['DB_PORT'],
         });
         $port = $portRaw !== null && $portRaw !== '' ? (int) $portRaw : ($engine === 'postgres' ? 5432 : 3306);
+        $userKeys = match ($engine) {
+            'postgres' => ['DB_USERNAME', 'POSTGRES_USER', 'POSTGRESQL_USER'],
+            'mysql' => ['DB_USERNAME', 'MYSQL_USER', 'MARIADB_USER', 'MYSQL_ROOT_USER'],
+            default => ['DB_USERNAME'],
+        };
+        $passwordKeys = match ($engine) {
+            'postgres' => ['DB_PASSWORD', 'POSTGRES_PASSWORD', 'POSTGRESQL_PASSWORD'],
+            'mysql' => ['DB_PASSWORD', 'MYSQL_PASSWORD', 'MARIADB_PASSWORD', 'MYSQL_ROOT_PASSWORD'],
+            default => ['DB_PASSWORD'],
+        };
+        $databaseKeys = match ($engine) {
+            'postgres' => ['DB_DATABASE', 'POSTGRES_DB', 'POSTGRES_DATABASE'],
+            'mysql' => ['DB_DATABASE', 'MYSQL_DATABASE', 'MARIADB_DATABASE'],
+            default => ['DB_DATABASE'],
+        };
 
         return [
             'engine' => $engine,
-            'name' => (string) ($this->pickEnvValue($env, match ($engine) {
-                'postgres' => ['DB_DATABASE', 'POSTGRES_DB', 'POSTGRES_DATABASE'],
-                'mysql' => ['DB_DATABASE', 'MYSQL_DATABASE', 'MARIADB_DATABASE'],
-                default => ['DB_DATABASE'],
-            }) ?? ''),
+            'name' => (string) ($this->pickEnvValue($env, $databaseKeys) ?? ''),
             'host' => $host,
             'port' => $port,
-            'user' => (string) ($this->pickEnvValue($env, match ($engine) {
-                'postgres' => ['DB_USERNAME', 'POSTGRES_USER', 'POSTGRESQL_USER'],
-                'mysql' => ['DB_USERNAME', 'MYSQL_USER', 'MARIADB_USER', 'MYSQL_ROOT_USER'],
-                default => ['DB_USERNAME'],
-            }) ?? ''),
-            'password' => (string) ($this->pickEnvValue($env, match ($engine) {
-                'postgres' => ['DB_PASSWORD', 'POSTGRES_PASSWORD', 'POSTGRESQL_PASSWORD'],
-                'mysql' => ['DB_PASSWORD', 'MYSQL_PASSWORD', 'MARIADB_PASSWORD', 'MYSQL_ROOT_PASSWORD'],
-                default => ['DB_PASSWORD'],
-            }) ?? ''),
-            'suggested_execution_mode' => $useCompose ? 'docker_compose' : 'direct',
+            'user' => (string) ($this->pickEnvValue($env, $userKeys) ?? ''),
+            'password' => (string) ($this->pickEnvValue($env, $passwordKeys) ?? ''),
+            'suggested_execution_mode' => $hasDockerMarker && ! $looksLocal
+                ? ($useCompose ? 'docker_compose' : 'docker_container')
+                : 'direct',
             'docker_compose_service' => $useCompose ? $host : null,
-            'docker_compose_path' => $useCompose ? ($composeFile ?: $projectRoot) : null,
+            'docker_compose_path' => ($hasDockerMarker && $projectRoot) ? ($composeFile ?: $projectRoot) : null,
             'project_root' => $projectRoot,
+            'env_keys' => [
+                'user' => $this->pickEnvKey($env, $userKeys),
+                'password' => $this->pickEnvKey($env, $passwordKeys),
+                'database' => $this->pickEnvKey($env, $databaseKeys),
+            ],
         ];
     }
 
@@ -490,6 +500,25 @@ class ServerWebController extends Controller
             $value = trim((string) $env[$key]);
             if ($value !== '') {
                 return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string>  $env
+     * @param  array<int, string>  $keys
+     */
+    private function pickEnvKey(array $env, array $keys): ?string
+    {
+        foreach ($keys as $key) {
+            if (! array_key_exists($key, $env)) {
+                continue;
+            }
+
+            if (trim((string) $env[$key]) !== '') {
+                return $key;
             }
         }
 
