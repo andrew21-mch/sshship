@@ -201,7 +201,7 @@
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 transition">
                 </div>
                 <div id="backup-connection-hint" class="hidden md:col-span-2 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2 text-[11px] text-slate-500">
-                    For Docker backups, host and port are optional. Leave them blank to use the database socket inside the container, or set them if the dump command should connect to another address from inside that container.
+                    For Docker backups, pick the database container itself (for example the Postgres or MySQL service), not the app container. Username, password, and database name from the form are used directly inside that container. Host and port are optional.
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Schedule</label>
@@ -520,9 +520,17 @@ function syncBackupExecutionMode() {
     document.getElementById('backup-connection-hint')?.classList.toggle('hidden', executionMode === 'direct');
     document.getElementById('docker-env-keys-fields')?.classList.toggle('hidden', !(executionMode === 'docker_container' || executionMode === 'docker_compose'));
 
+    const hostInput = document.querySelector('input[name="db_host"]');
+    const portInput = document.getElementById('db-port');
     document.querySelectorAll('.db-host-port-field').forEach((el) => {
         el.style.display = executionMode === 'direct' ? '' : 'none';
     });
+    if (executionMode !== 'direct' && hostInput) {
+        hostInput.value = '';
+    }
+    if (executionMode !== 'direct' && portInput) {
+        portInput.value = '';
+    }
 }
 
 function syncDockerEnvKeysMode() {
@@ -894,7 +902,7 @@ async function detectBackupDb() {
             syncBackupExecutionMode();
         }
         if (portEl && db.port) portEl.value = String(db.port);
-        if (hostInput && db.host) hostInput.value = db.host;
+        if (hostInput) hostInput.value = db.suggested_execution_mode === 'direct' ? (db.host || '127.0.0.1') : '';
         if (nameInput && db.name) nameInput.value = db.name;
         if (userInput && db.user) userInput.value = db.user;
         if (passInput && db.password) passInput.value = db.password;

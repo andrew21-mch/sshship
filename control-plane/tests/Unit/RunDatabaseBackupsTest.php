@@ -36,7 +36,7 @@ class RunDatabaseBackupsTest extends TestCase
             'storage_path' => '/var/backups/stackpilot',
             'db_type' => 'postgres',
             'db_name' => 'stackpilot',
-            'db_user' => 'postgres',
+            'db_user' => 'myapp',
             'db_password' => 'secret',
             'execution_mode' => 'docker_container',
             'docker_container' => 'sshship-postgres',
@@ -44,9 +44,30 @@ class RunDatabaseBackupsTest extends TestCase
         ]));
 
         $this->assertStringContainsString("docker exec 'sshship-postgres' sh -lc", $script);
+        $this->assertStringContainsString("DB_USER=", $script);
+        $this->assertStringContainsString("myapp", $script);
+        $this->assertStringContainsString("PGPASSWORD=", $script);
+        $this->assertStringContainsString("secret", $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
-        // Even if an old config saved db_user=postgres, prefer container env fallback.
+        $this->assertStringContainsString('-U "$DB_USER"', $script);
+        $this->assertStringNotContainsString("-h '127.0.0.1'", $script);
+    }
+
+    public function test_builds_docker_container_postgres_backup_with_container_env_fallback(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'stackpilot',
+            'db_user' => null,
+            'db_password' => null,
+            'execution_mode' => 'docker_container',
+            'docker_container' => 'sshship-postgres',
+            'storage_type' => 'server',
+        ]));
+
         $this->assertStringContainsString('POSTGRES_USER', $script);
+        $this->assertStringContainsString('-U "$DB_USER"', $script);
     }
 
     public function test_builds_docker_compose_postgres_backup_script(): void
@@ -90,7 +111,7 @@ class RunDatabaseBackupsTest extends TestCase
         $script = $this->buildScriptFor(new DatabaseBackup([
             'storage_path' => '/var/backups/stackpilot',
             'db_type' => 'postgres',
-            'db_name' => 'ignored',
+            'db_name' => '',
             'db_user' => null,
             'db_password' => null,
             'execution_mode' => 'docker_container',
@@ -106,6 +127,7 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString('PGUSER', $script);
         $this->assertStringContainsString('PGPASSWORD', $script);
         $this->assertStringContainsString('PGDATABASE', $script);
+        $this->assertStringContainsString('"$DB_NAME"', $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 
