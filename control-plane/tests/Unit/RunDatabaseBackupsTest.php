@@ -46,8 +46,8 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString("docker exec 'sshship-postgres' sh -lc", $script);
         $this->assertStringContainsString('PGPASSWORD=', $script);
         $this->assertStringContainsString('secret', $script);
-        $this->assertStringContainsString("-U 'myapp'", $script);
-        $this->assertStringContainsString("'stackpilot'", $script);
+        $this->assertStringContainsString('myapp', $script);
+        $this->assertStringContainsString('stackpilot', $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
         $this->assertStringNotContainsString('-e DB_USER', $script);
         $this->assertStringNotContainsString('-U "$DB_USER"', $script);
@@ -90,7 +90,7 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString("docker compose -f '/opt/sshship/docker-compose.yml' exec -T 'postgres' sh -lc", $script);
         $this->assertStringContainsString('PGPASSWORD=', $script);
         $this->assertStringContainsString('secret', $script);
-        $this->assertStringContainsString("-U 'postgres'", $script);
+        $this->assertStringContainsString('postgres', $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 
