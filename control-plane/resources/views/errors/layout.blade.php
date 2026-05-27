@@ -103,9 +103,78 @@
             background: #4f46e5;
             color: #ffffff;
         }
+
+        .reference {
+            margin: 0 0 1.5rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        .reference code {
+            color: #e2e8f0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.8rem;
+            word-break: break-all;
+        }
+
+        .diagnostics {
+            margin: 0 0 1.5rem;
+            text-align: left;
+            border-radius: 0.75rem;
+            border: 1px solid #7f1d1d;
+            background: #1a0f12;
+            overflow: hidden;
+        }
+
+        .diagnostics-head {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #7f1d1d;
+            color: #fecaca;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .diagnostics-body {
+            padding: 1rem;
+            color: #fca5a5;
+            font-size: 0.85rem;
+            line-height: 1.55;
+        }
+
+        .diagnostics-body pre {
+            margin: 0.75rem 0 0;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            background: #0f172a;
+            color: #cbd5e1;
+            font-size: 0.75rem;
+            line-height: 1.45;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .diagnostics-meta {
+            color: #94a3b8;
+            font-size: 0.78rem;
+            margin-top: 0.35rem;
+        }
     </style>
 </head>
 <body>
+
+@php
+    $exception = $exception ?? null;
+    $errorReference = request()->attributes->get('error_reference');
+    $showDiagnostics = (bool) config('app.debug') || (auth()->check() && auth()->user()?->isAdmin());
+@endphp
 
 <div class="card">
     <div>
@@ -120,6 +189,26 @@
     <h1 class="title">{{ $title }}</h1>
 
     <p class="message">{{ $message }}</p>
+
+    @if (($code ?? '') === '500' && $errorReference)
+        <p class="reference">
+            Reference ID:
+            <code>{{ $errorReference }}</code><br>
+            Share this ID if you contact support. It is also written to the server logs.
+        </p>
+    @endif
+
+    @if (($code ?? '') === '500' && $showDiagnostics && $exception instanceof Throwable)
+        <div class="diagnostics">
+            <div class="diagnostics-head">Error details</div>
+            <div class="diagnostics-body">
+                <div><strong>{{ $exception::class }}</strong></div>
+                <div>{{ $exception->getMessage() }}</div>
+                <div class="diagnostics-meta">{{ $exception->getFile() }}:{{ $exception->getLine() }}</div>
+                <pre>{{ $exception->getTraceAsString() }}</pre>
+            </div>
+        </div>
+    @endif
 
     <div class="actions">
         <a href="{{ url()->previous() !== url()->current() ? url()->previous() : url('/') }}"

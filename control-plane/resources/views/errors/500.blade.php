@@ -1,5 +1,5 @@
 @include('errors.layout', [
     'code'    => '500',
-    'title'   => 'Server error',
-    'message' => 'Something went wrong on our end. Try again in a moment, or check the logs.',
+    'title'   => 'Something went wrong',
+    'message' => 'We hit an unexpected problem while loading this page. Please try again in a moment.',
 ])

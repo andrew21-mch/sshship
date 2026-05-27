@@ -47,26 +47,85 @@ return Application::configure(basePath: dirname(__DIR__))
                 $request = null;
             }
 
+            $reference = (string) str()->uuid();
+            if ($request instanceof Request) {
+                $request->attributes->set('error_reference', $reference);
+            }
+
+            $context = [
+                'error_reference' => $reference,
+                'exception_class' => $e::class,
+                'message' => $e->getMessage(),
+                'status_code' => $statusCode,
+                'url' => $request?->fullUrl(),
+                'method' => $request?->method(),
+                'ip' => $request?->ip(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ];
+
             try {
-                Log::channel('single')->error('Unhandled application exception', [
-                    'exception_class' => $e::class,
-                    'message' => $e->getMessage(),
-                    'status_code' => $statusCode,
-                    'url' => $request?->fullUrl(),
-                    'method' => $request?->method(),
-                    'ip' => $request?->ip(),
-                ]);
+                Log::channel('single')->error('Unhandled application exception', $context);
             } catch (\Throwable) {
                 try {
                     @file_put_contents(
                         storage_path('logs/http-500-fallback.log'),
-                        '['.now()->toDateTimeString().'] '.$e::class.' '.$e->getMessage().' '.($request?->fullUrl() ?? '').PHP_EOL,
+                        '['.now()->toDateTimeString().'] ref='.$reference.' '.$e::class.' '.$e->getMessage().' '.($request?->fullUrl() ?? '').PHP_EOL,
                         FILE_APPEND
                     );
                 } catch (\Throwable) {
                     // Swallow fallback logging failures to avoid masking the original exception.
                 }
             }
+        });
+
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            $statusCode = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
+
+            if ($request->expectsJson()) {
+                if ($statusCode < 500) {
+                    return null;
+                }
+
+                $reference = (string) ($request->attributes->get('error_reference') ?: str()->uuid());
+                $showDetails = (bool) config('app.debug') || $request->user()?->isAdmin();
+
+                return response()->json(array_filter([
+                    'message' => $showDetails ? $e->getMessage() : 'Something went wrong.',
+                    'error_reference' => $reference,
+                    'exception' => $showDetails ? $e::class : null,
+                ]), $statusCode);
+            }
+
+            if ($statusCode < 500 || ! $request->user()) {
+                return null;
+            }
+
+            if ($request->routeIs('status.*') || $request->is('api/*')) {
+                return null;
+            }
+
+            $reference = (string) ($request->attributes->get('error_reference') ?: str()->uuid());
+            $showDetails = (bool) config('app.debug') || $request->user()->isAdmin();
+            $message = $showDetails
+                ? $e->getMessage()
+                : 'Something went wrong. Please try again.';
+
+            $flash = $message.' (Ref: '.$reference.')';
+            if (strlen($flash) > 500) {
+                $flash = substr($message, 0, 460).'… (Ref: '.$reference.')';
+            }
+
+            $redirect = redirect(
+                $request->isMethod('GET')
+                    ? route('dashboard')
+                    : (url()->previous() ?: route('dashboard'))
+            );
+
+            return $redirect
+                ->with('error', $flash)
+                ->with('error_reference', $reference);
         });
     })
     ->booted(function (): void {
