@@ -13,26 +13,34 @@ sudo mkdir -p /var/www/sshship
 sudo chown -R "$USER":"$USER" /var/www/sshship
 git clone https://github.com/andrew21-mch/sshship.dev.git /var/www/sshship
 cd /var/www/sshship
-sudo bash deploy/install-one-vps.sh
+sudo bash deploy/install-one-vps.sh --domain sshship.cloud --db-password 'your-strong-db-password'
 ```
 
-The installer provisions nginx, PHP-FPM, Postgres, Redis, builds the control plane and executor, and registers systemd services.
+Settings are saved under `/etc/sshship/deploy.conf`. Later full redeploys can omit `--domain`.
 
-After install, create an admin user:
+### Routine updates (preferred — same two-dir layout)
 
 ```bash
-cd /var/www/sshship/control-plane
-php artisan stackpilot:admin you@example.com --password='your-password' --name='Your Name'
+cd /path/to/your-git-checkout
+git pull origin main
+sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship
 ```
 
-See the [root README](../README.md#one-vps-production-install-postgres--redis) for OAuth, executor security, and post-install steps.
+Pulls (optional), rsyncs into the live app dir, builds, migrates, restarts. Never asks for a domain. Never deletes DB / `.env` / storage.
+
+Full redeploy (also nginx/Docker refresh):
+
+```bash
+sudo bash deploy/install-one-vps.sh --repo-dir "$PWD" --app-dir /var/www/sshship
+```
 
 ## Contents
 
 | Path | Purpose |
 | --- | --- |
-| [`install-one-vps.sh`](install-one-vps.sh) | Full stack bootstrap script |
-| [`scripts/install-one-vps.sh`](scripts/install-one-vps.sh) | Script source (called by wrapper) |
+| [`install-one-vps.sh`](install-one-vps.sh) | Wrapper → full installer (`scripts/install-one-vps.sh`) |
+| [`scripts/install-one-vps.sh`](scripts/install-one-vps.sh) | First install + heavy redeploy (Docker DB, nginx, systemd) |
+| [`update-production.sh`](update-production.sh) | **Daily deploys** — pull, build, migrate, restart |
 | [`systemd/`](systemd/) | `sshship-executor`, `sshship-queue`, `sshship-scheduler` units and env examples |
 | [`nginx/sshship.conf`](nginx/sshship.conf) | Site config for the Laravel app |
 | [`docker/`](docker/) | Optional Postgres + Redis in Docker ([readme](docker/README.md)) |

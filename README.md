@@ -31,11 +31,11 @@ sudo chown -R "$USER":"$USER" /var/www/sshship
 git clone https://github.com/andrew21-mch/sshship.dev.git /var/www/sshship
 ```
 
-3) Run the installer:
+3) Run the installer (**first time only** — pass domain + DB password):
 
 ```bash
 cd /var/www/sshship
-sudo bash deploy/install-one-vps.sh
+sudo bash deploy/install-one-vps.sh --domain sshship.cloud --db-password 'your-strong-db-password'
 ```
 
 The script provisions:
@@ -46,7 +46,32 @@ The script provisions:
 - Builds Laravel + frontend assets
 - Builds the Go executor and runs it on `127.0.0.1:9090`
 - Installs systemd services: `sshship-executor`, `sshship-queue`, `sshship-scheduler`
+- Saves settings to `/etc/sshship/deploy.conf` for later redeploys
 
+### Update an existing install (normal deploys)
+
+Two directories (this is the intended production layout):
+
+- **repo dir** — git checkout you `git pull` into  
+- **app dir** — live runtime, usually `/var/www/sshship`
+
+```bash
+cd /path/to/your-git-checkout
+git pull origin main
+sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship
+```
+
+That rsyncs code into the app dir (keeps `.env` + `storage`), rebuilds Laravel + executor, migrates, and restarts services. It does **not** ask for a domain and does **not** wipe the database.
+
+Same two-dir flow with the full installer (heavier; also refreshes nginx/Docker services):
+
+```bash
+cd /path/to/your-git-checkout
+git pull origin main
+sudo bash deploy/install-one-vps.sh --repo-dir "$PWD" --app-dir /var/www/sshship
+```
+
+Domain is loaded from `/etc/sshship/deploy.conf` on redeploy — only required on first install.
 ### After install
 
 - **Create an admin user**:
