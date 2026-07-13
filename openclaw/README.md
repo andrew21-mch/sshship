@@ -1,6 +1,8 @@
 # OpenClaw (webhook receiver) deployment
 
-This folder deploys a small HTTPS service that sshship can send events to.
+Optional integration: a small HTTPS service that StackPilot can send deployment events to.
+
+Part of [StackPilot / sshship.cloud](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
 
 It implements:
 - `GET /health` (200 OK)
@@ -62,3 +64,6 @@ sshship sends:
 }
 ```
 
+## License
+
+[AGPL-3.0-or-later](../LICENSE)

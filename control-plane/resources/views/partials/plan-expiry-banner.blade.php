@@ -37,9 +37,9 @@
                 </div>
             </div>
 
-            <a href="{{ route('billing.index', ['team' => $t->id]) }}"
+            <a href="{{ route('billing.index', ['team' => $t->id]) }}#billing-plans"
                class="shrink-0 rounded-lg {{ $isExpired ? 'bg-red-500 hover:bg-red-400' : 'bg-amber-500 hover:bg-amber-400' }} px-3 py-1.5 text-xs font-semibold text-slate-950 transition-colors">
-                Manage billing →
+                Renew now →
             </a>
         </div>
     </div>

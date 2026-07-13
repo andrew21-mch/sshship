@@ -1,6 +1,14 @@
-# sshship.cloud — deployment platform (control plane + executor)
+# StackPilot / sshship.cloud
 
-This repository implements a **strictly separated** architecture for the hosted sshship.cloud product.
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+
+Open-source deployment and server monitoring platform: Laravel **control plane** + Go **executor**. Customers connect their own VPS over SSH; workloads stay on their servers.
+
+- **Hosted product:** [sshship.cloud](https://sshship.cloud)
+- **License:** [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later)
+- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) · **Security:** [SECURITY.md](SECURITY.md)
+
+This repository implements a **strictly separated** architecture for the hosted sshship.cloud product and for self-hosted installs.
 
 ## One-VPS production install (Postgres + Redis)
 
@@ -20,7 +28,7 @@ This is an **engineering-grade** repo, but you *can* run the whole stack on a si
 ```bash
 sudo mkdir -p /var/www/sshship
 sudo chown -R "$USER":"$USER" /var/www/sshship
-git clone <YOUR_REPO_URL> /var/www/sshship
+git clone https://github.com/andrew21-mch/sshship.dev.git /var/www/sshship
 ```
 
 3) Run the installer:
@@ -219,3 +227,24 @@ Build: `go build -o sshship-executor ./cmd/executor`
 - `internal/deploy` — payload validation + pipeline.
 - `internal/sshclient` — SSH dial with retries, `bash -se` script execution.
 - `internal/config` — environment-driven settings.
+
+## Repository layout
+
+| Path | Description |
+| --- | --- |
+| [`control-plane/`](control-plane/) | Laravel 12 app — dashboard, API, billing, queues |
+| [`executor/`](executor/) | Go service — SSH, deploy pipeline, metrics, web terminal |
+| [`deploy/`](deploy/) | One-VPS installer, systemd units, nginx, Docker helpers |
+| [`openclaw/`](openclaw/) | Optional webhook receiver for external integrations |
+
+## License
+
+StackPilot is free software licensed under the [GNU Affero General Public License v3.0 or later](LICENSE).
+
+If you modify this software and run it as a network service that users interact with, the AGPL requires you to offer corresponding source to those users. See the license text for full terms.
+
+**Trademark:** “StackPilot”, “sshship”, and “sshship.cloud” refer to the project and hosted service. The AGPL does not grant permission to use those names to imply endorsement or affiliation.
+
+## Contributing
+
+Bug reports, documentation fixes, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately — see [SECURITY.md](SECURITY.md).

@@ -1,5 +1,7 @@
 # Dockerized DB + Redis (Option A)
 
+Part of [StackPilot / sshship.cloud](../../README.md). Licensed under [AGPL-3.0-or-later](../../LICENSE).
+
 This runs **Postgres + Redis** in Docker, while you run nginx + PHP-FPM + the Go executor on the host (systemd).
 
 ## Start containers (server)
@@ -44,3 +46,4 @@ php artisan migrate --force
 - The containers bind to `127.0.0.1` only (not public).
 - Backups: Postgres data is in the `sshship_postgres_data` Docker volume.
 
+See also [`../README.md`](../README.md) for the full deploy layout and one-VPS install.

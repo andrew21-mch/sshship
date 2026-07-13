@@ -54,8 +54,14 @@
                     <p class="text-xs text-amber-400 mt-0.5">Trial ends {{ $subscription->trial_ends_at->diffForHumans() }}</p>
                 @elseif($subscription && $subscription->canceled())
                     <p class="text-xs text-red-400 mt-0.5">Cancels {{ $subscription->ends_at?->diffForHumans() }}</p>
-                @elseif($billTeam->plan !== 'free')
-                    <p class="text-xs text-slate-500 mt-0.5">Renews {{ $billTeam->plan_expires_at?->format('M j, Y') }}</p>
+                @elseif($billTeam->plan !== 'free' && $billTeam->plan_expires_at)
+                    @if($billTeam->plan_expires_at->isPast())
+                        <p class="text-xs text-red-400 mt-0.5">Expired {{ $billTeam->plan_expires_at->format('M j, Y') }}</p>
+                    @elseif($billTeam->plan_expires_at->lte(now()->addDays(14)))
+                        <p class="text-xs text-amber-400 mt-0.5">Expires {{ $billTeam->plan_expires_at->format('M j, Y') }} — renew below</p>
+                    @else
+                        <p class="text-xs text-slate-500 mt-0.5">Expires {{ $billTeam->plan_expires_at->format('M j, Y') }}</p>
+                    @endif
                 @endif
             </div>
             <span class="rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider {{ $pc['badge'] }}">
@@ -86,16 +92,57 @@
             @endforeach
         </div>
 
+        @php
+            $storedPlan = (string) ($billTeam->plan ?? 'free');
+            $canRenewCurrent = $storedPlan !== 'free'
+                && $billTeam->plan_expires_at
+                && (
+                    $billTeam->plan_expires_at->isPast()
+                    || $billTeam->plan_expires_at->lte(now()->addDays(14))
+                );
+            $renewCheckoutPlan = $storedPlan !== 'free' ? $storedPlan : 'pro';
+        @endphp
+
         <div class="flex flex-wrap gap-3 pt-2 border-t border-slate-800">
-            @if($billingLimits->isFree())
+            @if($canRenewCurrent)
+                <a href="{{ route('billing.checkout', [$billTeam, $renewCheckoutPlan, 'monthly']) }}"
+                   class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    Renew {{ ucfirst($storedPlan) }} (monthly) →
+                </a>
+                <a href="{{ route('billing.checkout', [$billTeam, $renewCheckoutPlan, 'yearly']) }}"
+                   class="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors">
+                    Renew yearly (−20%)
+                </a>
+            @elseif($billingLimits->isFree())
                 <a href="{{ route('pricing') }}" class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Compare plans →</a>
+            @else
+                <a href="#billing-plans" class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
+                    Change plan →
+                </a>
             @endif
         </div>
     </div>
 
-    @if($billingLimits->isFree() || $billingLimits->isStarter())
-    <div data-billing-scope data-billing-default-mode="monthly">
-        <h2 class="text-sm font-semibold text-slate-300 mb-4">Upgrade this workspace</h2>
+    @php
+        // Show purchase cards for free/starter upgrades, and for renewing/changing any paid plan.
+        $showPlanCards = true;
+        $sectionTitle = match (true) {
+            $canRenewCurrent => 'Renew or change plan',
+            $billingLimits->isFree() => 'Upgrade this workspace',
+            $billingLimits->isStarter() => 'Upgrade this workspace',
+            default => 'Change plan',
+        };
+        $planRank = ['free' => 0, 'starter' => 1, 'pro' => 2, 'business' => 3];
+        $currentRank = $planRank[$billingLimits->plan()] ?? 0;
+        // When renewing, treat the stored plan (e.g. Pro) as current even if expiry is near.
+        if ($canRenewCurrent) {
+            $currentRank = $planRank[$storedPlan] ?? $currentRank;
+        }
+    @endphp
+
+    @if($showPlanCards)
+    <div id="billing-plans" data-billing-scope data-billing-default-mode="monthly">
+        <h2 class="text-sm font-semibold text-slate-300 mb-4">{{ $sectionTitle }}</h2>
         <div class="flex items-center gap-3 mb-5">
             <div class="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 p-1 text-xs">
                 <button type="button" data-billing-mode="monthly" class="rounded-full px-4 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">Monthly</button>
@@ -105,8 +152,13 @@
 
         <div class="grid sm:grid-cols-3 gap-4">
             @foreach($plans->where('code','!=','free') as $p)
-                @if($p->code === $billingLimits->plan()) @continue @endif
                 @php
+                    $isCurrent = $p->code === ($canRenewCurrent ? $storedPlan : $billingLimits->plan());
+                    $pRank = $planRank[$p->code] ?? 0;
+                    // Hide lower plans unless renewing the current one (so Pro can renew Pro).
+                    if (! $isCurrent && $pRank < $currentRank) {
+                        continue;
+                    }
                     $monthly = $p->prices->firstWhere('interval','monthly')?->usd_cents;
                     $yearly  = $p->prices->firstWhere('interval','yearly')?->usd_cents;
                     $usdM = $monthly ? ($monthly/100) : null;
@@ -127,9 +179,18 @@
                         'pro' => 'text-emerald-400',
                         default => 'text-purple-400',
                     };
+                    $ctaLabel = $isCurrent ? 'Renew with Mobile Money' : 'Pay with Mobile Money';
+                    $borderClass = $isCurrent
+                        ? 'border-emerald-500/40 ring-1 ring-emerald-500/20'
+                        : 'border-slate-800';
                 @endphp
-                <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-col">
-                    <p class="text-xs font-semibold {{ $textClass }} uppercase tracking-wider">{{ $p->name }}</p>
+                <div class="rounded-xl border {{ $borderClass }} bg-slate-900/60 p-5 flex flex-col">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-semibold {{ $textClass }} uppercase tracking-wider">{{ $p->name }}</p>
+                        @if($isCurrent)
+                            <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">Current</span>
+                        @endif
+                    </div>
                     <div class="mt-2 flex items-baseline gap-2">
                         <span class="monthly-price text-3xl font-bold text-slate-50 font-mono">{{ $usdM ? ('$'.number_format($usdM,2)) : '—' }}</span>
                         <span class="yearly-price hidden text-3xl font-bold text-slate-50 font-mono">{{ $usdY ? ('$'.number_format(($usdY/12),2)) : '—' }}</span>
@@ -141,8 +202,8 @@
                         · {{ $gbpM ? ('£'.number_format($gbpM,2)) : 'GBP —' }}
                     </p>
                     <div class="mt-5 space-y-2">
-                        <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'monthly']) }}" class="monthly-link block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">Pay with Mobile Money</a>
-                        <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'yearly']) }}" class="yearly-link hidden block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">Pay with Mobile Money</a>
+                        <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'monthly']) }}" class="monthly-link block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">{{ $ctaLabel }}</a>
+                        <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'yearly']) }}" class="yearly-link hidden block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">{{ $ctaLabel }}</a>
                     </div>
                 </div>
             @endforeach

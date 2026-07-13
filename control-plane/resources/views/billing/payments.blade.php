@@ -22,7 +22,24 @@
             </form>
             @endif
 
-            <a href="{{ route('billing.index', ['team' => $billTeam->id]) }}"
+            @php
+                $storedPlan = (string) ($billTeam->plan ?? 'free');
+                $canRenew = $storedPlan !== 'free'
+                    && $billTeam->plan_expires_at
+                    && (
+                        $billTeam->plan_expires_at->isPast()
+                        || $billTeam->plan_expires_at->lte(now()->addDays(14))
+                    );
+            @endphp
+
+            @if($canRenew)
+                <a href="{{ route('billing.checkout', [$billTeam, $storedPlan, 'monthly']) }}"
+                   class="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    Renew {{ ucfirst($storedPlan) }} →
+                </a>
+            @endif
+
+            <a href="{{ route('billing.index', ['team' => $billTeam->id]) }}#billing-plans"
                class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 transition-colors">
                 ← Billing
             </a>
