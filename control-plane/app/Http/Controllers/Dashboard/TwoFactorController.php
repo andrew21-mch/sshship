@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FA\Google2FA;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -129,9 +128,11 @@ class TwoFactorController extends Controller
 
         // Check TOTP code
         if ($this->g2fa->verifyKey($secret, $code)) {
-            session()->forget('2fa.user_id');
-            Auth::login($user, session('2fa.remember', false));
-            AuditLog::record('auth.login', $user, ['via' => 'totp'], $user);
+            $remember = (bool) session('2fa.remember', false);
+            session()->forget(['2fa.user_id', '2fa.remember']);
+            $request->session()->regenerate();
+            \App\Http\Controllers\Auth\AuthenticatedSessionController::applyRememberMe($request, $user, $remember);
+            AuditLog::record('auth.login', $user, ['via' => 'totp', 'remember' => $remember], $user);
             app(\App\Services\AuthLoginNotifier::class)->notify($user, $request, 'totp');
 
             return redirect()->intended('/dashboard');
@@ -144,9 +145,11 @@ class TwoFactorController extends Controller
             $remaining = array_values(array_filter($codes, fn ($c) => strtoupper($c) !== strtoupper($code)));
             $user->update(['two_factor_recovery_codes' => encrypt(json_encode($remaining))]);
 
-            session()->forget('2fa.user_id');
-            Auth::login($user, session('2fa.remember', false));
-            AuditLog::record('auth.login', $user, ['via' => 'recovery_code'], $user);
+            $remember = (bool) session('2fa.remember', false);
+            session()->forget(['2fa.user_id', '2fa.remember']);
+            $request->session()->regenerate();
+            \App\Http\Controllers\Auth\AuthenticatedSessionController::applyRememberMe($request, $user, $remember);
+            AuditLog::record('auth.login', $user, ['via' => 'recovery_code', 'remember' => $remember], $user);
             app(\App\Services\AuthLoginNotifier::class)->notify($user, $request, 'recovery_code');
 
             return redirect()->intended('/dashboard');

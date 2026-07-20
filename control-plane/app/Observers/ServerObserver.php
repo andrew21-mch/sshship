@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\AuditLog;
 use App\Models\Server;
+use App\Services\DefaultServerCriticalAlerts;
 use App\Support\AuditMeta;
 
 class ServerObserver
@@ -16,6 +17,8 @@ class ServerObserver
             'port'     => $server->port,
             'ssh_user' => $server->ssh_user,
         ]);
+
+        app(DefaultServerCriticalAlerts::class)->ensureFor($server);
     }
 
     public function updated(Server $server): void

@@ -7,6 +7,7 @@ use App\Models\ServerAlertRule;
 use App\Models\ServerMetric;
 use App\Models\InAppNotification;
 use App\Support\ServerMetricsScript;
+use App\Services\DefaultServerCriticalAlerts;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\PlanLimits;
@@ -124,6 +125,9 @@ BASH;
 
     private function collectFor(Server $server, ExecutorClient $client, NotificationService $notifications): void
     {
+        app(DefaultServerCriticalAlerts::class)->ensureFor($server);
+        $server->load('alertRules');
+
         try {
             $result = $client->exec($server->executorSshPayload(), self::metricsScript());
 
@@ -150,6 +154,9 @@ BASH;
 
             $this->line("  [ok] #{$server->id} {$server->name}  — CPU: ".($data['CPU'] ?? '?').'%  RAM: '.($data['RAM_USED'] ?? '?').'MB');
 
+            // Clear unreachable state after a successful collect
+            Cache::forget("server:unreachable:{$server->id}");
+
             // Check alert rules
             $metricValues = [
                 'cpu'  => is_numeric($data['CPU'] ?? null) ? (float) $data['CPU'] : null,
@@ -166,7 +173,79 @@ BASH;
         } catch (\Throwable $e) {
             Log::warning("Metrics collection failed for server #{$server->id}: {$e->getMessage()}");
             $this->warn("  [FAIL] #{$server->id} {$server->name}: {$e->getMessage()}");
+            $this->alertServerUnreachable($server, $e->getMessage());
         }
+    }
+
+    /**
+     * Critical alert when SSH/metrics collection fails (server unreachable / can't be reached).
+     */
+    private function alertServerUnreachable(Server $server, string $reason): void
+    {
+        if ($server->maintenance_until && $server->maintenance_until->isFuture()) {
+            return;
+        }
+
+        $owner = $server->user;
+        if (! $owner) {
+            return;
+        }
+
+        $cooldownKey = "server:unreachable:notify:{$server->id}";
+        if (Cache::has($cooldownKey)) {
+            return;
+        }
+        Cache::put($cooldownKey, true, now()->addMinutes(15));
+        Cache::put("server:unreachable:{$server->id}", true, now()->addHours(6));
+
+        $title = "Critical: {$server->name} unreachable";
+        $body = "sshship could not reach **{$server->name}** ({$server->host}:{$server->port}) to collect metrics.\n\n"
+            ."Reason: {$reason}\n\n"
+            .'Check SSH connectivity, firewall rules, and that the server is online.';
+
+        \App\Models\AuditLog::record('server.unreachable', $server, [
+            'reason' => $reason,
+            'severity' => 'critical',
+            'via' => 'metrics_collector',
+        ], $owner);
+
+        InAppNotification::notify(
+            $owner->id,
+            'critical',
+            $title,
+            trim(str_replace(['**', '`'], '', $body)),
+            url("/servers/{$server->id}")
+        );
+
+        if ($owner->email) {
+            try {
+                Mail::to($owner->email)->send(new SimpleAlertMail(
+                    subjectLine: "🚨 {$title}",
+                    title: $title,
+                    body: trim(str_replace(['**', '`'], '', $body)),
+                    link: url("/servers/{$server->id}"),
+                    recipientName: $owner->name ?? null,
+                ));
+            } catch (\Throwable) {
+            }
+        }
+
+        $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
+        if ($slackUrl) {
+            try {
+                Http::timeout(5)->post($slackUrl, ['text' => "🚨 {$title}\n{$body}"]);
+            } catch (\Throwable) {
+            }
+        }
+        $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
+        if ($discordUrl) {
+            try {
+                Http::timeout(5)->post($discordUrl, ['content' => "🚨 {$title}\n{$body}"]);
+            } catch (\Throwable) {
+            }
+        }
+
+        $this->warn("  [CRITICAL] Unreachable alert sent for {$server->name}");
     }
 
     private function checkAlerts(Server $server, array $values, NotificationService $notifications): void
@@ -210,8 +289,13 @@ BASH;
                 continue;
             }
 
-            $subject = "⚠ Alert: {$server->name} — {$rule->label()}";
-            $body    = "Server **{$server->name}** ({$server->host}) triggered alert: {$rule->label()} (current: ".round((float) $evaluation['last_value'], 1)."%)";
+            $isCritical = in_array($rule->metric, ['cpu', 'ram', 'disk'], true)
+                && $rule->operator === 'gt'
+                && (float) ($rule->threshold_value ?? $rule->threshold) >= 90;
+
+            $prefix = $isCritical ? 'Critical' : 'Alert';
+            $subject = "⚠ {$prefix}: {$server->name} — {$rule->label()}";
+            $body    = "Server **{$server->name}** ({$server->host}) triggered {$prefix}: {$rule->label()} (current: ".round((float) $evaluation['last_value'], 1)."%)";
 
             // Reuse NotificationService with server owner settings
             $owner = $server->user;
@@ -223,12 +307,24 @@ BASH;
                 'kind' => $rule->kind,
                 'window_minutes' => $rule->window_minutes,
                 'breach_count' => $rule->breach_count,
+                'severity' => $isCritical ? 'critical' : 'warning',
                 'via' => 'metrics_collector',
             ], $owner);
+
+            if ($owner) {
+                InAppNotification::notify(
+                    $owner->id,
+                    $isCritical ? 'critical' : 'alert',
+                    $subject,
+                    trim(str_replace(['**', '`'], '', $body)),
+                    url("/servers/{$server->id}")
+                );
+            }
+
             if ($rule->notify_email && $owner?->email) {
                 try {
                     Mail::to($owner->email)->send(new SimpleAlertMail(
-                        subjectLine: $subject,
+                        subjectLine: ($isCritical ? '🚨 ' : '').$subject,
                         title: $subject,
                         body: trim(str_replace(['**', '`'], '', $body)),
                         link: url("/servers/{$server->id}"),

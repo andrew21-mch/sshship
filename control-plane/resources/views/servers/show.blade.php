@@ -706,7 +706,7 @@
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
             <div>
                 <h2 class="text-sm font-semibold text-slate-200">Monitoring alerts</h2>
-                <p class="text-[11px] text-slate-500 mt-0.5">Get notified when CPU / RAM / disk crosses a threshold.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Critical defaults: CPU/RAM/disk &gt; 90%. Unreachable servers also trigger critical alerts automatically.</p>
             </div>
             <button onclick="document.getElementById('new-alert-form').classList.toggle('hidden')"
                     class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">

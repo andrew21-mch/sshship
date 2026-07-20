@@ -30,8 +30,10 @@ class AuthenticatedSessionController extends Controller
         $credentials = $request->validate([
             'email'    => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
+            'remember' => ['sometimes', 'boolean'],
         ]);
 
+        $remember = $request->boolean('remember');
         $scope = $this->loginScope($request);
         $lockKey = 'login-lockout:'.$scope;
 
@@ -44,7 +46,11 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Authenticate without setting the remember cookie yet — 2FA logout would clear it.
+        if (! Auth::attempt([
+            'email' => $credentials['email'],
+            'password' => $credentials['password'],
+        ], false)) {
             // Scope failures to the attempted email + source IP so one attacker cannot
             // remotely lock out a victim account for everyone else.
             $failKey   = 'login-fails:'.$scope;
@@ -64,7 +70,7 @@ class AuthenticatedSessionController extends Controller
 
             return back()
                 ->withErrors(['email' => 'The provided credentials do not match our records.'])
-                ->onlyInput('email');
+                ->withInput($request->only('email', 'remember'));
         }
 
         // Successful login — clear failure counters
@@ -77,17 +83,35 @@ class AuthenticatedSessionController extends Controller
         // If 2FA is enabled, log back out and redirect to the challenge
         if ($user->hasTwoFactorEnabled()) {
             Auth::logout();
-            $request->session()->put('2fa.user_id',  $user->id);
-            $request->session()->put('2fa.remember',  $request->boolean('remember'));
+            $request->session()->put('2fa.user_id', $user->id);
+            $request->session()->put('2fa.remember', $remember);
+
             return redirect()->route('two-factor.challenge');
         }
 
         $request->session()->regenerate();
+        $this->applyRememberMe($request, $user, $remember);
 
-        AuditLog::record('auth.login', $user, ['via' => 'password'], $user);
+        AuditLog::record('auth.login', $user, ['via' => 'password', 'remember' => $remember], $user);
         app(AuthLoginNotifier::class)->notify($user, $request, 'password');
 
         return redirect()->intended('/dashboard');
+    }
+
+    /**
+     * Persist a long-lived session + remember cookie when requested.
+     */
+    public static function applyRememberMe(Request $request, $user, bool $remember): void
+    {
+        if (! $remember) {
+            Auth::login($user, false);
+
+            return;
+        }
+
+        // Keep the idle session alive for 30 days when "Remember me" is checked.
+        config(['session.lifetime' => max((int) config('session.lifetime'), 60 * 24 * 30)]);
+        Auth::login($user, true);
     }
 
     public function destroy(Request $request)

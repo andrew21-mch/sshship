@@ -70,9 +70,10 @@
 
     <div class="flex items-center justify-between">
         <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-400 select-none">
-            <input type="checkbox" name="remember"
+            <input type="checkbox" name="remember" value="1"
+                   @checked(old('remember'))
                    class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500/30">
-            Remember me
+            Remember me for 30 days
         </label>
         <a href="{{ route('password.request') }}" class="text-xs text-emerald-400 hover:text-emerald-300 transition-colors">
             Forgot password?
