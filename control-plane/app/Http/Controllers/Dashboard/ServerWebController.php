@@ -1294,8 +1294,9 @@ BASH;
         $server = $this->servers->create($request->user(), $request->validated());
 
         return redirect()
-            ->route('servers.index')
-            ->with('status', 'Server "'.$server->name.'" created.');
+            ->route('servers.show', $server)
+            ->with('status', 'Server "'.$server->name.'" saved. Run Test SSH next to confirm the connection.')
+            ->with('prompt_test_ssh', true);
     }
 
     public function edit(Request $request, Server $server)

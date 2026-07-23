@@ -34,7 +34,7 @@
 
             @if($canRenew)
                 <a href="{{ route('billing.checkout', [$billTeam, $storedPlan, 'monthly']) }}"
-                   class="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                   class="btn-primary-sm">
                     Renew {{ ucfirst($storedPlan) }} →
                 </a>
             @endif

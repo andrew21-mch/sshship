@@ -39,7 +39,7 @@
             <input id="path-input" type="text" value="{{ $initialPath }}"
                    class="flex-1 min-w-[12rem] rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-200 outline-none focus:border-emerald-500">
             <button type="button" onclick="loadList()"
-                    class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Open</button>
+                    class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition-colors">Open</button>
             <button type="button" onclick="loadList(true)"
                     class="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">Refresh</button>
             <input type="file" id="upload-input" class="hidden">
@@ -58,7 +58,7 @@
                    class="flex-1 min-w-[8rem] max-w-md rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-200 outline-none focus:border-emerald-500"
                    autocomplete="off" spellcheck="false">
             <button type="button" onclick="submitNewFolder()"
-                    class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Create</button>
+                    class="btn-primary-sm">Create</button>
             <button type="button" onclick="toggleNewFolderBar(false)"
                     class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800 transition-colors">Cancel</button>
         </div>
@@ -79,7 +79,7 @@
                             Download
                         </button>
                         <button type="button" id="save-btn" onclick="saveFile()" disabled
-                                class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-40 disabled:pointer-events-none">
+                                class="btn-primary-sm disabled:opacity-40 disabled:pointer-events-none">
                             Save
                         </button>
                     </div>

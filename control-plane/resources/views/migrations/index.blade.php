@@ -14,7 +14,7 @@
             </p>
         </div>
         <div class="flex items-center gap-3">
-            <a href="{{ route('migrations.create', $project) }}" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400">
+            <a href="{{ route('migrations.create', $project) }}" class="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400">
                 New migration
             </a>
         </div>

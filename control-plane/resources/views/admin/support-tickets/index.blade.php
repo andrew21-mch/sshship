@@ -12,7 +12,7 @@
             <div class="flex-1 min-w-56">
                 <label class="block text-[11px] font-medium text-slate-500 mb-1">Search</label>
                 <input name="q" value="{{ $q ?? '' }}" placeholder="Ticket ID, subject, or user email…"
-                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
             </div>
             <div class="w-40">
                 <label class="block text-[11px] font-medium text-slate-500 mb-1">Priority</label>
@@ -38,7 +38,7 @@
                        class="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/30">
                 <span class="text-xs text-slate-300">Needs reply</span>
             </label>
-            <button class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+            <button class="btn-primary">
                 Filter
             </button>
         </form>

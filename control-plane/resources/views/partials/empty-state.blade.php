@@ -32,7 +32,7 @@
         @endif
         <div class="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
             <a href="{{ $ctaHref }}"
-               class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+               class="btn-primary-sm">
                 {{ $ctaLabel }}
             </a>
             @if ($secondaryHref && $secondaryLabel)

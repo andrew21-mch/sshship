@@ -129,7 +129,7 @@
         <h2 class="text-2xl font-bold text-slate-50">Ready to monitor and deploy?</h2>
         <div class="mt-6 flex items-center justify-center gap-4">
             <a href="{{ route('register') }}"
-               class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+               class="btn-primary">
                 Get started free
             </a>
             <a href="{{ route('docs') }}"

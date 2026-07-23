@@ -49,7 +49,7 @@
             <p class="mt-1 text-xs text-slate-500">You can create multiple backup configurations on the same server, for example one per app, database, or container.</p>
         </div>
         <button onclick="document.getElementById('new-backup-form').classList.toggle('hidden')"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                class="btn-primary">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
             Add backup
         </button>
@@ -113,7 +113,7 @@
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Name</label>
                     <input name="name" type="text" required placeholder="Daily production backup"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Database type</label>
@@ -352,7 +352,7 @@
             </div>
 
             <div class="flex gap-3 pt-1">
-                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Save backup</button>
+                <button type="submit" class="btn-primary">Save backup</button>
                 <button type="button" onclick="document.getElementById('new-backup-form').classList.add('hidden')"
                         class="text-sm text-slate-400 hover:text-slate-200">Cancel</button>
             </div>

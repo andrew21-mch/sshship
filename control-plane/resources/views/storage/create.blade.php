@@ -28,7 +28,7 @@
             <p class="text-slate-400 font-medium">No servers registered yet</p>
             <p class="text-xs text-slate-600 mt-1">Add a server first, then come back to set it up as a storage server.</p>
             <a href="{{ route('servers.create') }}"
-               class="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+               class="mt-4 btn-primary">
                 Add a server
             </a>
         </div>
@@ -40,7 +40,7 @@
                 <label class="text-xs font-medium text-slate-300">Name</label>
                 <input name="name" type="text" required value="{{ old('name') }}"
                        placeholder="My Storage Server"
-                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 <p class="text-[11px] text-slate-600">A friendly label so you can identify this storage service.</p>
             </div>
 
@@ -93,7 +93,7 @@
 
             <div class="flex items-center gap-3 pt-1">
                 <button type="submit"
-                        class="rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="rounded-lg bg-sky-500 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400 transition-colors">
                     Install MinIO & provision
                 </button>
                 <a href="{{ route('storage.index') }}" class="text-sm text-slate-400 hover:text-slate-200">Cancel</a>

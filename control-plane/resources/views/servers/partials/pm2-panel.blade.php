@@ -32,7 +32,7 @@
                        class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
             </div>
             <button type="button" onclick="pm2LoadLogs()"
-                    class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    class="btn-primary">
                 View logs
             </button>
             <button type="button" onclick="pm2ToggleStream()"

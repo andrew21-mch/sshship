@@ -118,11 +118,11 @@
                     <input id="code" name="code" type="text" inputmode="numeric" pattern="\d{6}"
                            maxlength="6" autocomplete="one-time-code" required
                            placeholder="000000"
-                           class="w-36 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-lg font-mono text-slate-50 text-center tracking-widest outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-36 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-lg font-mono text-slate-50 text-center tracking-widest outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('code')<p class="text-xs text-red-400 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <button type="submit"
-                        class="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="btn-primary">
                     Enable Two-Factor Authentication
                 </button>
             </form>

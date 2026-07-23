@@ -63,6 +63,18 @@
 @section('content')
 <div class="w-full space-y-6">
 
+    @if (session('prompt_test_ssh'))
+        <div class="panel border-sky-500/30 bg-sky-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <p class="text-sm font-medium text-sky-100">Next: verify SSH</p>
+                <p class="mt-0.5 text-xs text-slate-400">Confirm we can reach this VPS before you create a project.</p>
+            </div>
+            <button type="button" onclick="testSsh()" class="btn-primary-sm">
+                Test SSH now
+            </button>
+        </div>
+    @endif
+
     @if (session('error'))
         <div class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ session('error') }}</div>
     @endif
@@ -73,13 +85,13 @@
             <h1 class="text-xl font-semibold text-slate-50">{{ $server->name }}</h1>
             <p class="mt-0.5 text-sm text-slate-400 font-mono">{{ $server->ssh_user.'@'.$server->host }}:{{ $server->port }}</p>
             @if(filled(trim((string) ($server->ssh_known_hosts ?? ''))))
-                <p class="mt-1 text-[11px] text-emerald-400/90">SSH host key pinning enabled</p>
+                <p class="mt-1 text-[11px] text-sky-400/90">SSH host key pinning enabled</p>
             @endif
         </div>
         <div class="flex items-center gap-2">
             <button id="ssh-test-btn"
                     onclick="testSsh()"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+                    class="btn-secondary-sm {{ session('prompt_test_ssh') ? 'ring-2 ring-sky-500/40 border-sky-500/50' : '' }}">
                 <span class="h-2 w-2 rounded-full bg-slate-500" id="ssh-dot"></span>
                 Test SSH
             </button>
@@ -139,7 +151,7 @@
             <code class="ml-1 rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">php artisan schedule:work</code>
         </p>
         <button id="collect-btn" onclick="collectNow()"
-                class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                class="btn-primary">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
             </svg>
@@ -445,7 +457,7 @@
                            class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
                 <button type="button" onclick="dockerLoadLogs()"
-                        class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="btn-primary">
                     View logs
                 </button>
                 <button type="button" onclick="dockerToggleStream()"
@@ -524,7 +536,7 @@
                            class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
                 <button type="button" onclick="systemdLoadJournal()"
-                        class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="btn-primary">
                     View journal
                 </button>
                 <button type="button" onclick="systemdToggleStream()"
@@ -567,7 +579,7 @@
             </div>
             @if($canManageServer ?? true)
             <button onclick="document.getElementById('new-log-alert-form').classList.toggle('hidden')"
-                    class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    class="btn-primary-sm">
                 + Add rule
             </button>
             @endif
@@ -624,7 +636,7 @@
                         </label>
                     </div>
                 </div>
-                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                <button type="submit" class="btn-primary">
                     Save
                 </button>
             </form>
@@ -709,7 +721,7 @@
                 <p class="text-[11px] text-slate-500 mt-0.5">Critical defaults: CPU/RAM/disk &gt; 90%. Unreachable servers also trigger critical alerts automatically.</p>
             </div>
             <button onclick="document.getElementById('new-alert-form').classList.toggle('hidden')"
-                    class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    class="btn-primary-sm">
                 + Add rule
             </button>
         </div>
@@ -797,7 +809,7 @@
                         </label>
                     </div>
                 </div>
-                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                <button type="submit" class="btn-primary">
                     Save
                 </button>
             </form>

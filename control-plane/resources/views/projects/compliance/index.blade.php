@@ -29,7 +29,7 @@
             <form method="POST" action="{{ route('projects.compliance.run', $project) }}">
                 @csrf
                 <button type="submit"
-                        class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="btn-primary">
                     Run scan
                 </button>
             </form>

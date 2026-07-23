@@ -44,7 +44,7 @@
 
     <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
         <a href="{{ route('billing.index') }}"
-           class="rounded-lg {{ $isPaid ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-amber-500/15 text-amber-200 hover:bg-amber-500/20' }} px-6 py-2.5 text-sm font-semibold transition-colors border {{ $isPaid ? 'border-emerald-500/30' : 'border-amber-500/30' }}">
+           class="{{ $isPaid ? 'btn-primary' : 'inline-flex rounded-lg border border-amber-500/30 bg-amber-500/15 px-6 py-2.5 text-sm font-semibold text-amber-200 hover:bg-amber-500/20 transition-colors' }}">
             {{ $isPaid ? 'View billing' : 'Back to billing' }}
         </a>
         <a href="{{ route('dashboard') }}"

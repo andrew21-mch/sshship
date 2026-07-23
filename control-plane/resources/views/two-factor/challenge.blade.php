@@ -20,7 +20,7 @@
                autofocus required
                placeholder="000000"
                class="w-full rounded-lg border bg-slate-900 px-3.5 py-2.5 text-2xl font-mono text-slate-50 text-center tracking-[.35em] placeholder-slate-600 outline-none transition
-                      {{ $errors->has('code') ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/20' : 'border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20' }}">
+                      {{ $errors->has('code') ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/20' : 'border-slate-700 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20' }}">
         @error('code')
             <p class="text-xs text-red-400">{{ $message }}</p>
         @enderror
@@ -30,7 +30,7 @@
     </div>
 
     <button type="submit"
-            class="w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:ring-offset-slate-950">
+            class="btn-primary w-full">
         Verify
     </button>
 </form>

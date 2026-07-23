@@ -89,7 +89,7 @@
                 <div class="flex items-center gap-3 text-sm">
                     @auth
                         <a href="{{ route('dashboard') }}"
-                           class="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-medium text-xs hover:bg-emerald-400 transition-colors">
+                           class="btn-primary-sm">
                             Dashboard
                         </a>
                     @else
@@ -97,7 +97,7 @@
                             Sign in
                         </a>
                         <a href="{{ route('register') }}"
-                           class="hidden sm:inline px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-medium text-xs hover:bg-emerald-400 transition-colors">
+                           class="hidden sm:inline btn-primary-sm">
                             Get started
                         </a>
                     @endauth
@@ -120,14 +120,14 @@
                     <a href="{{ route('contact') }}" class="rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-900/60">Contact</a>
                     <div class="pt-2 border-t border-slate-800/60 flex gap-2">
                         @auth
-                            <a href="{{ route('dashboard') }}" class="flex-1 text-center rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                            <a href="{{ route('dashboard') }}" class="btn-primary flex-1">
                                 Dashboard
                             </a>
                         @else
                             <a href="{{ route('login') }}" class="flex-1 text-center rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-900/60 transition-colors">
                                 Sign in
                             </a>
-                            <a href="{{ route('register') }}" class="flex-1 text-center rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                            <a href="{{ route('register') }}" class="btn-primary flex-1">
                                 Get started
                             </a>
                         @endauth

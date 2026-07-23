@@ -30,7 +30,7 @@
                     <th class="px-4 py-3 text-left">#</th>
                     <th class="px-4 py-3 text-left">Project</th>
                     <th class="px-4 py-3 text-left">Status</th>
-                    <th class="px-4 py-3 text-left">SHA</th>
+                    <th class="px-4 py-3 text-left">Commit</th>
                     <th class="px-4 py-3 text-left">Duration</th>
                     <th class="px-4 py-3 text-left">Started</th>
                     <th class="px-4 py-3 text-left"></th>
@@ -45,17 +45,23 @@
                             \App\Models\Deployment::STATUS_RUNNING => 'text-sky-400 bg-sky-500/10 border-sky-500/30',
                             default => 'text-slate-400 bg-slate-800 border-slate-700',
                         };
+                        $statusLabel = match($d->status) {
+                            \App\Models\Deployment::STATUS_SUCCESS => 'Succeeded',
+                            \App\Models\Deployment::STATUS_FAILED  => 'Failed',
+                            \App\Models\Deployment::STATUS_RUNNING => 'Running',
+                            default => ucfirst((string) $d->status),
+                        };
                     @endphp
                     <tr class="hover:bg-slate-800/30 transition-colors">
                         <td class="px-4 py-3 text-slate-400 font-mono text-xs">#{{ $d->id }}{{ $d->is_rollback ? ' ↩' : '' }}</td>
                         <td class="px-4 py-3">
-                            <a href="{{ route('projects.show', $d->project_id) }}" class="text-slate-200 hover:text-emerald-400 transition-colors font-medium">
+                            <a href="{{ route('projects.show', $d->project_id) }}" class="text-slate-200 hover:text-sky-300 transition-colors font-medium">
                                 {{ $d->project?->name ?? '—' }}
                             </a>
                         </td>
                         <td class="px-4 py-3">
                             <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium {{ $sc }}">
-                                {{ $d->status }}
+                                {{ $statusLabel }}
                             </span>
                         </td>
                         <td class="px-4 py-3 font-mono text-xs text-slate-400">

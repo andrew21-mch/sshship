@@ -7,10 +7,19 @@
 @endsection
 
 @section('topbar-actions')
-    <a href="{{ route('projects.create') }}"
-       class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
-        + Deploy project
-    </a>
+    @if (($servers->count() ?? 0) === 0)
+        <a href="{{ route('servers.create') }}" class="btn-primary-sm">
+            Add server
+        </a>
+    @elseif (($projects->count() ?? 0) === 0)
+        <a href="{{ route('projects.create') }}" class="btn-primary-sm">
+            Create project
+        </a>
+    @else
+        <a href="{{ route('projects.create') }}" class="btn-primary-sm">
+            New project
+        </a>
+    @endif
 @endsection
 
 @section('content')
@@ -22,7 +31,7 @@
             Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening') }},
             {{ explode(' ', auth()->user()->name)[0] }}
         </h1>
-        <p class="mt-1 text-sm text-slate-400">Here's what's happening across your infrastructure.</p>
+        <p class="mt-1 text-sm text-slate-400">Your servers, projects, and recent deploys in one place.</p>
     </div>
 
     @include('partials.onboarding-checklist')
@@ -33,20 +42,24 @@
             $kpis = [
                 ['label' => 'Servers',      'value' => $servers->count(),         'color' => 'text-slate-50',    'sub' => 'connected'],
                 ['label' => 'Projects',     'value' => $projects->count(),         'color' => 'text-sky-300',    'sub' => 'configured'],
-                ['label' => 'Today',        'value' => $deploymentsToday,          'color' => 'text-slate-50',   'sub' => 'deployments'],
+                ['label' => 'Today',        'value' => $deploymentsToday,          'color' => 'text-slate-50',   'sub' => 'deploys'],
                 ['label' => 'Succeeded',    'value' => $successToday,              'color' => 'text-emerald-300','sub' => 'today'],
                 ['label' => 'Failed',       'value' => $failedToday,               'color' => 'text-red-300',    'sub' => 'today'],
-                ['label' => 'Health up',    'value' => $healthUp.' / '.$projects->count(), 'color' => 'text-emerald-300','sub' => 'projects'],
+                ['label' => 'Healthy',      'value' => $healthUp.' / '.$projects->count(), 'color' => 'text-emerald-300','sub' => 'projects'],
             ];
         @endphp
         @foreach ($kpis as $kpi)
-            <div class="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3.5">
+            <div class="panel px-4 py-3.5">
                 <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{{ $kpi['label'] }}</p>
                 <p class="mt-1 text-2xl font-bold {{ $kpi['color'] }}">{{ $kpi['value'] }}</p>
                 <p class="text-[10px] text-slate-600 mt-0.5">{{ $kpi['sub'] }}</p>
             </div>
         @endforeach
     </div>
+
+    @if ($servers->isEmpty() && $projects->isEmpty())
+        {{-- Skip noisy empty KPI meaning until first resources exist — already covered by onboarding --}}
+    @endif
 
     <div class="grid lg:grid-cols-3 gap-6">
 
@@ -65,7 +78,7 @@
                     </div>
                     <p class="text-sm text-slate-300">No deployments yet</p>
                     <p class="mt-1 text-xs text-slate-500 max-w-[16rem]">Create a project and ship your first build to see runs here.</p>
-                    <a href="{{ route('projects.create') }}" class="mt-3 inline-flex rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Create a project</a>
+                    <a href="{{ route('projects.create') }}" class="mt-3 inline-flex btn-primary-sm">Create a project</a>
                 </div>
             @else
                 <div class="overflow-x-auto flex-1">
@@ -75,9 +88,9 @@
                                 <th class="px-5 py-3 text-left">#</th>
                                 <th class="px-5 py-3 text-left">Project</th>
                                 <th class="px-5 py-3 text-left">Status</th>
-                                <th class="px-5 py-3 text-left">SHA</th>
+                                <th class="px-5 py-3 text-left">Commit</th>
                                 <th class="px-5 py-3 text-left">When</th>
-                                <th class="px-5 py-3 text-left">Dur.</th>
+                                <th class="px-5 py-3 text-left">Duration</th>
                                 <th class="px-5 py-3"></th>
                             </tr>
                         </thead>
@@ -90,6 +103,12 @@
                                         \App\Models\Deployment::STATUS_RUNNING => 'border-sky-500/30 bg-sky-500/10 text-sky-300',
                                         default => 'border-slate-700 bg-slate-800/40 text-slate-400',
                                     };
+                                    $statusLabel = match($d->status) {
+                                        \App\Models\Deployment::STATUS_SUCCESS => 'Succeeded',
+                                        \App\Models\Deployment::STATUS_FAILED  => 'Failed',
+                                        \App\Models\Deployment::STATUS_RUNNING => 'Running',
+                                        default => ucfirst((string) $d->status),
+                                    };
                                 @endphp
                                 <tr class="hover:bg-slate-800/20 transition-colors">
                                     <td class="px-5 py-2.5 text-xs text-slate-500 font-mono">#{{ $d->id }}</td>
@@ -99,7 +118,7 @@
                                             @if ($d->status === 'running')
                                                 <span class="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse"></span>
                                             @endif
-                                            {{ $d->status }}
+                                            {{ $statusLabel }}
                                         </span>
                                     </td>
                                     <td class="px-5 py-2.5 font-mono text-[11px] text-slate-500">
@@ -206,10 +225,16 @@
                                             'success' => 'text-emerald-400', 'failed' => 'text-red-400',
                                             'running' => 'text-sky-400', default => 'text-slate-500'
                                         };
+                                        $lastLabel = match($lastDeploy->status) {
+                                            'success' => 'Succeeded',
+                                            'failed' => 'Failed',
+                                            'running' => 'Running',
+                                            default => ucfirst((string) $lastDeploy->status),
+                                        };
                                     @endphp
-                                    <span class="text-[11px] {{ $tc }} shrink-0 ml-2">{{ $lastDeploy->status }}</span>
+                                    <span class="text-[11px] {{ $tc }} shrink-0 ml-2">{{ $lastLabel }}</span>
                                 @else
-                                    <span class="text-[11px] text-slate-600">never</span>
+                                    <span class="text-[11px] text-slate-600">No deploys yet</span>
                                 @endif
                             </li>
                         @endforeach
@@ -224,15 +249,16 @@
     <div class="grid sm:grid-cols-4 gap-3">
         @php
             $actions = [
-                ['href' => route('projects.create'),  'label' => 'New project',   'icon' => 'M12 4.5v15m7.5-7.5h-15', 'color' => 'border-emerald-800/60 hover:bg-emerald-500/5'],
-                ['href' => route('servers.create'),   'label' => 'Add server',    'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2', 'color' => 'border-sky-800/60 hover:bg-sky-500/5'],
-                ['href' => route('tokens.index'),     'label' => 'API tokens',    'icon' => 'M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z', 'color' => 'border-slate-700 hover:bg-slate-800/50'],
-                ['href' => route('audit.index'),      'label' => 'Audit log',     'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', 'color' => 'border-slate-700 hover:bg-slate-800/50'],
+                ['href' => route('projects.create'),  'label' => 'New project',   'icon' => 'M12 4.5v15m7.5-7.5h-15'],
+                ['href' => route('servers.create'),   'label' => 'Add server',    'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2'],
+                ['href' => route('docs'),             'label' => 'Docs',          'icon' => 'M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25'],
+                ['href' => route('support.index'),    'label' => 'Get help',      'icon' => 'M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z'],
             ];
         @endphp
         @foreach ($actions as $action)
             <a href="{{ $action['href'] }}"
-               class="flex items-center gap-3 rounded-xl border px-4 py-3.5 text-sm font-medium text-slate-300 transition-colors {{ $action['color'] }}">
+               @if(($action['href'] ?? '') === route('docs')) target="_blank" rel="noopener" @endif
+               class="panel flex items-center gap-3 px-4 py-3.5 text-sm font-medium text-slate-300 transition-colors hover:border-slate-600 hover:bg-slate-900/80">
                 <svg class="h-4 w-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="{{ $action['icon'] }}" />
                 </svg>

@@ -56,7 +56,7 @@
 
         <div class="flex items-center gap-3">
             <button type="submit"
-                    class="inline-flex items-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    class="inline-flex items-center btn-primary">
                 Continue to payment →
             </button>
             <a href="{{ route('vps-orders.index', $team ? ['team' => $team->id] : []) }}"

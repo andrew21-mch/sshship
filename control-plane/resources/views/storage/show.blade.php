@@ -230,11 +230,11 @@ await s3.send(new PutObjectCommand({
                     <label class="text-xs font-medium text-slate-400">Bucket name</label>
                     <input id="new-bucket-name" type="text" placeholder="my-bucket"
                            pattern="[a-z0-9][a-z0-9\-]{1,61}[a-z0-9]"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     <p class="text-[11px] text-slate-600">Lowercase letters, numbers, hyphens. 3–63 characters.</p>
                 </div>
                 <button onclick="createBucket()"
-                        class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="btn-primary">
                     Create
                 </button>
                 <button onclick="document.getElementById('new-bucket-form').classList.add('hidden')"

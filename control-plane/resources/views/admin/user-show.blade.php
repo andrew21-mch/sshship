@@ -69,7 +69,7 @@
                 </div>
             </div>
             <button type="submit"
-                    class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition-colors">
                 Update plan
             </button>
         </form>

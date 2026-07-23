@@ -18,7 +18,7 @@
             <p class="mt-1 text-sm text-slate-400">Scheduled commands run automatically on <span class="text-slate-200">{{ $project->server?->name ?? 'the project server' }}</span> every minute via the scheduler.</p>
         </div>
         <button onclick="document.getElementById('new-job-form').classList.toggle('hidden')"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                class="btn-primary">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
             Add job
         </button>
@@ -40,7 +40,7 @@
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300" for="new-name">Name</label>
                     <input id="new-name" name="name" type="text" required placeholder="Clear cache"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('name')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
@@ -49,7 +49,7 @@
                         <span class="ml-1 text-slate-600 font-normal">(cron expression)</span>
                     </label>
                     <select id="new-schedule" name="schedule"
-                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition appearance-none">
+                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition appearance-none">
                         <option value="* * * * *">Every minute</option>
                         <option value="*/5 * * * *">Every 5 minutes</option>
                         <option value="*/15 * * * *">Every 15 minutes</option>
@@ -64,7 +64,7 @@
                     </select>
                     <input id="new-schedule-custom" name="schedule_custom" type="text"
                            placeholder="*/10 * * * *"
-                           class="hidden mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="hidden mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('schedule')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
             </div>
@@ -72,7 +72,7 @@
                 <label class="text-xs font-medium text-slate-300" for="new-command">Command</label>
                 <input id="new-command" name="command" type="text" required
                        placeholder="php artisan schedule:run"
-                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 <p class="text-[11px] text-slate-500">Runs in the project deploy directory on the attached server.</p>
                 @error('command')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
             </div>
@@ -83,7 +83,7 @@
             </label>
             <div class="flex gap-3 pt-2">
                 <button type="submit"
-                        class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="btn-primary">
                     Save job
                 </button>
                 <button type="button" onclick="document.getElementById('new-job-form').classList.add('hidden')"
@@ -178,15 +178,15 @@
                                 @csrf @method('PUT')
                                 <div class="grid md:grid-cols-3 gap-3">
                                     <input name="name" type="text" value="{{ $job->name }}" required placeholder="Name"
-                                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                                     <select name="schedule"
-                                            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition appearance-none">
+                                            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition appearance-none">
                                         @foreach(['* * * * *'=>'Every minute','*/5 * * * *'=>'Every 5 min','*/15 * * * *'=>'Every 15 min','*/30 * * * *'=>'Every 30 min','0 * * * *'=>'Every hour','0 */6 * * *'=>'Every 6 hours','0 0 * * *'=>'Daily midnight','0 8 * * *'=>'Daily 8am','0 0 * * 0'=>'Weekly','0 0 1 * *'=>'Monthly'] as $val=>$label)
                                             <option value="{{ $val }}" @selected($job->schedule === $val)>{{ $label }}</option>
                                         @endforeach
                                     </select>
                                     <input name="command" type="text" value="{{ $job->command }}" required placeholder="command"
-                                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                                 </div>
                                 <div class="flex items-center gap-4">
                                     <label class="flex items-center gap-2 cursor-pointer">
@@ -195,7 +195,7 @@
                                         <span class="text-xs text-slate-300">Enabled</span>
                                     </label>
                                     <button type="submit"
-                                            class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                                            class="btn-primary-sm">
                                         Save
                                     </button>
                                     <button type="button" onclick="toggleEdit({{ $job->id }})"

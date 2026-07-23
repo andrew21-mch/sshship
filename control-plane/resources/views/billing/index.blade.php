@@ -106,15 +106,15 @@
         <div class="flex flex-wrap gap-3 pt-2 border-t border-slate-800">
             @if($canRenewCurrent)
                 <a href="{{ route('billing.checkout', [$billTeam, $renewCheckoutPlan, 'monthly']) }}"
-                   class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                   class="btn-primary-sm">
                     Renew {{ ucfirst($storedPlan) }} (monthly) →
                 </a>
                 <a href="{{ route('billing.checkout', [$billTeam, $renewCheckoutPlan, 'yearly']) }}"
-                   class="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors">
+                   class="btn-secondary-sm">
                     Renew yearly (−20%)
                 </a>
             @elseif($billingLimits->isFree())
-                <a href="{{ route('pricing') }}" class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Compare plans →</a>
+                <a href="{{ route('pricing') }}" class="btn-primary-sm">Compare plans →</a>
             @else
                 <a href="#billing-plans" class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
                     Change plan →
@@ -169,26 +169,22 @@
                     $xafM = ($usdM && $xafRate) ? round($usdM * (float)$xafRate) : null;
                     $eurM = ($usdM && $eurRate) ? round($usdM * (float)$eurRate, 2) : null;
                     $gbpM = ($usdM && $gbpRate) ? round($usdM * (float)$gbpRate, 2) : null;
-                    $btnClass = match($p->code) {
-                        'starter' => 'bg-blue-500 hover:bg-blue-400',
-                        'pro' => 'bg-emerald-500 hover:bg-emerald-400',
-                        default => 'bg-purple-500 hover:bg-purple-400',
-                    };
+                    $btnClass = 'bg-sky-500 hover:bg-sky-400';
                     $textClass = match($p->code) {
-                        'starter' => 'text-blue-400',
-                        'pro' => 'text-emerald-400',
-                        default => 'text-purple-400',
+                        'starter' => 'text-sky-400',
+                        'pro' => 'text-sky-300',
+                        default => 'text-slate-300',
                     };
-                    $ctaLabel = $isCurrent ? 'Renew with Mobile Money' : 'Pay with Mobile Money';
+                    $ctaLabel = $isCurrent ? 'Renew plan' : 'Continue to checkout';
                     $borderClass = $isCurrent
-                        ? 'border-emerald-500/40 ring-1 ring-emerald-500/20'
+                        ? 'border-sky-500/40 ring-1 ring-sky-500/20'
                         : 'border-slate-800';
                 @endphp
                 <div class="rounded-xl border {{ $borderClass }} bg-slate-900/60 p-5 flex flex-col">
                     <div class="flex items-center justify-between gap-2">
                         <p class="text-xs font-semibold {{ $textClass }} uppercase tracking-wider">{{ $p->name }}</p>
                         @if($isCurrent)
-                            <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">Current</span>
+                            <span class="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">Current</span>
                         @endif
                     </div>
                     <div class="mt-2 flex items-baseline gap-2">
@@ -201,7 +197,8 @@
                         · {{ $eurM ? ('€'.number_format($eurM,2)) : 'EUR —' }}
                         · {{ $gbpM ? ('£'.number_format($gbpM,2)) : 'GBP —' }}
                     </p>
-                    <div class="mt-5 space-y-2">
+                    <p class="mt-3 text-[11px] text-slate-500 leading-relaxed">Mobile Money or card at checkout.</p>
+                    <div class="mt-4 space-y-2">
                         <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'monthly']) }}" class="monthly-link block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">{{ $ctaLabel }}</a>
                         <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'yearly']) }}" class="yearly-link hidden block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">{{ $ctaLabel }}</a>
                     </div>

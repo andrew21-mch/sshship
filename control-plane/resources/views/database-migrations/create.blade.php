@@ -18,7 +18,7 @@
             <div class="space-y-1.5">
                 <label class="block text-xs font-medium text-slate-300" for="source_server_id">Source server</label>
                 <select id="source_server_id" name="source_server_id"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     <option value="">Select…</option>
                     @foreach($servers as $s)
                         <option value="{{ $s->id }}" data-server-public-id="{{ $s->public_id }}" @selected(old('source_server_id') == $s->id)>{{ $s->name }} ({{ $s->host }})</option>
@@ -30,7 +30,7 @@
             <div class="space-y-1.5">
                 <label class="block text-xs font-medium text-slate-300" for="target_server_id">Target server</label>
                 <select id="target_server_id" name="target_server_id"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     <option value="">Select…</option>
                     @foreach($servers as $s)
                         <option value="{{ $s->id }}" @selected(old('target_server_id') == $s->id)>{{ $s->name }} ({{ $s->host }})</option>
@@ -44,7 +44,7 @@
             <div class="space-y-1.5">
                 <label class="block text-xs font-medium text-slate-300" for="db_engine">Engine</label>
                 <select id="db_engine" name="db_engine"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     <option value="mysql" @selected(old('db_engine','mysql')==='mysql')>MySQL / MariaDB</option>
                     <option value="postgres" @selected(old('db_engine')==='postgres')>Postgres</option>
                     <option value="mongo" @selected(old('db_engine')==='mongo')>MongoDB</option>
@@ -63,7 +63,7 @@
                 <input id="db_name" name="db_name" type="text" value="{{ old('db_name') }}"
                        placeholder="Type database name (or load list)"
                        list="db_name_list"
-                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 <datalist id="db_name_list"></datalist>
                 <p id="db-help" class="text-xs text-slate-500">Click “Load from source server” to populate suggestions.</p>
                 @error('db_name')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
@@ -79,26 +79,26 @@
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_host">DB host</label>
                     <input id="db_host" name="db_host" type="text" value="{{ old('db_host','127.0.0.1') }}"
-                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('db_host')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_port">DB port</label>
                     <input id="db_port" name="db_port" type="number" value="{{ old('db_port') }}"
                            placeholder="3306 (mysql) / 5432 (postgres)"
-                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('db_port')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_user">DB user</label>
                     <input id="db_user" name="db_user" type="text" value="{{ old('db_user','root') }}"
-                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('db_user')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="db_password">DB password</label>
                     <input id="db_password" name="db_password" type="password" value="{{ old('db_password') }}"
-                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 </div>
             </div>
 
@@ -106,14 +106,14 @@
                 <label class="block text-xs font-medium text-slate-300" for="mongo_uri">Mongo URI</label>
                 <input id="mongo_uri" name="mongo_uri" type="text" value="{{ old('mongo_uri') }}"
                        placeholder="mongodb://user:pass@127.0.0.1:27017/dbname"
-                       class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                       class="w-full rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-700 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 @error('mongo_uri')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
             </div>
         </div>
 
         <div class="flex items-center justify-end gap-3">
             <button type="submit"
-                    class="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400">
+                    class="rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-sky-400">
                 Queue migration
             </button>
         </div>

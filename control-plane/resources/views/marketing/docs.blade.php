@@ -60,7 +60,7 @@
                 <p class="text-xs text-emerald-300 font-medium mb-1">Ready to deploy?</p>
                 <p class="text-xs text-slate-400 mb-3">Create your free account and connect your first server in minutes.</p>
                 <a href="{{ route('register') }}"
-                   class="block text-center rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                   class="block text-center btn-primary-sm">
                     Get started free
                 </a>
             </div>

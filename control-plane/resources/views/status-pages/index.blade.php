@@ -9,7 +9,7 @@
             <p class="text-sm text-slate-500 mt-1">Publish uptime checks as a clean status page.</p>
         </div>
         <a href="{{ route('status-pages.create') }}"
-           class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+           class="btn-primary">
             + New status page
         </a>
     </div>

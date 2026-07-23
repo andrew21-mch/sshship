@@ -26,7 +26,7 @@
             </div>
             <h1 class="font-display text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight" data-motion-item>
                 Start free.<br class="hidden sm:block">
-                <span class="text-emerald-400">Grow when you're ready.</span>
+                <span class="text-sky-300">Grow when you're ready.</span>
             </h1>
             <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto" data-motion-item>
                 Deploy to your own VPS on every plan; <strong class="text-slate-300 font-medium">metrics and alerts from Starter up</strong>.
@@ -42,7 +42,7 @@
                 <button type="button" data-billing-mode="yearly"
                         class="rounded-full px-5 py-1.5 font-medium transition-colors text-slate-400 hover:text-slate-200">
                     Yearly
-                    <span class="ml-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] text-emerald-400 font-semibold">–20%</span>
+                    <span class="ml-1.5 rounded-full bg-sky-500/20 px-2 py-0.5 text-[11px] text-sky-300 font-semibold">–20%</span>
                 </button>
             </div>
         </div>
@@ -133,12 +133,12 @@
             </div>
 
             {{-- Pro (highlighted) --}}
-            <div class="rounded-2xl border border-emerald-500/50 bg-slate-900 p-6 flex flex-col relative shadow-[0_0_50px_-6px_rgba(52,211,153,0.18)]">
-                <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-emerald-500 px-4 py-1 text-[11px] font-bold text-slate-950 uppercase tracking-wider whitespace-nowrap">
+            <div class="rounded-2xl border border-sky-500/40 bg-slate-900 p-6 flex flex-col relative shadow-xl shadow-black/30">
+                <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-sky-500 px-4 py-1 text-[11px] font-bold text-slate-950 uppercase tracking-wider whitespace-nowrap">
                     Most popular
                 </div>
                 <div>
-                    <p class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Pro</p>
+                    <p class="text-xs font-semibold text-sky-300 uppercase tracking-wider">Pro</p>
                     <div class="mt-3 flex items-baseline gap-1">
                         <span class="monthly-price text-4xl font-bold text-slate-50">$12</span>
                         <span class="yearly-price hidden text-4xl font-bold text-slate-50">$9</span>
@@ -175,11 +175,11 @@
                 </ul>
 
                 <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'monthly']) : route('register') }}"
-                   class="pro-monthly-btn mt-7 block w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-center text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                   class="pro-monthly-btn btn-primary w-full mt-7">
                     Subscribe
                 </a>
                 <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'yearly']) : route('register') }}"
-                   class="pro-yearly-btn hidden mt-7 block w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-center text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                   class="pro-yearly-btn hidden btn-primary w-full mt-7">
                     Subscribe
                 </a>
             </div>
@@ -340,7 +340,7 @@
             <h2 class="text-2xl font-bold text-slate-50">Ready to deploy?</h2>
             <p class="mt-3 text-slate-400">Start on the free plan. No card. No commitment.</p>
             <a href="{{ route('register') }}"
-               class="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-7 py-3.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+               class="mt-6 btn-primary">
                 Create free account
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
             </a>

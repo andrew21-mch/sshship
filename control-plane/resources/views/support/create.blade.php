@@ -14,7 +14,7 @@
         <div class="space-y-1.5">
             <label class="block text-xs font-medium text-slate-300" for="subject">Subject</label>
             <input id="subject" name="subject" type="text" value="{{ old('subject') }}" required maxlength="255"
-                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
             @error('subject')
                 <p class="text-xs text-red-400">{{ $message }}</p>
             @enderror
@@ -22,7 +22,7 @@
         <div class="space-y-1.5">
             <label class="block text-xs font-medium text-slate-300" for="body">Message</label>
             <textarea id="body" name="body" rows="10"
-                      class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-y min-h-[200px]"
+                      class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition resize-y min-h-[200px]"
                       placeholder="What happened? What did you expect?">{{ old('body') }}</textarea>
             @error('body')
                 <p class="text-xs text-red-400">{{ $message }}</p>
@@ -45,7 +45,7 @@
         </div>
         <div class="flex items-center gap-3 pt-2">
             <button type="submit"
-                    class="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    class="btn-primary">
                 Submit ticket
             </button>
             <a href="{{ route('support.index') }}" class="text-sm text-slate-400 hover:text-slate-200">Cancel</a>

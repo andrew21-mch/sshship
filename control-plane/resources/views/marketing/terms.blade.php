@@ -63,7 +63,7 @@
                 <p class="text-xs text-emerald-300 font-medium mb-1">Need help?</p>
                 <p class="text-xs text-slate-400 mb-3 leading-relaxed">Open a support ticket or email us from the contact page.</p>
                 <a href="{{ route('contact') }}"
-                   class="block text-center rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                   class="block text-center btn-primary-sm">
                     Contact
                 </a>
             </div>

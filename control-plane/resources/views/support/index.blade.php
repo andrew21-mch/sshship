@@ -9,7 +9,7 @@
             <p class="mt-1 text-sm text-slate-500">Open a ticket and we will reply here (and by email when needed).</p>
         </div>
         <a href="{{ route('support.create') }}"
-           class="inline-flex justify-center items-center rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+           class="inline-flex justify-center items-center btn-primary">
             + New ticket
         </a>
     </div>

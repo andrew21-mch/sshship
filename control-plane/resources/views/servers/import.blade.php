@@ -62,13 +62,13 @@
                 <div class="md:col-span-2">
                     <label class="block text-xs font-medium text-slate-300 mb-1" for="path">Absolute path</label>
                     <input id="path" name="path" type="text" value="{{ old('path') }}" placeholder="/var/www/my-app"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('path')<p class="mt-1 text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1" for="name">Project name (optional)</label>
                     <input id="name" name="name" type="text" value="{{ old('name') }}" placeholder="my-app"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('name')<p class="mt-1 text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
             </div>
@@ -87,7 +87,7 @@
                     <div id="migration-fields" class="mt-2 hidden">
                         <label class="block text-xs font-medium text-slate-300 mb-1" for="target_server_id">Target server</label>
                         <select id="target_server_id" name="target_server_id"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition">
+                                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                             <option value="">Select target…</option>
                             @foreach ($servers as $s)
                                 <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->host }})</option>
@@ -107,7 +107,7 @@
 
             <p class="text-[11px] text-slate-500">This creates a project stub (and optionally queues a migration). Next you can adjust Git/Upload/Docker and build commands.</p>
             <div class="flex justify-end">
-                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400">Import project</button>
+                <button type="submit" class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400">Import project</button>
             </div>
         </form>
     </div>

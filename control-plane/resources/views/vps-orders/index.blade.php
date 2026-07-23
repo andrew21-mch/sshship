@@ -12,7 +12,7 @@
             </p>
         </div>
         <a href="{{ route('vps-orders.create', $team ? ['team' => $team->id] : []) }}"
-           class="shrink-0 inline-flex items-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+           class="shrink-0 inline-flex items-center btn-primary">
             Buy VPS →
         </a>
     </div>

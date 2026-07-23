@@ -18,7 +18,7 @@
             <p class="mt-1 text-sm text-slate-400">Deploy the same project to different servers with different branches and configs.</p>
         </div>
         <button onclick="document.getElementById('new-env-form').classList.toggle('hidden')"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                class="btn-primary">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
             Add environment
         </button>
@@ -41,18 +41,18 @@
                     <label class="text-xs font-medium text-slate-300">Name <span class="text-slate-600">(lowercase, e.g. staging, production)</span></label>
                     <input name="name" type="text" required placeholder="staging"
                            pattern="[a-z0-9_-]+"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('name')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Branch override <span class="text-slate-600">(blank = use project default)</span></label>
                     <input name="branch" type="text" placeholder="{{ $project->branch ?? 'main' }}"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Server override <span class="text-slate-600">(blank = use project server)</span></label>
                     <select name="server_id"
-                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition appearance-none">
+                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition appearance-none">
                         <option value="">— same as project —</option>
                         @foreach ($servers as $server)
                             <option value="{{ $server->id }}">{{ $server->name }} ({{ $server->host }})</option>
@@ -62,7 +62,7 @@
                 <div class="space-y-1.5">
                     <label class="text-xs font-medium text-slate-300">Deploy path override <span class="text-slate-600">(blank = use project path)</span></label>
                     <input name="deploy_path" type="text" placeholder="{{ $project->deploy_path }}"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 </div>
             </div>
             <label class="flex items-center gap-2.5 cursor-pointer">
@@ -71,7 +71,7 @@
                 <span class="text-sm text-slate-300">Set as default environment</span>
             </label>
             <div class="flex gap-3 pt-1">
-                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Save</button>
+                <button type="submit" class="btn-primary">Save</button>
                 <button type="button" onclick="document.getElementById('new-env-form').classList.add('hidden')"
                         class="text-sm text-slate-400 hover:text-slate-200">Cancel</button>
             </div>
@@ -95,7 +95,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <button type="button" onclick="deployEnv({{ $env->id }})"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition-colors">
                     <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347c-.75.412-1.667-.13-1.667-.986V5.653Z"/></svg>
                     Deploy
                 </button>
@@ -135,7 +135,7 @@
                 @csrf @method('PUT')
                 <div class="grid md:grid-cols-3 gap-3">
                     <input name="branch" value="{{ $env->branch }}" placeholder="branch" type="text"
-                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     <select name="server_id"
                             class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
                         <option value="">— same as project —</option>
@@ -144,7 +144,7 @@
                         @endforeach
                     </select>
                     <input name="deploy_path" value="{{ $env->deploy_path }}" placeholder="deploy path" type="text"
-                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                 </div>
                 <div class="flex items-center gap-4">
                     <label class="flex items-center gap-2 cursor-pointer">
@@ -152,7 +152,7 @@
                                class="h-4 w-4 rounded border-slate-600 bg-slate-800 text-emerald-500">
                         <span class="text-xs text-slate-300">Default environment</span>
                     </label>
-                    <button type="submit" class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400">Save</button>
+                    <button type="submit" class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400">Save</button>
                     <button type="button" onclick="document.getElementById('edit-env-{{ $env->id }}').classList.add('hidden')"
                             class="text-xs text-slate-400 hover:text-slate-200">Cancel</button>
                 </div>

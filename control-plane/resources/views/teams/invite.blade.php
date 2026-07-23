@@ -31,7 +31,7 @@
 
         <form method="POST" action="{{ route('teams.invite.accept', $member->invite_token) }}" class="flex items-center gap-3">
             @csrf
-            <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+            <button type="submit" class="btn-primary">
                 Accept invite
             </button>
             <a href="{{ route('teams.index') }}" class="text-sm text-slate-400 hover:text-slate-200">Cancel</a>

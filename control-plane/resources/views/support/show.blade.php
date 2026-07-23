@@ -48,7 +48,7 @@
             @csrf
             <label class="block text-xs font-medium text-slate-300" for="body">Reply</label>
             <textarea id="body" name="body" rows="5"
-                      class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-y"
+                      class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition resize-y"
                       placeholder="Add a message…">{{ old('body') }}</textarea>
             @error('body')
                 <p class="text-xs text-red-400">{{ $message }}</p>
@@ -66,7 +66,7 @@
                 @enderror
             </div>
             <button type="submit"
-                    class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                    class="btn-primary">
                 Send reply
             </button>
         </form>

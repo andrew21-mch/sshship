@@ -10,8 +10,8 @@
         </div>
         <form method="GET" action="{{ route('admin.support-canned.index') }}" class="flex gap-2 w-full sm:w-auto">
             <input name="q" value="{{ $q ?? '' }}" placeholder="Search…"
-                   class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
-            <button class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                   class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
+            <button class="btn-primary">
                 Search
             </button>
         </form>
@@ -25,17 +25,17 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1">Title</label>
                     <input name="title" value="{{ old('title') }}" required maxlength="128"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
                     @error('title')<p class="text-xs text-red-400 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-medium text-slate-300 mb-1">Body</label>
                     <textarea name="body" rows="6" required maxlength="50000"
-                              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-y">{{ old('body') }}</textarea>
+                              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition resize-y">{{ old('body') }}</textarea>
                     @error('body')<p class="text-xs text-red-400 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>
-            <button class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+            <button class="btn-primary">
                 Create
             </button>
         </form>

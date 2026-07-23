@@ -44,12 +44,18 @@
                     \App\Models\Deployment::STATUS_RUNNING => 'border-sky-500/40 bg-sky-500/10 text-sky-300',
                     default => 'border-slate-600/40 bg-slate-700/20 text-slate-300',
                 };
+                $statusLabel = match($deployment->status) {
+                    \App\Models\Deployment::STATUS_SUCCESS => 'Succeeded',
+                    \App\Models\Deployment::STATUS_FAILED  => 'Failed',
+                    \App\Models\Deployment::STATUS_RUNNING => 'Running',
+                    default => ucfirst((string) $deployment->status),
+                };
             @endphp
             <span id="status-badge" class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium {{ $statusClass }}">
                 @if ($deployment->status === \App\Models\Deployment::STATUS_RUNNING)
                     <span class="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse"></span>
                 @endif
-                <span>{{ ucfirst($deployment->status) }}</span>
+                <span>{{ $statusLabel }}</span>
             </span>
 
             {{-- Rollback button (only for git deploys that have a SHA) --}}

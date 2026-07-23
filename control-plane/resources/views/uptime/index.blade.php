@@ -16,7 +16,7 @@
             <p class="mt-1 text-sm text-slate-400">HTTP and TCP checks with incident history.</p>
         </div>
         <a href="{{ route('uptime.create') }}"
-           class="inline-flex items-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+           class="inline-flex items-center btn-primary">
             New check →
         </a>
     </div>

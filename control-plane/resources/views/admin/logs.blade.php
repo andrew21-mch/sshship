@@ -36,7 +36,7 @@
                     <input id="log-search" type="text" placeholder="Filter…"
                            class="w-full sm:w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200">
                 </div>
-                <button class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                <button class="btn-primary">
                     View
                 </button>
             </form>

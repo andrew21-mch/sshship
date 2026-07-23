@@ -7,7 +7,7 @@
 
 @section('content')
 @php
-    $inputClass = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition';
+    $inputClass = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition';
     $checkClass = 'h-4 w-4 rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500/50';
     $cardClass = 'rounded-xl border border-slate-800 bg-slate-900/60 p-6 space-y-5';
 
@@ -152,7 +152,7 @@
                     </p>
                 </div>
 
-                <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                <button type="submit" class="btn-primary">
                     Save account &amp; notifications
                 </button>
             </form>

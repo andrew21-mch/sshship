@@ -13,16 +13,16 @@
     <div class="relative mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 w-full">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 xl:gap-10 lg:items-stretch">
             <div class="lg:col-span-7 text-center lg:text-left min-w-0">
-                <div class="mb-4 sm:mb-5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-[11px] sm:text-xs text-emerald-300 gap-2"
+                <div class="mb-4 sm:mb-5 inline-flex items-center rounded-full border border-sky-500/25 bg-sky-500/10 px-4 py-1.5 text-[11px] sm:text-xs text-sky-200 gap-2"
                      data-motion-item>
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse"></span>
                     Deploy and monitor over SSH
                 </div>
 
                 <h1 class="mx-auto lg:mx-0 max-w-[22rem] sm:max-w-4xl lg:max-w-none font-display text-[2.05rem] leading-[1.12] sm:text-5xl sm:leading-[1.08] xl:text-6xl xl:leading-[1.06] font-bold tracking-tight text-slate-50"
                     data-motion-item>
                     Deploy to your VPS in minutes
-                    <span class="block sm:inline text-emerald-400"> without DevOps drama</span>
+                    <span class="block sm:inline text-sky-300"> without DevOps drama</span>
                 </h1>
 
                 <p class="mx-auto lg:mx-0 mt-5 sm:mt-7 max-w-[26rem] sm:max-w-2xl text-base sm:text-lg text-slate-400 leading-relaxed"
@@ -35,7 +35,7 @@
                      data-motion-item>
                     @auth
                         <a href="{{ route('dashboard') }}"
-                           class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
+                           class="btn-primary w-full sm:w-auto">
                             Go to dashboard
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
@@ -43,7 +43,7 @@
                         </a>
                     @else
                         <a href="{{ route('register') }}"
-                           class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
+                           class="btn-primary w-full sm:w-auto">
                             Get started free
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
@@ -58,7 +58,7 @@
             </div>
 
             <div class="lg:col-span-5 w-full max-w-lg mx-auto lg:max-w-none min-w-0 lg:flex lg:flex-col" data-motion-item>
-                <div class="rounded-2xl border border-slate-700/60 bg-slate-900/90 shadow-2xl shadow-emerald-500/[0.07] ring-1 ring-slate-700/40 overflow-hidden backdrop-blur-sm lg:flex-1 lg:flex lg:flex-col lg:min-h-0"
+                <div class="rounded-2xl border border-slate-700/60 bg-slate-900/90 shadow-xl shadow-black/40 ring-1 ring-slate-700/40 overflow-hidden backdrop-blur-sm lg:flex-1 lg:flex lg:flex-col lg:min-h-0"
                      data-home-hero-terminal
                      aria-hidden="true">
                     <div class="flex items-center gap-2 border-b border-slate-800 px-3 py-2.5">
@@ -74,8 +74,8 @@
                         </div>
                         <div class="shrink-0 mt-3 pt-3 border-t border-slate-800/80">
                             <div class="flex flex-wrap items-baseline gap-x-0.5 gap-y-0.5 font-mono text-[10px] sm:text-xs">
-                                <span class="text-indigo-400/90 shrink-0 select-none">user@prod</span><span class="text-slate-600 select-none">:</span><span class="text-sky-400/80 select-none">~</span><span class="text-slate-500 select-none">$ </span>
-                                <span data-terminal-cmd class="text-slate-200 break-all min-h-[1.15em]"></span><span data-terminal-cursor class="inline-block w-1.5 h-3.5 sm:h-4 bg-emerald-400/90 ml-0.5 rounded-sm animate-pulse shrink-0 align-middle" aria-hidden="true"></span>
+                                <span class="text-slate-400/90 shrink-0 select-none">user@prod</span><span class="text-slate-600 select-none">:</span><span class="text-sky-400/80 select-none">~</span><span class="text-slate-500 select-none">$ </span>
+                                <span data-terminal-cmd class="text-slate-200 break-all min-h-[1.15em]"></span><span data-terminal-cursor class="inline-block w-1.5 h-3.5 sm:h-4 bg-sky-400/90 ml-0.5 rounded-sm animate-pulse shrink-0 align-middle" aria-hidden="true"></span>
                             </div>
                         </div>
                     </div>
@@ -244,12 +244,12 @@
         <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
             @auth
                 <a href="{{ route('dashboard') }}"
-                   class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-8 py-3.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
+                   class="btn-primary">
                     Open dashboard
                 </a>
             @else
                 <a href="{{ route('register') }}"
-                   class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-8 py-3.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors glow-emerald">
+                   class="btn-primary">
                     Create your account
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />

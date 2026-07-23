@@ -24,7 +24,7 @@
             <div class="mt-8 flex flex-wrap items-center gap-3">
                 @auth
                     <a href="{{ route('vps-orders.create') }}"
-                       class="inline-flex items-center rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                       class="btn-primary">
                         Buy a Contabo VPS via sshship →
                     </a>
                     <a href="{{ route('vps-orders.index') }}"
@@ -33,7 +33,7 @@
                     </a>
                 @else
                     <a href="{{ route('login') }}"
-                       class="inline-flex items-center rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                       class="btn-primary">
                         Sign in to buy a VPS →
                     </a>
                 @endauth
@@ -61,12 +61,12 @@
                     @if($reseller && $isContabo)
                         @auth
                             <a href="{{ route('vps-orders.create') }}"
-                               class="inline-flex items-center rounded-lg bg-emerald-500 px-3 py-2 font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                               class="btn-primary-sm">
                                 Buy via sshship →
                             </a>
                         @else
                             <a href="{{ route('login') }}"
-                               class="inline-flex items-center rounded-lg bg-emerald-500 px-3 py-2 font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                               class="btn-primary-sm">
                                 Sign in to buy →
                             </a>
                         @endauth
@@ -76,7 +76,7 @@
                         </a>
                     @else
                         <a href="{{ $p['signup_url'] }}" target="_blank" rel="noopener noreferrer"
-                           class="inline-flex items-center rounded-lg bg-emerald-500 px-3 py-2 font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+                           class="btn-primary-sm">
                             Order / pricing →
                         </a>
                     @endif
@@ -172,7 +172,7 @@
 
     <div class="text-center">
         <a href="{{ route('register') }}"
-           class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
+           class="btn-primary">
             Create free account
         </a>
         @auth
