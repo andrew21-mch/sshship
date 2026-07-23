@@ -5,19 +5,19 @@
 
 @section('content')
 
-<section class="relative border-b border-slate-800">
-    <div class="absolute inset-0 grid-bg opacity-40"></div>
+<section class="relative border-b border-slate-800 overflow-hidden" data-motion-hero>
+    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
     <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
-        <p class="text-xs font-semibold text-emerald-400 uppercase tracking-widest mb-3">Bring your own server</p>
-        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight max-w-3xl">
+        <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Bring your own server</p>
+        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight max-w-3xl" data-motion-item>
             Where to buy a VPS
         </h1>
-        <p class="mt-4 text-lg text-slate-400 max-w-2xl leading-relaxed">
-            sshship does not sell infrastructure — you rent a Linux VPS, add our SSH key, and deploy.
+        <p class="mt-4 text-lg text-slate-400 max-w-2xl leading-relaxed" data-motion-item>
+            sshship does not sell infrastructure. You rent a Linux VPS, add our SSH key, and deploy.
             Below are <strong class="text-slate-300">example plans and prices</strong> grouped by provider so you can compare RAM, vCPU, and monthly cost.
         </p>
-        <p class="mt-4 text-sm text-slate-500 max-w-2xl">
-            Figures here are for comparison only. We are not affiliated with these providers unless stated elsewhere; pricing and specs change — always confirm on the provider’s site before you order.
+        <p class="mt-4 text-sm text-slate-500 max-w-2xl" data-motion-item>
+            Figures here are for comparison only. We are not affiliated with these providers unless stated elsewhere; pricing and specs change. Always confirm on the provider’s site before you order.
         </p>
 
         @if(\App\Support\VpsReseller::enabled())
@@ -161,7 +161,7 @@
         <h2 class="text-base font-semibold text-slate-200">What you need for sshship</h2>
         <ul class="list-disc list-inside space-y-2">
             <li>A <strong class="text-slate-300">64-bit Linux</strong> server (Ubuntu and Debian are common).</li>
-            <li><strong class="text-slate-300">SSH key</strong> access — we do not support password-only login.</li>
+            <li><strong class="text-slate-300">SSH key</strong> access, we do not support password-only login.</li>
             <li>Outbound internet from the VPS for Git, package managers, and (for upload deploys) reaching sshship signed URLs.</li>
         </ul>
         <p>

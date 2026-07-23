@@ -14,7 +14,7 @@
         $pageTitle = trim($baseTitle . ' – ' . config('app.name', 'sshship'), ' –');
         $pageDescription = $baseDescription !== ''
             ? $baseDescription
-            : 'sshship monitors your VPS and runs your deploys: metrics, alerts, logs, and Git or .zip pipelines — connect over SSH; your workloads stay on your servers.';
+            : 'sshship monitors your VPS and runs your deploys: metrics, alerts, logs, and Git or .zip pipelines. Connect over SSH; your workloads stay on your servers.';
         $canonical = $canonical ?? url()->current();
     @endphp
 
@@ -63,19 +63,20 @@
 
     {{-- Marketing navbar --}}
     <header class="fixed inset-x-0 top-0 z-50 border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-md">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="pointer-events-none absolute inset-0 blue-sprinkle opacity-80" aria-hidden="true"></div>
+        <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex h-14 items-center justify-between">
                 <a href="{{ route('home') }}" class="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-50">
                     <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-7 w-7">
-                    <span>sshship<span class="text-slate-400">.cloud</span></span>
+                    <span>sshship<span class="text-sky-400/80">.cloud</span></span>
                 </a>
 
                 <nav class="hidden md:flex items-center gap-6 text-sm text-slate-300">
-                    <a href="{{ route('features') }}" class="hover:text-slate-50 transition-colors">Features</a>
-                    <a href="{{ route('docs') }}" class="hover:text-slate-50 transition-colors">Docs</a>
-                    <a href="{{ route('pricing') }}" class="hover:text-slate-50 transition-colors">Pricing</a>
-                    <a href="{{ route('vps') }}" class="hover:text-slate-50 transition-colors">Get a VPS</a>
-                    <a href="{{ route('contact') }}" class="hover:text-slate-50 transition-colors">Contact</a>
+                    <a href="{{ route('features') }}" class="hover:text-sky-300 transition-colors">Features</a>
+                    <a href="{{ route('docs') }}" class="hover:text-sky-300 transition-colors">Docs</a>
+                    <a href="{{ route('pricing') }}" class="hover:text-sky-300 transition-colors">Pricing</a>
+                    <a href="{{ route('vps') }}" class="hover:text-sky-300 transition-colors">Get a VPS</a>
+                    <a href="{{ route('contact') }}" class="hover:text-sky-300 transition-colors">Contact</a>
                 </nav>
 
                 <div class="flex items-center gap-3 text-sm">
@@ -138,13 +139,13 @@
             <div class="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
                 <div class="flex items-center gap-2">
                     <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-5 w-5">
-                    <span>sshship<span class="text-slate-400">.cloud</span> — monitor &amp; deploy over SSH</span>
+                    <span>sshship<span class="text-sky-400/80">.cloud</span> · monitor &amp; deploy over SSH</span>
                 </div>
                 <nav class="flex gap-4">
-                    <a href="{{ route('features') }}" class="hover:text-slate-300 transition-colors">Features</a>
-                    <a href="{{ route('docs') }}" class="hover:text-slate-300 transition-colors">Docs</a>
-                    <a href="{{ route('pricing') }}" class="hover:text-slate-300 transition-colors">Pricing</a>
-                    <a href="{{ route('vps') }}" class="hover:text-slate-300 transition-colors">Get a VPS</a>
+                    <a href="{{ route('features') }}" class="hover:text-sky-300 transition-colors">Features</a>
+                    <a href="{{ route('docs') }}" class="hover:text-sky-300 transition-colors">Docs</a>
+                    <a href="{{ route('pricing') }}" class="hover:text-sky-300 transition-colors">Pricing</a>
+                    <a href="{{ route('vps') }}" class="hover:text-sky-300 transition-colors">Get a VPS</a>
                     <a href="{{ route('terms') }}" class="hover:text-slate-300 transition-colors">Terms</a>
                     <a href="{{ route('privacy') }}" class="hover:text-slate-300 transition-colors">Privacy</a>
                 </nav>

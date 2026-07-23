@@ -6,25 +6,26 @@
 @section('content')
 
 {{-- Hero (matches docs) --}}
-<div class="border-b border-slate-800 bg-slate-900/40">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mb-4">
+<section class="relative border-b border-slate-800 overflow-hidden" data-motion-hero>
+    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mb-4" data-motion-item>
             <span class="font-medium text-slate-200">Terms of Service</span>
             <span class="text-slate-600" aria-hidden="true">·</span>
             <a href="{{ route('privacy') }}" class="text-slate-500 hover:text-slate-300 transition-colors">Privacy Policy</a>
         </div>
-        <p class="text-xs font-semibold text-emerald-400 uppercase tracking-widest mb-3">Legal</p>
-        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
+        <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Legal</p>
+        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
             Terms of Service
         </h1>
-        <p class="mt-3 text-slate-400 max-w-xl leading-relaxed">
-            Rules for using <strong class="text-slate-200">sshship</strong> — the control plane that deploys to servers you control.
+        <p class="mt-3 text-slate-400 max-w-xl leading-relaxed" data-motion-item>
+            Rules for using <strong class="text-slate-200">sshship</strong>, the control plane that deploys to servers you control.
         </p>
-        <p class="mt-3 text-xs text-slate-500">
+        <p class="mt-3 text-xs text-slate-500" data-motion-item>
             Last updated <time datetime="{{ date('Y-m-d') }}">{{ date('F j, Y') }}</time>
         </p>
     </div>
-</div>
+</section>
 
 {{-- Two-column layout (matches docs) --}}
 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:grid lg:grid-cols-[240px_1fr] lg:gap-10">
@@ -125,7 +126,7 @@
             </p>
             <div class="rounded-xl border border-violet-500/20 bg-violet-500/5 px-4 py-3 text-xs text-violet-200/90">
                 <p class="leading-relaxed text-slate-400">
-                    <strong class="text-violet-300">Remember:</strong> treat keys like production credentials — rotate on suspicion of exposure.
+                    <strong class="text-violet-300">Remember:</strong> treat keys like production credentials. Rotate on suspicion of exposure.
                 </p>
             </div>
         </section>

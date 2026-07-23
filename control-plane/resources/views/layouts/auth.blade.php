@@ -11,10 +11,10 @@
         $baseTitle = $sectionTitle !== '' ? $sectionTitle : trim((string) ($title ?? ''));
         $baseDescription = $sectionDescription !== '' ? $sectionDescription : (string) ($description ?? '');
 
-        $pageTitle = trim($baseTitle . ' – ' . config('app.name', 'sshship'), ' –');
+        $pageTitle = trim($baseTitle . ' · ' . config('app.name', 'sshship'), ' ·');
         $pageDescription = $baseDescription !== ''
             ? $baseDescription
-            : 'sshship — monitor servers and deploy to your VPS. Sign in for metrics, alerts, and pipelines.';
+            : 'sshship monitors servers and deploys to your VPS. Sign in for metrics, alerts, and pipelines.';
         $canonical = $canonical ?? url()->current();
     @endphp
 
@@ -46,7 +46,7 @@
                 bottom: -6px;
                 height: 14px;
                 border-radius: 999px;
-                background: radial-gradient(closest-side, rgba(16,185,129,.45), rgba(16,185,129,0));
+                background: radial-gradient(closest-side, rgba(16,185,129,.45), rgba(56,189,248,.25), rgba(16,185,129,0));
                 filter: blur(1px);
                 animation: sshshipWave 3.4s ease-in-out infinite;
                 pointer-events: none;
@@ -60,67 +60,75 @@
 @include('partials.stackpilot-toast')
 @include('partials.global-loader')
 
-<div class="min-h-full grid lg:grid-cols-2">
+<div class="relative min-h-full flex items-stretch justify-center px-0 sm:px-4 lg:px-6 lg:py-8">
+    <div class="pointer-events-none absolute inset-0 blue-sprinkle" aria-hidden="true"></div>
 
-    {{-- Left panel - branding / illustration --}}
-    <div class="hidden lg:flex flex-col justify-between relative overflow-hidden bg-slate-900 border-r border-slate-800 p-12">
-        {{-- Grid bg --}}
-        <div class="absolute inset-0 grid-bg opacity-60"></div>
+    <div class="relative w-full max-w-7xl min-h-full lg:min-h-[calc(100vh-4rem)] grid lg:grid-cols-2 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-800/80 lg:bg-slate-950/80 lg:shadow-2xl lg:shadow-black/40"
+         data-motion-hero>
 
-        {{-- Glow blob --}}
-        <div class="pointer-events-none absolute -top-32 -left-20 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl"></div>
-        <div class="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl"></div>
+        {{-- Left panel: branding --}}
+        <div class="hidden lg:flex flex-col justify-between relative overflow-hidden border-r border-slate-800/80 p-10 xl:p-12">
+            @include('partials.marketing-hero-backdrop')
 
-        <div class="relative">
-            <a href="{{ route('home') }}" class="flex items-center gap-2 text-base font-semibold text-slate-50">
-                <span class="relative sshship-waves">
-                    <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-11 w-11 sshship-bob">
-                </span>
-                <span class="text-lg">sshship<span class="text-slate-400">.cloud</span></span>
-            </a>
-        </div>
+            <div class="relative" data-motion-item>
+                <a href="{{ route('home') }}" class="flex items-center gap-2 text-base font-semibold text-slate-50">
+                    <span class="relative sshship-waves">
+                        <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-11 w-11 sshship-bob">
+                    </span>
+                    <span class="text-lg">sshship<span class="text-sky-400/80">.cloud</span></span>
+                </a>
+            </div>
 
-        <div class="relative space-y-6">
-            <blockquote class="text-slate-300 text-lg font-medium leading-relaxed">
-                "Watch your VPS and ship from Git — metrics, alerts,<br>
-                and deploys in one dashboard."
-            </blockquote>
+            <div class="relative space-y-6" data-motion-item>
+                <blockquote class="text-slate-200 text-lg font-medium leading-relaxed">
+                    Watch your VPS and ship from Git.<br>
+                    <span class="text-slate-400">Metrics, alerts, and deploys in one dashboard.</span>
+                </blockquote>
 
-            <div class="space-y-3">
-                @foreach([
-                    ['Metrics, alerts, and logs for servers you connect', 'emerald'],
-                    ['SSH keys to your servers only — no passwords stored', 'emerald'],
-                    ['Credentials encrypted at rest in sshship', 'emerald'],
-                    ['Deploy from Git, Docker Compose, or .zip over SSH', 'emerald'],
-                ] as [$point, $color])
-                <div class="flex items-start gap-2.5 text-sm text-slate-300">
-                    <span class="mt-0.5 h-4 w-4 flex-shrink-0 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px]">✓</span>
-                    {{ $point }}
+                <div class="space-y-3">
+                    @foreach([
+                        ['Metrics, alerts, and logs for servers you connect', 'emerald'],
+                        ['SSH keys to your servers only. No passwords stored', 'sky'],
+                        ['Credentials encrypted at rest in sshship', 'blue'],
+                        ['Deploy from Git, Docker Compose, or .zip over SSH', 'emerald'],
+                    ] as [$point, $color])
+                    <div class="flex items-start gap-2.5 text-sm text-slate-300">
+                        <span class="mt-0.5 h-4 w-4 flex-shrink-0 rounded-full flex items-center justify-center text-[10px]
+                            @if($color === 'sky') bg-sky-500/20 text-sky-400
+                            @elseif($color === 'blue') bg-blue-500/20 text-blue-400
+                            @else bg-emerald-500/20 text-emerald-400 @endif">✓</span>
+                        {{ $point }}
+                    </div>
+                    @endforeach
                 </div>
-                @endforeach
+            </div>
+
+            <p class="relative text-xs text-slate-500" data-motion-item>
+                &copy; {{ date('Y') }} sshship.cloud · Monitor and deploy to the servers you control.
+            </p>
+        </div>
+
+        {{-- Right panel: form --}}
+        <div class="relative flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-14 xl:px-16 overflow-hidden">
+            <div class="pointer-events-none absolute inset-0 blue-sprinkle opacity-90" aria-hidden="true"></div>
+            <div class="pointer-events-none absolute inset-0 lg:hidden hero-photo hero-photo--soft"
+                 style="background-image: url('{{ asset('marketing/hero-bg.png') }}')"
+                 aria-hidden="true"></div>
+
+            <div class="relative mx-auto w-full max-w-sm" data-motion-item>
+                {{-- Mobile logo --}}
+                <div class="lg:hidden mb-8 flex items-center gap-2 text-base font-semibold">
+                    <span class="relative sshship-waves">
+                        <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-10 w-10 sshship-bob">
+                    </span>
+                    <span class="text-lg">sshship<span class="text-sky-400/80">.cloud</span></span>
+                </div>
+
+                @yield('content')
             </div>
         </div>
 
-        <p class="relative text-xs text-slate-500">
-            &copy; {{ date('Y') }} sshship.cloud · Monitor and deploy to the servers you control.
-        </p>
     </div>
-
-    {{-- Right panel - form --}}
-    <div class="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-16 xl:px-24">
-        <div class="mx-auto w-full max-w-sm">
-            {{-- Mobile logo --}}
-            <div class="lg:hidden mb-8 flex items-center gap-2 text-base font-semibold">
-                <span class="relative sshship-waves">
-                    <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-10 w-10 sshship-bob">
-                </span>
-                <span class="text-lg">sshship<span class="text-slate-400">.cloud</span></span>
-            </div>
-
-            @yield('content')
-        </div>
-    </div>
-
 </div>
 
 </body>

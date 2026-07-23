@@ -7,7 +7,7 @@
 
 <div class="space-y-2 mb-8">
     <h1 class="text-2xl font-bold text-slate-50">Welcome back</h1>
-    <p class="text-sm text-slate-400">Sign in to your sshship account.</p>
+    <p class="text-sm text-slate-400">Sign in to monitor servers and ship deploys.</p>
 </div>
 
 @if (session('status'))
@@ -21,7 +21,7 @@
 
     <div class="space-y-2">
         <a href="{{ route('oauth.redirect', ['provider' => 'google']) }}"
-           class="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-slate-800 transition-colors">
+           class="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900/70 backdrop-blur-sm px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-slate-800 hover:border-sky-500/30 transition-colors">
             <svg class="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303C33.654 32.657 29.225 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.045 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917Z"/>
                 <path fill="#FF3D00" d="M6.306 14.691 12.88 19.51C14.654 15.108 18.964 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.045 6.053 29.268 4 24 4c-7.682 0-14.362 4.338-17.694 10.691Z"/>
@@ -31,7 +31,7 @@
             Continue with Google
         </a>
         <a href="{{ route('oauth.redirect', ['provider' => 'github']) }}"
-           class="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-slate-800 transition-colors">
+           class="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900/70 backdrop-blur-sm px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-slate-800 hover:border-sky-500/30 transition-colors">
             <svg class="h-4 w-4" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
                 <path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.18.55-.38v-1.34c-2.25.49-2.72-1.08-2.72-1.08-.36-.93-.9-1.18-.9-1.18-.74-.5.06-.49.06-.49.82.06 1.25.85 1.25.85.73 1.25 1.9.89 2.37.68.07-.53.29-.89.53-1.1-1.8-.2-3.7-.9-3.7-4a3.1 3.1 0 0 1 .83-2.15c-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.52.57.83 1.3.83 2.15 0 3.1-1.9 3.8-3.72 4 .3.25.56.75.56 1.5v2.22c0 .2.15.45.56.38A8 8 0 0 0 8 .2Z"/>
             </svg>

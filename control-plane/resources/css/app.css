@@ -22,9 +22,52 @@
 @layer utilities {
     .grid-bg {
         background-image:
-            linear-gradient(rgba(148 163 184 / 0.1) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(99 102 241 / 0.12) 1px, transparent 1px);
-        background-size: 40px 40px;
+            linear-gradient(rgba(148 163 184 / 0.08) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(16 185 129 / 0.07) 1px, transparent 1px);
+        background-size: 48px 48px;
+    }
+
+    .hero-atmosphere {
+        background:
+            radial-gradient(ellipse 90% 70% at 50% -10%, rgba(16, 185, 129, 0.16), transparent 55%),
+            radial-gradient(ellipse 55% 50% at 88% 28%, rgba(56, 189, 248, 0.14), transparent 52%),
+            radial-gradient(ellipse 45% 40% at 8% 70%, rgba(37, 99, 235, 0.1), transparent 48%),
+            radial-gradient(ellipse 40% 35% at 70% 80%, rgba(14, 165, 233, 0.08), transparent 50%),
+            linear-gradient(180deg, rgb(2 6 23) 0%, rgb(15 23 42) 55%, rgb(2 6 23) 100%);
+    }
+
+    .hero-photo {
+        background-position: center 35%;
+        background-size: cover;
+        background-repeat: no-repeat;
+        opacity: 0.38;
+        mix-blend-mode: luminosity;
+        filter: saturate(0.85) contrast(1.05);
+        mask-image: linear-gradient(180deg, black 0%, black 55%, transparent 100%);
+        -webkit-mask-image: linear-gradient(180deg, black 0%, black 55%, transparent 100%);
+    }
+
+    .hero-photo--soft {
+        opacity: 0.26;
+    }
+
+    .hero-noise {
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+        background-repeat: repeat;
+        background-size: 180px 180px;
+        opacity: 0.035;
+        mix-blend-mode: overlay;
+    }
+
+    .hero-grid-fade {
+        mask-image: radial-gradient(ellipse 75% 65% at 50% 30%, black 20%, transparent 75%);
+        -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 30%, black 20%, transparent 75%);
+    }
+
+    .blue-sprinkle {
+        background:
+            radial-gradient(ellipse 60% 40% at 100% 0%, rgba(56, 189, 248, 0.08), transparent 55%),
+            radial-gradient(ellipse 40% 30% at 0% 100%, rgba(37, 99, 235, 0.06), transparent 50%);
     }
 
     .glow-emerald {
@@ -41,6 +84,12 @@
     .card-hover:hover {
         transform: translateY(-2px);
         box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.6);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .hero-atmosphere [data-motion-orb] {
+            animation: none !important;
+        }
     }
 
     /* Global toast (window.showToast) — classes referenced from partials/stackpilot-toast.blade.php */

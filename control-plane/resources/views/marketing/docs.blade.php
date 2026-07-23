@@ -6,19 +6,20 @@
 @section('content')
 
 {{-- Docs hero --}}
-<div class="border-b border-slate-800 bg-slate-900/40">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-        <p class="text-xs font-semibold text-emerald-400 uppercase tracking-widest mb-3">Documentation</p>
-        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
+<section class="relative border-b border-slate-800 overflow-hidden" data-motion-hero>
+    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
+        <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Documentation</p>
+        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
             Monitor and deploy in minutes
         </h1>
-        <p class="mt-3 text-slate-400 max-w-xl">
+        <p class="mt-3 text-slate-400 max-w-xl" data-motion-item>
             Connect your VPS for metrics and alerts, point sshship at your Git repo or upload a
             <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">.zip</code>,
-            and deploy with one click — or automatically on every push.
+            and deploy with one click, or automatically on every push.
         </p>
     </div>
-</div>
+</section>
 
 {{-- Two-column docs layout --}}
 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:grid lg:grid-cols-[240px_1fr] lg:gap-10">
@@ -76,16 +77,16 @@
                 <h2 class="text-xl font-bold text-slate-50">Quick start</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-6">
-                sshship is a <strong class="text-slate-200">hosted platform</strong> — you don’t install our app on your VPS.
+                sshship is a <strong class="text-slate-200">hosted platform</strong>. You don’t install our app on your VPS.
                 Sign up, add your server keys, and deploy. The product (dashboard, API, queue, billing) runs with us; your apps run on the servers you connect.
             </p>
 
             <ol class="space-y-5">
                 @foreach([
-                    ['Create an account',      'emerald', 'Sign up for an account. The Free plan gives you 1 server and 3 projects — no credit card required.'],
+                    ['Create an account',      'emerald', 'Sign up for an account. The Free plan gives you 1 server and 3 projects, no credit card required.'],
                     ['Add your VPS',           'sky',     'Go to Servers → Add server. Paste your SSH private key (PEM format). sshship encrypts it immediately and never logs it. Use Test SSH to verify connectivity.'],
                     ['Create a project',       'violet',  'Go to Projects → Create project. Choose a server, deploy path (e.g. /var/www/my-app), and deployment type (Git or .zip upload).'],
-                    ['Set build commands',     'amber',   'Add the shell commands that prepare your app — npm install, composer install, etc. Each command runs in order under set -euo pipefail.'],
+                    ['Set build commands',     'amber',   'Add the shell commands that prepare your app, npm install, composer install, etc. Each command runs in order under set -euo pipefail.'],
                     ['Deploy',                 'rose',    'Click Deploy now from the project page. Watch the live log stream as sshship clones your repo, runs your commands, and restarts your process.'],
                 ] as $i => [$step, $color, $desc])
                 <li class="flex items-start gap-4">
@@ -109,7 +110,7 @@
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
                 sshship is the <strong class="text-slate-200">main platform</strong> you log into; your VPS is where the app runs.
-                We connect using SSH key authentication only — no passwords.
+                We connect using SSH key authentication only. No passwords.
                 You use a key pair where the <strong class="text-slate-200">private key</strong> is saved in your sshship account
                 and the <strong class="text-slate-200">public key</strong> is in <code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/authorized_keys</code> on your VPS.
             </p>
@@ -118,7 +119,7 @@
                 <p class="font-semibold text-sky-300">What happens to my SSH keys?</p>
                 <p class="text-slate-400 leading-relaxed">
                     They are stored <strong class="text-slate-200">encrypted at rest</strong> in sshship (per-account, isolated from other customers).
-                    They are <strong class="text-slate-200">decrypted only inside our systems</strong> when you trigger a deploy, test SSH, terminal, metrics, or similar — then passed to our execution layer over a private channel to open an
+                    They are <strong class="text-slate-200">decrypted only inside our systems</strong> when you trigger a deploy, test SSH, terminal, metrics, or similar, then passed to our execution layer over a private channel to open an
                     <strong class="text-slate-200">outbound SSH session to your server’s IP</strong>.
                     They are <strong class="text-slate-200">not</strong> exposed in deploy logs, <strong class="text-slate-200">not</strong> reusable by other accounts, and you can rotate or delete them anytime from the dashboard.
                     This is the same trust model as any hosted CI/CD or server panel: the platform holds secrets so it can act on your infrastructure when you ask it to.
@@ -144,7 +145,7 @@
                     <p><strong class="font-semibold">Key requirements:</strong></p>
                     <ul class="list-disc list-inside space-y-0.5 text-amber-200/80">
                         <li>PEM format (starts with <code>-----BEGIN ... PRIVATE KEY-----</code>)</li>
-                        <li>No passphrase — sshship cannot decrypt passphrase-protected keys</li>
+                        <li>No passphrase. sshship cannot decrypt passphrase-protected keys</li>
                         <li>RSA, Ed25519, and ECDSA are all supported</li>
                     </ul>
                 </div>
@@ -169,16 +170,16 @@
                 <h2 class="text-xl font-bold text-slate-50">Servers</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
-                A "server" is any Linux VPS you want to deploy to — Hetzner, DigitalOcean, Vultr, Contabo, or your own hardware.
+                A "server" is any Linux VPS you want to deploy to: Hetzner, DigitalOcean, Vultr, Contabo, or your own hardware.
                 sshship connects via SSH to run your deployment pipeline.
             </p>
             <div class="space-y-2">
                 @foreach([
                     ['Host',            'IP address or hostname of the VPS.'],
-                    ['Port',            'SSH port — defaults to 22.'],
+                    ['Port',            'SSH port. Defaults to 22.'],
                     ['SSH user',        'The remote user (e.g. deploy, ubuntu, root). Use a dedicated deploy user for best security.'],
                     ['SSH private key', 'Paste the full PEM-encoded private key. Encrypted with AES-256 on save. Never logged or exposed.'],
-                    ['Label',           'A friendly name — shown in the dashboard. E.g. "Production EU", "Staging".'],
+                    ['Label',           'A friendly name shown in the dashboard. E.g. "Production EU", "Staging".'],
                 ] as [$field, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
                     <code class="flex-shrink-0 text-xs text-violet-300 w-32 mt-0.5">{{ $field }}</code>
@@ -207,11 +208,11 @@
                 @foreach([
                     ['Name',            'A human-readable identifier.'],
                     ['Server',          'Which VPS to deploy to.'],
-                    ['Deploy path',     'Absolute path on the VPS where code is placed — e.g. /var/www/my-app or /opt/apps/api.'],
+                    ['Deploy path',     'Absolute path on the VPS where code is placed, e.g. /var/www/my-app or /opt/apps/api.'],
                     ['Type',            'git or upload. Determines where code comes from.'],
                     ['Build commands',  'Shell commands run after code is prepared. See the Build commands section.'],
                     ['NGINX',           'Optional: let sshship write an NGINX vhost config and optionally obtain an SSL certificate via Certbot.'],
-                    ['Process restart', 'Optional: a command to restart your app after deploy — e.g. systemctl restart my-app or pm2 restart all.'],
+                    ['Process restart', 'Optional: a command to restart your app after deploy, e.g. systemctl restart my-app or pm2 restart all.'],
                 ] as [$field, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
                     <code class="flex-shrink-0 text-xs text-amber-300 w-36 mt-0.5">{{ $field }}</code>
@@ -247,7 +248,7 @@
                 </div>
 
                 <div>
-                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Private repos — SSH deploy key</p>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Private repos, SSH deploy key</p>
                     <p class="text-xs text-slate-400 leading-relaxed mb-3">
                         For private repositories, generate a separate key pair for the deploy key:
                     </p>
@@ -259,7 +260,7 @@
                         <em>SSH deploy key</em> field in sshship.<br>
                         Add the <strong class="text-slate-200">public key</strong> (<code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/repo_deploy.pub</code>) as a read-only
                         <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys" class="text-emerald-400 hover:text-emerald-300" target="_blank">Deploy Key on GitHub</a>
-                        or GitLab. The key is encrypted at rest and injected only at deploy time — never logged.
+                        or GitLab. The key is encrypted at rest and injected only at deploy time. Never logged.
                     </p>
                 </div>
             </div>
@@ -281,7 +282,7 @@
             <ol class="space-y-4">
                 @foreach([
                     ['Upload',      'Drop or select your .zip from the project page. Max 100 MB.'],
-                    ['Secure store','The archive is stored privately — not publicly accessible.'],
+                    ['Secure store','The archive is stored privately, not publicly accessible.'],
                     ['Deploy',      'Click Deploy now. sshship transfers the archive to your VPS and extracts it into the deploy path.'],
                     ['Build',       'Your build commands run as normal after extraction.'],
                 ] as $i => [$step, $desc])
@@ -313,7 +314,7 @@
                 @foreach([
                     ['Laravel / PHP', 'violet', "composer install --no-dev --optimize-autoloader\nphp artisan migrate --force\nphp artisan config:cache\nphp artisan route:cache\nphp artisan view:cache"],
                     ['Node.js / Next.js', 'sky', "npm ci\nnpm run build"],
-                    ['Static HTML / plain site', 'emerald', "# No build needed — files are served as-is\necho \"Deployed!\""],
+                    ['Static HTML / plain site', 'emerald', "# No build needed. Files are served as-is\necho \"Deployed!\""],
                     ['Python / Django', 'amber', "pip install -r requirements.txt\npython manage.py migrate --noinput\npython manage.py collectstatic --noinput"],
                     ['Docker Compose (Starter+)', 'teal', "docker compose pull\ndocker compose up --build -d\ndocker compose exec app php artisan migrate --force"],
                 ] as [$label, $color, $code])
@@ -341,14 +342,14 @@
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
                 Git projects automatically get a webhook URL. Add it to GitHub or GitLab so every push to your branch
-                triggers a deploy automatically — no manual action needed.
+                triggers a deploy automatically. No manual action needed.
             </p>
             <div class="space-y-4">
                 <div class="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-4 space-y-3 text-xs">
                     @foreach([
                         ['Payload URL',   'Shown on your project page. Looks like: https://your-domain.com/api/v1/webhooks/github/{project-id}'],
                         ['Content type',  'application/json'],
-                        ['Secret',        'Shown once at project creation — copy it immediately. Used to verify HMAC-SHA256 signatures from GitHub/GitLab.'],
+                        ['Secret',        'Shown once at project creation. Copy it immediately. Used to verify HMAC-SHA256 signatures from GitHub/GitLab.'],
                         ['Events',        'Just the Push event is needed.'],
                     ] as [$key, $val])
                     <div class="flex gap-4">
@@ -373,16 +374,16 @@
                 <h2 class="text-xl font-bold text-slate-50">Environments <span class="ml-2 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5">Pro</span></h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
-                Environments let you maintain separate configurations for the same project — for example
+                Environments let you maintain separate configurations for the same project. For example
                 <strong class="text-slate-200">staging</strong> (deploy on every push) and
                 <strong class="text-slate-200">production</strong> (deploy manually or on a release tag).
             </p>
             <div class="space-y-2">
                 @foreach([
-                    ['Branch',       'Each environment can track a different branch — e.g. main → production, develop → staging.'],
-                    ['Server',       'Each environment deploys to a different server — or the same one at a different path.'],
-                    ['Env variables','Each environment gets its own variables; on deploy we write them into your application’s environment file on the server before build commands run (many PHP frameworks use a .env file there — not sshship’s settings).'],
-                    ['Deploy path',  'Different path per environment — e.g. /var/www/my-app-staging vs /var/www/my-app.'],
+                    ['Branch',       'Each environment can track a different branch, e.g. main → production, develop → staging.'],
+                    ['Server',       'Each environment deploys to a different server, or the same one at a different path.'],
+                    ['Env variables','Each environment gets its own variables; on deploy we write them into your application’s environment file on the server before build commands run (many PHP frameworks use a .env file there, not sshship’s settings).'],
+                    ['Deploy path',  'Different path per environment, e.g. /var/www/my-app-staging vs /var/www/my-app.'],
                 ] as [$field, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
                     <code class="flex-shrink-0 text-xs text-teal-300 w-32 mt-0.5">{{ $field }}</code>
@@ -410,7 +411,7 @@
                 @foreach([
                     ['Server metrics', 'CPU, RAM, disk, swap, load, plus I/O metrics (network RX/TX, disk read/write, CPU iowait/steal).'],
                     ['Alerts', 'Threshold and windowed alert rules. Alerts can notify via in-app + email + Slack/Discord.'],
-                    ['Docker & systemd (Pro+)', 'Container and service lists, journal/logs, live streams — on the server page when your plan includes it.'],
+                    ['Docker & systemd (Pro+)', 'Container and service lists, journal/logs, live streams, on the server page when your plan includes it.'],
                     ['Infra health notifications (Pro+)', 'Container and systemd failure digests are grouped per account email to reduce spam.'],
                 ] as [$label, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">

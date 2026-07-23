@@ -702,4 +702,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.querySelector('[data-home-hero-terminal]')) {
         import('./home-hero-terminal.js');
     }
+
+    if (document.querySelector('[data-motion-hero], [data-motion-section]')) {
+        import('./marketing-home.js');
+    }
 });

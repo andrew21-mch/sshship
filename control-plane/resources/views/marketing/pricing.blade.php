@@ -5,31 +5,32 @@
 
 @section('content')
 
-<section class="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 overflow-x-hidden"
+<section class="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 overflow-hidden"
          data-pricing-page
          data-billing-scope
          data-billing-default-mode="monthly"
-         data-billing-plan-codes="starter,pro,business">
-    <div class="absolute inset-0 grid-bg opacity-40"></div>
-    <div class="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-emerald-500/5 to-transparent"></div>
+         data-billing-plan-codes="starter,pro,business"
+         data-motion-hero>
+    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
 
     <div class="relative mx-auto max-w-7xl">
 
         {{-- Header --}}
         <div class="text-center mb-12 sm:mb-16">
-            <div class="mb-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-700 bg-slate-800/60 px-4 py-1.5 text-xs text-slate-300">
-                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div class="mb-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-700 bg-slate-800/60 px-4 py-1.5 text-xs text-slate-300"
+                 data-motion-item>
+                <span class="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse"></span>
                 Free forever tier · No credit card required
                 <span class="text-slate-600">·</span>
                 <span id="currency-badge" class="text-slate-400">Prices in USD</span>
             </div>
-            <h1 class="text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight">
+            <h1 class="text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight" data-motion-item>
                 Start free.<br class="hidden sm:block">
                 <span class="text-emerald-400">Grow when you're ready.</span>
             </h1>
-            <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto">
+            <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto" data-motion-item>
                 Deploy to your own VPS on every plan; <strong class="text-slate-300 font-medium">metrics and alerts from Starter up</strong>.
-                You only pay for your servers — not ours.
+                You only pay for your servers, not ours.
             </p>
 
             {{-- Billing toggle --}}
@@ -309,15 +310,15 @@
             <div class="space-y-3">
                 @foreach([
                     ['Do I need to provide my own servers?',
-                     'Yes. sshship connects to VPS servers you already own or rent (Hetzner €3/mo, DigitalOcean, Vultr, Contabo, etc.) via SSH. We are the deployment tool — not the hosting provider.'],
+                     'Yes. sshship connects to VPS servers you already own or rent (Hetzner €3/mo, DigitalOcean, Vultr, Contabo, etc.) via SSH. We are the deployment tool, not the hosting provider.'],
                     ['What is the Free plan actually limited to?',
                      '1 server, 3 projects, 50 deployments per month. Enough to deploy a personal project or run a demo. Core features like Git deploys, SSL, and NGINX are fully included.'],
                     ['How does local / purchasing-power pricing work?',
-                     'At checkout, pricing is automatically adjusted based on your billing address — not your IP address. This means using a VPN has no effect on what you actually pay: the price is always tied to where your payment method is registered. We accept cards, Paystack, Flutterwave, and mobile money, so no international card is required.'],
+                     'At checkout, pricing is automatically adjusted based on your billing address, not your IP address. This means using a VPN has no effect on what you actually pay: the price is always tied to where your payment method is registered. We accept cards, Paystack, Flutterwave, and mobile money, so no international card is required.'],
                     ['I am using a VPN. Will I see the wrong price?',
-                     'Possibly — the price preview on this page uses your IP to make an educated guess, but the final price at checkout is always determined by your billing address and payment method. So even if this page shows a USD price, you will see your local price when you actually check out.'],
+                     'Possibly. The price preview on this page uses your IP to make an educated guess, but the final price at checkout is always determined by your billing address and payment method. So even if this page shows a USD price, you will see your local price when you actually check out.'],
                     ['Is sshship hosted?',
-                     'Yes. We run the app and execution layer. You add your own VPS over SSH — we never replace your hosting provider.'],
+                     'Yes. We run the app and execution layer. You add your own VPS over SSH. We never replace your hosting provider.'],
                     ['What happens when I exceed the Free plan limits?',
                      'You will be notified and given the option to upgrade. We do not delete your data or cut off in-progress deployments.'],
                     ['What happens if I cancel?',

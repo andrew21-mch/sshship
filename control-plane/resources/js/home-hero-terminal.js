@@ -20,12 +20,12 @@ const SCENES = [
             'mem_pct         41%      ok',
             'disk_root_pct   67%      warn',
             'load_1m         0.42     ok',
-            '  snapshot saved — next run in 60s',
+            '  snapshot saved · next run in 60s',
         ],
         streamMs: 42,
     },
     {
-        cmd: 'curl -sS --max-time 3 https://api.example.com/health | jq .',
+        cmd: 'curl -sS --max-time 3 https://checkout-api.local/health | jq .',
         out: ['{', '  "status": "ok",', '  "latency_ms": 4,', '  "db": "up"', '}'],
         streamMs: 50,
     },
@@ -88,9 +88,9 @@ const SCENES = [
     {
         cmd: 'tail -n 3 /var/log/app/laravel.log',
         out: [
-            '[2026-04-10 14:31:02] production.INFO: queue worker heartbeat',
-            '[2026-04-10 14:31:45] production.INFO: job metrics: ok',
-            '[2026-04-10 14:31:58] production.WARNING: slow query 480ms',
+            '[2026-07-17 14:31:02] production.INFO: queue worker heartbeat',
+            '[2026-07-17 14:31:45] production.INFO: job metrics: ok',
+            '[2026-07-17 14:31:58] production.WARNING: slow query 480ms',
         ],
         streamMs: 48,
     },
@@ -177,7 +177,7 @@ function run() {
             cursorEl?.classList.add('hidden');
             const boot = document.createElement('div');
             boot.className = 'text-slate-600 text-[0.6rem] mb-2';
-            boot.textContent = 'Linux prod-01 — ssh session';
+            boot.textContent = 'Linux prod-01 · ssh session';
             historyEl.appendChild(boot);
             appendPromptCommand(SCENES[0].cmd);
             const pre = document.createElement('pre');
@@ -192,7 +192,7 @@ function run() {
         const boot = document.createElement('div');
         boot.className = 'text-slate-600 text-[0.6rem] sm:text-[0.65rem] space-y-0.5 mb-2';
         boot.innerHTML =
-            '<div>Linux prod-01 6.8.0 — tty1</div><div>Last login: Fri Apr 10 14:28:02 UTC 2026 from 10.0.0.1</div>';
+            '<div>Linux prod-01 6.8.0 · tty1</div><div>Last login: Fri Jul 17 14:28:02 UTC 2026 from 10.0.0.1</div>';
         historyEl.appendChild(boot);
         scrollToBottom();
 
