@@ -93,7 +93,7 @@
                 </div>
             </div>
             <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
+                <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-800 text-left text-slate-400">
                             <th class="px-4 py-3 font-medium">Plan / type</th>
@@ -130,7 +130,7 @@
     @endforeach
 
     <div class="rounded-xl border border-slate-800 overflow-hidden">
-        <table class="min-w-full text-sm">
+        <table class="w-full text-sm">
             <thead>
                 <tr class="border-b border-slate-800 bg-slate-900/80 text-left">
                     <th class="px-4 py-3 font-semibold text-slate-300">Other providers (API)</th>

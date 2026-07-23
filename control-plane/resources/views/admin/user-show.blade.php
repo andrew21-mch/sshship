@@ -2,7 +2,7 @@
 @section('title', 'Admin – ' . $user->name)
 
 @section('content')
-<div class="max-w-3xl mx-auto space-y-6">
+<div class="w-full max-w-3xl space-y-6">
 
     <div class="flex items-center justify-between flex-wrap gap-3">
         <div>

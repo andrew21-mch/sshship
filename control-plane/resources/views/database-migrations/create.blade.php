@@ -4,7 +4,7 @@
 @section('description', 'Migrate a database between servers.')
 
 @section('content')
-<div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10">
+<div class="w-full max-w-3xl space-y-6">
     <div class="mb-6">
         <a href="{{ route('db-migrations.index') }}" class="text-sm text-slate-400 hover:text-slate-200">← Back</a>
         <h1 class="mt-2 text-2xl font-bold text-slate-50">New database migration</h1>

@@ -40,7 +40,7 @@
     $pretty = json_encode($payload, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
 @endphp
 
-<div class="max-w-6xl mx-auto space-y-6">
+<div class="w-full space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Compliance scan #{{ $scan->id }}</h1>

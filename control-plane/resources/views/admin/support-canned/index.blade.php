@@ -2,7 +2,7 @@
 @section('title', 'Canned replies')
 
 @section('content')
-<div class="w-full max-w-5xl mx-auto space-y-6">
+<div class="w-full space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Canned replies</h1>

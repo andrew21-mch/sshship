@@ -4,7 +4,7 @@
 @section('description', 'Migration history and logs for '.$project->name.'.')
 
 @section('content')
-<div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
+<div class="w-full space-y-6">
     <div class="mb-6 flex items-start justify-between gap-4">
         <div>
             <a href="{{ route('projects.show', $project) }}" class="text-sm text-slate-400 hover:text-slate-200">← Back to project</a>

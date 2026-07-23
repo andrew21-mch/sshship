@@ -498,7 +498,7 @@
                 <p>  -H "Content-Type: application/json"</p>
             </div>
             <div class="overflow-x-auto rounded-xl border border-slate-800">
-                <table class="min-w-full text-xs">
+                <table class="w-full text-xs">
                     <thead class="border-b border-slate-800">
                         <tr>
                             <th class="px-4 py-3 text-left font-semibold text-slate-400 bg-slate-900/60">Endpoint</th>
@@ -542,7 +542,7 @@
                 Higher plans unlock more servers and advanced features.
             </p>
             <div class="overflow-x-auto rounded-xl border border-slate-800">
-                <table class="min-w-full text-xs">
+                <table class="w-full text-xs">
                     <thead class="border-b border-slate-800">
                         <tr>
                             <th class="px-4 py-3 text-left font-medium text-slate-400 bg-slate-900/60 w-1/3">Feature</th>

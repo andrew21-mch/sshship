@@ -6,7 +6,7 @@
 @endsection
 
 @section('content')
-<div class="w-full space-y-5">
+<div class="w-full space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Audit log</h1>

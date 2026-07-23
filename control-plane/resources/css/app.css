@@ -93,6 +93,19 @@
         @apply rounded-xl border border-slate-800 bg-slate-900/50;
     }
 
+    /* List/table pages: full main-column width (avoid per-page max-w-* inconsistency) */
+    .page {
+        @apply w-full space-y-6;
+    }
+
+    /* Tables stretch to panel / section width instead of shrinking to content */
+    .panel > table,
+    .panel > .overflow-x-auto > table,
+    main .overflow-hidden > table,
+    main table.min-w-full {
+        width: 100%;
+    }
+
     .font-display {
         font-family: var(--font-display);
         letter-spacing: -0.02em;

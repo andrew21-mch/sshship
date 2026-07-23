@@ -82,7 +82,7 @@
                 </div>
             @else
                 <div class="overflow-x-auto flex-1">
-                    <table class="min-w-full text-sm">
+                    <table class="w-full text-sm">
                         <thead>
                             <tr class="border-b border-slate-800 text-[11px] text-slate-500 uppercase tracking-wider">
                                 <th class="px-5 py-3 text-left">#</th>

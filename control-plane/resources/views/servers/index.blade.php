@@ -40,7 +40,7 @@
         ])
     @else
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
-            <table class="min-w-full text-sm">
+            <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-slate-800 text-xs text-slate-500">
                         <th class="px-5 py-3 text-left font-medium">Name</th>

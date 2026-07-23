@@ -10,7 +10,7 @@
         $counts = $counts ?? ['error' => 0, 'warn' => 0, 'info' => 0, 'debug' => 0, 'other' => 0];
         $entries = $entries ?? [];
     @endphp
-    <div class="max-w-6xl mx-auto">
+    <div class="w-full space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
             <div>
                 <h1 class="text-2xl font-semibold text-slate-50">Logs</h1>

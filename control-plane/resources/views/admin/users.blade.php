@@ -2,7 +2,7 @@
 @section('title', 'Admin – Users')
 
 @section('content')
-<div class="space-y-5">
+<div class="w-full space-y-6">
 
     <div class="flex items-center justify-between flex-wrap gap-3">
         <div>
@@ -36,7 +36,7 @@
     {{-- Table --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table class="w-full text-sm">
                 <thead class="border-b border-slate-800 bg-slate-900/80">
                     <tr>
                         <th class="px-5 py-3 text-left text-xs font-semibold text-slate-400">User</th>

@@ -3,7 +3,7 @@
 @section('title', 'VPS Orders')
 
 @section('content')
-<div class="max-w-5xl">
+<div class="w-full space-y-6">
     <div class="flex items-start justify-between gap-4">
         <div>
             <h1 class="text-2xl font-semibold text-slate-100">VPS orders</h1>
@@ -18,7 +18,7 @@
     </div>
 
     <div class="mt-6 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/40">
-        <table class="min-w-full text-sm">
+        <table class="w-full text-sm">
             <thead class="bg-slate-900/70 border-b border-slate-800">
                 <tr class="text-left text-slate-400">
                     <th class="px-4 py-3 font-medium">Order</th>

@@ -12,7 +12,7 @@
 @endsection
 
 @section('content')
-<div class="w-full space-y-5">
+<div class="w-full space-y-6">
     <div>
         <h1 class="text-xl font-semibold text-slate-50">Teams</h1>
         <p class="mt-1 text-sm text-slate-400">Collaborate with others by sharing servers and projects inside a team.</p>

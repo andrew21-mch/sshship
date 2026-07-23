@@ -2,7 +2,7 @@
 @section('title', 'Billing')
 
 @section('content')
-<div class="max-w-3xl mx-auto space-y-6">
+<div class="w-full space-y-6">
 
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>

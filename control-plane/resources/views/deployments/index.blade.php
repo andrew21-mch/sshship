@@ -6,7 +6,7 @@
 @endsection
 
 @section('content')
-<div class="w-full space-y-5">
+<div class="w-full space-y-6">
     <div>
         <h1 class="text-xl font-semibold text-slate-50">All deployments</h1>
         <p class="mt-1 text-sm text-slate-400">Every deployment across all your projects.</p>
