@@ -1,6 +1,7 @@
-<header class="flex h-14 flex-shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900/50 px-4 lg:px-8">
+<header class="relative flex h-14 flex-shrink-0 items-center justify-between border-b border-slate-800/80 bg-slate-900/40 px-4 lg:px-8 backdrop-blur-sm">
+    <div class="pointer-events-none absolute inset-0 blue-sprinkle opacity-50" aria-hidden="true"></div>
     {{-- Breadcrumb / page name --}}
-    <div class="flex items-center gap-2 text-sm text-slate-400">
+    <div class="relative flex items-center gap-2 text-sm text-slate-400">
         @yield('breadcrumb')
         @if (!View::hasSection('breadcrumb'))
             <span class="capitalize">{{ str_replace(['.', '-', '_'], [' · ', ' ', ' '], request()->route()->getName() ?? 'Dashboard') }}</span>
@@ -8,7 +9,7 @@
     </div>
 
     {{-- Right actions --}}
-    <div class="flex items-center gap-3">
+    <div class="relative flex items-center gap-3">
         @yield('topbar-actions')
 
         {{-- Notification bell --}}

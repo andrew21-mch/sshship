@@ -9,7 +9,7 @@
     <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-500/40 to-transparent"></div>
 
     <div class="relative">
-    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-50" data-motion-item>Contact & support</h1>
+    <h1 class="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-50" data-motion-item>Contact & support</h1>
     <p class="mt-4 text-slate-400 leading-relaxed" data-motion-item>
         Questions about billing, deployments, or your servers? We are here to help.
     </p>

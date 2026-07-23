@@ -15,7 +15,7 @@
             <span class="font-medium text-slate-200">Privacy Policy</span>
         </div>
         <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Legal</p>
-        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
+        <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
             Privacy Policy
         </h1>
         <p class="mt-3 text-slate-400 max-w-xl leading-relaxed" data-motion-item>

@@ -9,7 +9,7 @@
     @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
     <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
         <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Bring your own server</p>
-        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight max-w-3xl" data-motion-item>
+        <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight max-w-3xl" data-motion-item>
             Where to buy a VPS
         </h1>
         <p class="mt-4 text-lg text-slate-400 max-w-2xl leading-relaxed" data-motion-item>

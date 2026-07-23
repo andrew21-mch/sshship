@@ -29,22 +29,15 @@
     </div>
 
     @if ($servers->isEmpty())
-        <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 py-16 text-center">
-            <div class="mx-auto mb-4 h-12 w-12 rounded-full bg-slate-800 flex items-center justify-center">
-                <svg class="h-6 w-6 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
-                </svg>
-            </div>
-            <p class="text-sm text-slate-400">No servers yet.</p>
-            <a href="{{ route('vps') }}"
-               class="mt-3 inline-flex text-xs text-sky-400 hover:text-sky-300 transition-colors">
-                Compare VPS providers (APIs & pricing) →
-            </a>
-            <a href="{{ route('servers.create') }}"
-               class="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
-                Connect your first VPS
-            </a>
-        </div>
+        @include('partials.empty-state', [
+            'title' => 'No servers yet',
+            'description' => 'Connect a Linux VPS over SSH. Keys stay encrypted at rest.',
+            'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01',
+            'ctaHref' => route('servers.create'),
+            'ctaLabel' => 'Connect your first VPS',
+            'secondaryHref' => route('vps'),
+            'secondaryLabel' => 'Compare VPS providers →',
+        ])
     @else
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
             <table class="min-w-full text-sm">

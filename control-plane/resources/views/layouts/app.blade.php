@@ -11,10 +11,10 @@
         $baseTitle = $sectionTitle !== '' ? $sectionTitle : trim((string) ($title ?? ''));
         $baseDescription = $sectionDescription !== '' ? $sectionDescription : (string) ($description ?? '');
 
-        $pageTitle = trim($baseTitle . ' – ' . config('app.name', 'sshship'), ' –');
+        $pageTitle = trim($baseTitle . ' · ' . config('app.name', 'sshship'), ' ·');
         $pageDescription = $baseDescription !== ''
             ? $baseDescription
-            : 'sshship — monitor your VPS and deploy from Git, Docker Compose, or uploads.';
+            : 'sshship monitors your VPS and deploys from Git, Docker Compose, or uploads.';
         $canonical = $canonical ?? url()->current();
     @endphp
 
@@ -26,11 +26,14 @@
     <meta property="og:description" content="{{ $pageDescription }}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:image" content="{{ asset('marketing/og-share.png') }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{{ asset('marketing/og-share.png') }}">
 
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:600,700&display=swap" rel="stylesheet">
 
     @vite('resources/js/app.js')
 </head>
@@ -44,12 +47,13 @@
     @include('partials.sidebar')
 
     {{-- Main column --}}
-    <div class="flex flex-grow flex-col min-w-0 overflow-hidden">
+    <div class="flex flex-grow flex-col min-w-0 overflow-hidden relative">
+        <div class="pointer-events-none absolute inset-0 blue-sprinkle opacity-30" aria-hidden="true"></div>
         {{-- Top bar --}}
         @include('partials.topbar')
 
         {{-- Page content --}}
-        <main class="flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
+        <main class="relative flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
             @include('partials.plan-expiry-banner')
 
             @if (session('plan_error'))

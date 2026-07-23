@@ -11,11 +11,12 @@
         $baseTitle = $sectionTitle !== '' ? $sectionTitle : trim((string) ($title ?? ''));
         $baseDescription = $sectionDescription !== '' ? $sectionDescription : (string) ($description ?? '');
 
-        $pageTitle = trim($baseTitle . ' – ' . config('app.name', 'sshship'), ' –');
+        $pageTitle = trim($baseTitle . ' · ' . config('app.name', 'sshship'), ' ·');
         $pageDescription = $baseDescription !== ''
             ? $baseDescription
             : 'sshship monitors your VPS and runs your deploys: metrics, alerts, logs, and Git or .zip pipelines. Connect over SSH; your workloads stay on your servers.';
         $canonical = $canonical ?? url()->current();
+        $ogImage = asset('marketing/og-share.png');
     @endphp
 
     <title>{{ $pageTitle }}</title>
@@ -25,6 +26,12 @@
     <meta property="og:description" content="{{ $pageDescription }}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:image" content="{{ $ogImage }}">
+    <meta property="og:image:alt" content="sshship.cloud">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $pageTitle }}">
+    <meta name="twitter:description" content="{{ $pageDescription }}">
+    <meta name="twitter:image" content="{{ $ogImage }}">
 
     {{-- Structured data (helps Google understand site + can enable sitelinks) --}}
     @php
@@ -52,7 +59,7 @@
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700&display=swap" rel="stylesheet">
 
     @vite('resources/js/app.js')
 </head>

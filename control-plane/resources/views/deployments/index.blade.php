@@ -12,6 +12,17 @@
         <p class="mt-1 text-sm text-slate-400">Every deployment across all your projects.</p>
     </div>
 
+    @if ($deployments->isEmpty())
+        @include('partials.empty-state', [
+            'title' => 'No deployments yet',
+            'description' => 'Once you connect a project and ship a build, every run will show up here.',
+            'icon' => 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12',
+            'ctaHref' => route('projects.create'),
+            'ctaLabel' => 'Create a project',
+            'secondaryHref' => route('projects.index'),
+            'secondaryLabel' => 'View projects →',
+        ])
+    @else
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <table class="w-full text-sm">
             <thead>
@@ -26,7 +37,7 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/60">
-                @forelse ($deployments as $d)
+                @foreach ($deployments as $d)
                     @php
                         $sc = match($d->status) {
                             \App\Models\Deployment::STATUS_SUCCESS => 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
@@ -57,11 +68,7 @@
                                class="text-xs text-slate-400 hover:text-slate-200 transition-colors">View →</a>
                         </td>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="px-4 py-12 text-center text-sm text-slate-500">No deployments yet.</td>
-                    </tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table>
         @if ($deployments->hasPages())
@@ -70,5 +77,6 @@
             </div>
         @endif
     </div>
+    @endif
 </div>
 @endsection

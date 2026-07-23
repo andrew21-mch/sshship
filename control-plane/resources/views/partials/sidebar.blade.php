@@ -1,12 +1,13 @@
-<aside class="flex flex-col w-56 shrink-0 bg-slate-900/80 border-r border-slate-800/60 h-full overflow-y-auto">
+<aside class="flex flex-col w-56 shrink-0 bg-slate-900/70 border-r border-slate-800/60 h-full overflow-y-auto relative">
+    <div class="pointer-events-none absolute inset-0 blue-sprinkle opacity-40" aria-hidden="true"></div>
     {{-- Logo / Brand --}}
-    <div class="flex items-center gap-2.5 px-4 py-4 border-b border-slate-800/60">
+    <div class="relative flex items-center gap-2.5 px-4 py-4 border-b border-slate-800/60">
         <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-7 w-7 shrink-0">
-        <span class="text-sm font-semibold text-slate-100 tracking-tight">sshship<span class="text-slate-400">.cloud</span></span>
+        <span class="text-sm font-semibold text-slate-100 tracking-tight">sshship<span class="text-sky-400/80">.cloud</span></span>
     </div>
 
     {{-- Nav links --}}
-    <nav class="flex flex-col gap-0.5 px-3 py-4 flex-1">
+    <nav class="relative flex flex-col gap-0.5 px-3 py-4 flex-1">
         @php
             $items = [
                 ['route' => 'dashboard',        'label' => 'Dashboard',   'icon' => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
@@ -68,8 +69,8 @@
             @else
                 <a href="{{ route($item['route']) }}"
                    class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
-                          {{ $active ? 'bg-emerald-500/10 text-emerald-300' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
-                    <svg class="h-4 w-4 shrink-0 {{ $active ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300' }}"
+                          {{ $active ? 'bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
+                    <svg class="h-4 w-4 shrink-0 {{ $active ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-300' }}"
                          fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}" />
                     </svg>
@@ -80,12 +81,12 @@
     </nav>
 
     {{-- Bottom: billing + profile + admin + logout --}}
-    <div class="px-3 pb-4 border-t border-slate-800/60 pt-3 space-y-0.5">
+    <div class="relative px-3 pb-4 border-t border-slate-800/60 pt-3 space-y-0.5">
         {{-- Billing --}}
         <a href="{{ route('billing.index') }}"
            class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
-                  {{ request()->routeIs('billing.*') ? 'bg-emerald-500/10 text-emerald-300' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
-            <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  {{ request()->routeIs('billing.*') ? 'bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
+            <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('billing.*') ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-300' }}" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"/>
             </svg>
             <span class="flex-1 flex items-center justify-between gap-2">
@@ -95,7 +96,7 @@
                 @endphp
                 @if($plan !== 'free')
                     <span class="text-[9px] font-bold uppercase tracking-wider
-                        {{ $plan === 'starter' ? 'text-blue-400' : ($plan === 'pro' ? 'text-emerald-400' : 'text-purple-400') }}">
+                        {{ $plan === 'starter' ? 'text-sky-400' : ($plan === 'pro' ? 'text-emerald-400' : 'text-blue-400') }}">
                         {{ ucfirst($plan) }}
                     </span>
                 @else
@@ -107,8 +108,8 @@
         {{-- Profile --}}
         <a href="{{ route('profile.show') }}"
            class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
-                  {{ request()->routeIs('profile.*') ? 'bg-emerald-500/10 text-emerald-300' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
-            <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  {{ request()->routeIs('profile.*') ? 'bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
+            <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('profile.*') ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-300' }}" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
             </svg>
             Profile

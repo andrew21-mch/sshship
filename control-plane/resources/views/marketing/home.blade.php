@@ -19,7 +19,7 @@
                     Deploy and monitor over SSH
                 </div>
 
-                <h1 class="mx-auto lg:mx-0 max-w-[22rem] sm:max-w-4xl lg:max-w-none text-[2.05rem] leading-[1.12] sm:text-5xl sm:leading-[1.08] xl:text-6xl xl:leading-[1.06] font-bold tracking-tight text-slate-50"
+                <h1 class="mx-auto lg:mx-0 max-w-[22rem] sm:max-w-4xl lg:max-w-none font-display text-[2.05rem] leading-[1.12] sm:text-5xl sm:leading-[1.08] xl:text-6xl xl:leading-[1.06] font-bold tracking-tight text-slate-50"
                     data-motion-item>
                     Deploy to your VPS in minutes
                     <span class="block sm:inline text-emerald-400"> without DevOps drama</span>
@@ -90,7 +90,7 @@
          id="features"
          data-motion-section>
     <div class="text-center mb-12 sm:mb-14" data-motion-reveal>
-        <h2 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
             Deploys and server health in one place
         </h2>
         <p class="mt-4 text-slate-400 max-w-xl mx-auto">
@@ -235,7 +235,7 @@
     <div class="pointer-events-none absolute inset-0 grid-bg opacity-60"></div>
     <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent"></div>
     <div class="relative mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-24 text-center" data-motion-reveal>
-        <h2 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
             Ready to ship with confidence?
         </h2>
         <p class="mt-4 text-slate-400">

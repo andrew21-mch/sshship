@@ -10,7 +10,7 @@
     @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
     <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
         <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Documentation</p>
-        <h1 class="text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
+        <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
             Monitor and deploy in minutes
         </h1>
         <p class="mt-3 text-slate-400 max-w-xl" data-motion-item>

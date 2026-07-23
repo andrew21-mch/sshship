@@ -28,18 +28,13 @@
     </div>
 
     @if ($projects->isEmpty())
-        <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 py-16 text-center">
-            <div class="mx-auto mb-4 h-12 w-12 rounded-full bg-slate-800 flex items-center justify-center">
-                <svg class="h-6 w-6 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776" />
-                </svg>
-            </div>
-            <p class="text-sm text-slate-400">No projects yet.</p>
-            <a href="{{ route('projects.create') }}"
-               class="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">
-                Create your first project
-            </a>
-        </div>
+        @include('partials.empty-state', [
+            'title' => 'No projects yet',
+            'description' => 'Link a Git repo or .zip to a server, then define your build pipeline.',
+            'icon' => 'M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776',
+            'ctaHref' => route('projects.create'),
+            'ctaLabel' => 'Create your first project',
+        ])
     @else
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
             <table class="min-w-full text-sm">

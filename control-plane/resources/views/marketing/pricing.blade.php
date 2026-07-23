@@ -24,7 +24,7 @@
                 <span class="text-slate-600">·</span>
                 <span id="currency-badge" class="text-slate-400">Prices in USD</span>
             </div>
-            <h1 class="text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight" data-motion-item>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight" data-motion-item>
                 Start free.<br class="hidden sm:block">
                 <span class="text-emerald-400">Grow when you're ready.</span>
             </h1>

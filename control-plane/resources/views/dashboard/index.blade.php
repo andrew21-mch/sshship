@@ -20,7 +20,7 @@
     <div>
         <h1 class="text-xl font-semibold text-slate-50">
             Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening') }},
-            {{ explode(' ', auth()->user()->name)[0] }} 👋
+            {{ explode(' ', auth()->user()->name)[0] }}
         </h1>
         <p class="mt-1 text-sm text-slate-400">Here's what's happening across your infrastructure.</p>
     </div>
@@ -58,13 +58,14 @@
             </div>
             @if ($recentDeployments->isEmpty())
                 <div class="flex-1 flex flex-col items-center justify-center py-12 text-center px-5">
-                    <div class="h-10 w-10 rounded-full bg-slate-800 flex items-center justify-center mb-3">
-                        <svg class="h-5 w-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                    <div class="h-10 w-10 rounded-full border border-sky-500/20 bg-sky-500/10 flex items-center justify-center mb-3">
+                        <svg class="h-5 w-5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
                         </svg>
                     </div>
-                    <p class="text-sm text-slate-500">No deployments yet.</p>
-                    <a href="{{ route('projects.create') }}" class="mt-2 text-xs text-emerald-400 hover:text-emerald-300">Create your first project →</a>
+                    <p class="text-sm text-slate-300">No deployments yet</p>
+                    <p class="mt-1 text-xs text-slate-500 max-w-[16rem]">Create a project and ship your first build to see runs here.</p>
+                    <a href="{{ route('projects.create') }}" class="mt-3 inline-flex rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors">Create a project</a>
                 </div>
             @else
                 <div class="overflow-x-auto flex-1">
@@ -128,9 +129,10 @@
                     <a href="{{ route('servers.create') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">+ Add</a>
                 </div>
                 @if ($servers->isEmpty())
-                    <div class="px-5 py-6 text-center text-sm text-slate-500">
-                        No servers.
-                        <a href="{{ route('servers.create') }}" class="text-emerald-400 hover:text-emerald-300 ml-1">Add one →</a>
+                    <div class="px-5 py-8 text-center">
+                        <p class="text-sm text-slate-300">No servers yet</p>
+                        <p class="mt-1 text-xs text-slate-500">Connect a VPS over SSH to start deploying.</p>
+                        <a href="{{ route('servers.create') }}" class="mt-3 inline-flex text-xs font-medium text-sky-400 hover:text-sky-300">Add a server →</a>
                     </div>
                 @else
                     <ul class="divide-y divide-slate-800/60">
@@ -174,7 +176,11 @@
                     <a href="{{ route('projects.index') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">All →</a>
                 </div>
                 @if ($projects->isEmpty())
-                    <div class="px-5 py-6 text-center text-sm text-slate-500">No projects.</div>
+                    <div class="px-5 py-8 text-center">
+                        <p class="text-sm text-slate-300">No projects yet</p>
+                        <p class="mt-1 text-xs text-slate-500">Point sshship at Git or a .zip and define your pipeline.</p>
+                        <a href="{{ route('projects.create') }}" class="mt-3 inline-flex text-xs font-medium text-sky-400 hover:text-sky-300">Create a project →</a>
+                    </div>
                 @else
                     <ul class="divide-y divide-slate-800/60">
                         @foreach ($projects->take(6) as $project)
