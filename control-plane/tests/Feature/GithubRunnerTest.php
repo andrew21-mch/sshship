@@ -33,6 +33,8 @@ class GithubRunnerTest extends TestCase
         $user = User::factory()->create(['plan' => 'pro']);
         $server = $this->makeServer($user);
 
+        $this->actingAs($user)->get(route('runners.create'))->assertOk();
+
         $response = $this->actingAs($user)->post(route('runners.store'), [
             'name' => 'CI box',
             'server_id' => $server->id,
@@ -186,6 +188,8 @@ class GithubRunnerTest extends TestCase
             'install_path' => '/opt/actions-runner',
             'github_pat' => 'ghp_x',
         ]);
+
+        $this->actingAs($user)->get(route('runners.show', $runner))->assertOk();
 
         $this->actingAs($user)
             ->delete(route('runners.destroy', $runner))
