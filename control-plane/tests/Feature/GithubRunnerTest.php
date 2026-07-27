@@ -46,6 +46,14 @@ class GithubRunnerTest extends TestCase
             'github_pat' => 'ghp_test_token_secret',
         ]);
 
+        dump([
+            'status' => $response->status(),
+            'location' => $response->headers->get('Location'),
+            'errors' => session('errors')?->all(),
+            'plan_error' => session('plan_error'),
+            'count' => GithubRunner::query()->count(),
+        ]);
+
         $runner = GithubRunner::query()->first();
         $this->assertNotNull($runner);
         $response->assertRedirect(route('runners.show', $runner));
