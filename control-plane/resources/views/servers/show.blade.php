@@ -350,6 +350,26 @@
     </div>
     @endif
 
+    @if($limits->can('github_runners'))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-sm font-semibold text-slate-200">GitHub Actions runner</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Run CI on this server as a self-hosted runner — primary or backup when hosted minutes run out.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('runners.create', ['server_id' => $server->id]) }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+                Install runner
+            </a>
+            <a href="{{ route('runners.index') }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition-colors">
+                Manage
+                <span class="rounded-full bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-400">{{ $server->githubRunners()->count() }}</span>
+            </a>
+        </div>
+    </div>
+    @endif
+
     {{-- Projects on this server --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5">

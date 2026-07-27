@@ -81,6 +81,10 @@ class AuditLog extends Model
             return [$subject->user_id, $subject->team_id];
         }
 
+        if ($subject instanceof GithubRunner) {
+            return [$subject->user_id, $subject->team_id];
+        }
+
         if ($subject instanceof ServerAlertRule) {
             $subject->loadMissing('server');
             $s = $subject->server;

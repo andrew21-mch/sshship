@@ -34,6 +34,7 @@ use App\Http\Controllers\Dashboard\StatusPagesController;
 use App\Http\Controllers\Dashboard\SupportTicketController;
 use App\Http\Controllers\Dashboard\UptimeChecksController;
 use App\Http\Controllers\Dashboard\StorageServiceController;
+use App\Http\Controllers\Dashboard\GithubRunnerController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\SupportCannedReplyController;
@@ -252,6 +253,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('storage/{storageService}',                                   [StorageServiceController::class, 'destroy'])->name('storage.destroy');
         Route::post(  'storage/{storageService}/buckets',                           [StorageServiceController::class, 'bucketsStore'])->name('storage.buckets.store');
         Route::delete('storage/{storageService}/buckets/{bucket}',                  [StorageServiceController::class, 'bucketsDestroy'])->name('storage.buckets.destroy');
+    });
+
+    // GitHub Actions self-hosted runners (pro+)
+    Route::middleware('plan:github_runners')->group(function () {
+        Route::get(   'runners',                                      [GithubRunnerController::class, 'index'])->name('runners.index');
+        Route::get(   'runners/create',                               [GithubRunnerController::class, 'create'])->name('runners.create');
+        Route::post(  'runners',                                      [GithubRunnerController::class, 'store'])->name('runners.store');
+        Route::get(   'runners/{githubRunner}',                       [GithubRunnerController::class, 'show'])->name('runners.show');
+        Route::post(  'runners/{githubRunner}/reprovision',           [GithubRunnerController::class, 'reprovision'])->name('runners.reprovision');
+        Route::delete('runners/{githubRunner}',                       [GithubRunnerController::class, 'destroy'])->name('runners.destroy');
     });
 
     // Database backups (pro+)
