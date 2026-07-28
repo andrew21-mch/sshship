@@ -8,9 +8,6 @@
 @endsection
 
 @section('content')
-@php
-    $labelsJson = json_encode($runner->labelList() ?: ['self-hosted', 'linux', 'sshship']);
-@endphp
 <div class="w-full space-y-6">
 
     <div class="flex items-start justify-between gap-4">
@@ -120,20 +117,12 @@
         <div class="p-5 space-y-5">
             <div>
                 <p class="text-xs font-medium text-slate-400 mb-2">Primary — always use this runner</p>
-                <pre class="text-xs font-mono text-slate-300 bg-slate-950/60 rounded-lg p-4 overflow-x-auto"><code>jobs:
-  build:
-    runs-on: {{ $labelsJson }}
-    steps:
-      - uses: actions/checkout@v4</code></pre>
+                <pre class="text-xs font-mono text-slate-300 bg-slate-950/60 rounded-lg p-4 overflow-x-auto"><code>{{ $runner->primaryWorkflowSnippet() }}</code></pre>
             </div>
             <div>
                 <p class="text-xs font-medium text-slate-400 mb-2">Backup when GitHub minutes are tight</p>
                 <p class="text-[11px] text-slate-500 mb-2">Set repository variable <code class="text-slate-400">USE_SSHSHIP_RUNNER=true</code> when you want to stop burning hosted minutes.</p>
-                <pre class="text-xs font-mono text-slate-300 bg-slate-950/60 rounded-lg p-4 overflow-x-auto"><code>jobs:
-  build:
-    runs-on: ${{ '{{' }} vars.USE_SSHSHIP_RUNNER == 'true' && fromJSON('{{ $labelsJson }}') || 'ubuntu-latest' {{ '}}' }}
-    steps:
-      - uses: actions/checkout@v4</code></pre>
+                <pre class="text-xs font-mono text-slate-300 bg-slate-950/60 rounded-lg p-4 overflow-x-auto"><code>{{ $runner->backupWorkflowSnippet() }}</code></pre>
             </div>
         </div>
     </div>

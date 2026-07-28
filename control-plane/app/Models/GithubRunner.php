@@ -127,4 +127,26 @@ class GithubRunner extends Model
 
         return '/repos/'.rawurlencode((string) $this->owner).'/'.rawurlencode((string) $this->repo).'/actions/runners';
     }
+
+    /**
+     * Example workflow YAML for primary self-hosted runs-on.
+     */
+    public function primaryWorkflowSnippet(): string
+    {
+        $labels = json_encode($this->labelList() ?: ['self-hosted', 'linux', 'sshship'], JSON_UNESCAPED_SLASHES);
+
+        return "jobs:\n  build:\n    runs-on: {$labels}\n    steps:\n      - uses: actions/checkout@v4";
+    }
+
+    /**
+     * Example workflow YAML that toggles self-hosted via a repo variable.
+     * Built in PHP so Blade never sees GitHub's ${{ }} expression syntax.
+     */
+    public function backupWorkflowSnippet(): string
+    {
+        $labels = json_encode($this->labelList() ?: ['self-hosted', 'linux', 'sshship'], JSON_UNESCAPED_SLASHES);
+        $expr = '${{ vars.USE_SSHSHIP_RUNNER == \'true\' && fromJSON(\''.$labels.'\') || \'ubuntu-latest\' }}';
+
+        return "jobs:\n  build:\n    runs-on: {$expr}\n    steps:\n      - uses: actions/checkout@v4";
+    }
 }

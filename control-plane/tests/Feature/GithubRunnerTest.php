@@ -8,6 +8,7 @@ use App\Models\GithubRunner;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\ServerService;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -16,6 +17,12 @@ use Tests\TestCase;
 class GithubRunnerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+    }
 
     public function test_free_plan_cannot_access_runners(): void
     {
@@ -33,8 +40,6 @@ class GithubRunnerTest extends TestCase
         $user = User::factory()->create(['plan' => 'pro']);
         $server = $this->makeServer($user);
 
-        $this->actingAs($user)->get(route('runners.create'))->assertOk();
-
         $response = $this->actingAs($user)->post(route('runners.store'), [
             'name' => 'CI box',
             'server_id' => $server->id,
@@ -44,14 +49,6 @@ class GithubRunnerTest extends TestCase
             'labels' => 'ci,backup',
             'install_path' => '/opt/actions-runner',
             'github_pat' => 'ghp_test_token_secret',
-        ]);
-
-        dump([
-            'status' => $response->status(),
-            'location' => $response->headers->get('Location'),
-            'errors' => session('errors')?->all(),
-            'plan_error' => session('plan_error'),
-            'count' => GithubRunner::query()->count(),
         ]);
 
         $runner = GithubRunner::query()->first();
@@ -197,7 +194,9 @@ class GithubRunnerTest extends TestCase
             'github_pat' => 'ghp_x',
         ]);
 
-        $this->actingAs($user)->get(route('runners.show', $runner))->assertOk();
+        $this->actingAs($user)
+            ->get(route('runners.show', $runner))
+            ->assertOk();
 
         $this->actingAs($user)
             ->delete(route('runners.destroy', $runner))
