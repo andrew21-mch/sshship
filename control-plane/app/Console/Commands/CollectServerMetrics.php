@@ -154,8 +154,15 @@ BASH;
 
             $this->line("  [ok] #{$server->id} {$server->name}  — CPU: ".($data['CPU'] ?? '?').'%  RAM: '.($data['RAM_USED'] ?? '?').'MB');
 
-            // Clear unreachable state after a successful collect
+            // Clear unreachable streak after a successful collect (DB-backed — survives scheduler processes)
+            if ((int) $server->metrics_fail_streak > 0 || $server->unreachable_notified_at) {
+                $server->forceFill([
+                    'metrics_fail_streak' => 0,
+                    'unreachable_notified_at' => null,
+                ])->save();
+            }
             Cache::forget("server:unreachable:{$server->id}");
+            Cache::forget("server:unreachable:notify:{$server->id}");
 
             // Check alert rules
             $metricValues = [
@@ -179,6 +186,10 @@ BASH;
 
     /**
      * Critical alert when SSH/metrics collection fails (server unreachable / can't be reached).
+     *
+     * Requires several consecutive failures before the first email, then at most once per hour
+     * while still down. Throttle is stored on the server row so it works even if cache is
+     * array/ephemeral across scheduler runs.
      */
     private function alertServerUnreachable(Server $server, string $reason): void
     {
@@ -191,22 +202,42 @@ BASH;
             return;
         }
 
-        $cooldownKey = "server:unreachable:notify:{$server->id}";
-        if (Cache::has($cooldownKey)) {
+        $failThreshold = 3;
+        $cooldownMinutes = 60;
+
+        $streak = (int) $server->metrics_fail_streak + 1;
+        $server->forceFill(['metrics_fail_streak' => $streak])->save();
+
+        if ($streak < $failThreshold) {
+            $this->line("  [skip] #{$server->id} unreachable streak {$streak}/{$failThreshold} — not notifying yet");
+
             return;
         }
-        Cache::put($cooldownKey, true, now()->addMinutes(15));
+
+        $lastNotified = $server->unreachable_notified_at;
+        if ($lastNotified && $lastNotified->gt(now()->subMinutes($cooldownMinutes))) {
+            $this->line('  [skip] #'.$server->id.' unreachable cooldown active (notified '.$lastNotified->diffForHumans().')');
+
+            return;
+        }
+
+        // Keep legacy cache keys in sync for any UI that still reads them.
+        Cache::put("server:unreachable:notify:{$server->id}", true, now()->addMinutes($cooldownMinutes));
         Cache::put("server:unreachable:{$server->id}", true, now()->addHours(6));
+
+        $server->forceFill(['unreachable_notified_at' => now()])->save();
 
         $title = "Critical: {$server->name} unreachable";
         $body = "sshship could not reach **{$server->name}** ({$server->host}:{$server->port}) to collect metrics.\n\n"
             ."Reason: {$reason}\n\n"
+            ."Failed {$streak} consecutive collect attempts. You will get at most one reminder per hour while it stays down.\n\n"
             .'Check SSH connectivity, firewall rules, and that the server is online.';
 
         \App\Models\AuditLog::record('server.unreachable', $server, [
             'reason' => $reason,
             'severity' => 'critical',
             'via' => 'metrics_collector',
+            'fail_streak' => $streak,
         ], $owner);
 
         InAppNotification::notify(

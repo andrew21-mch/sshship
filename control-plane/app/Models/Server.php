@@ -17,6 +17,8 @@ class Server extends Model
         'name', 'host', 'port', 'ssh_user', 'ssh_private_key', 'ssh_known_hosts',
         'maintenance_until',
         'infra_health_ignore',
+        'metrics_fail_streak',
+        'unreachable_notified_at',
     ];
 
     /** @var list<string> */
@@ -32,6 +34,8 @@ class Server extends Model
             'ssh_private_key' => SecretsEncrypted::class,
             'maintenance_until' => 'datetime',
             'infra_health_ignore' => 'array',
+            'metrics_fail_streak' => 'integer',
+            'unreachable_notified_at' => 'datetime',
         ];
     }
 
