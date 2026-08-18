@@ -188,8 +188,11 @@ class ExecutorClient
 
         $response = $this->executorHttp($secret)
             ->timeout($timeoutSeconds)
-            ->connectTimeout(10)
-            ->post($this->executorUrl().'/exec', array_merge($sshParams, ['script' => $script]));
+            ->connectTimeout(5)
+            ->post($this->executorUrl().'/exec', array_merge($sshParams, [
+                'script' => $script,
+                'timeout_seconds' => $timeoutSeconds,
+            ]));
 
         if ($response->failed()) {
             return ['ok' => false, 'output' => '', 'message' => 'Executor HTTP '.$response->status()];

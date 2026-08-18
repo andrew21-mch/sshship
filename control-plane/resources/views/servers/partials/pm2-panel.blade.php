@@ -18,7 +18,7 @@
             <div class="space-y-1">
                 <label class="text-[10px] text-slate-400 uppercase tracking-wider">Process</label>
                 <select id="pm2-process" class="min-w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
-                    <option value="">Loading…</option>
+                    <option value="">Click Refresh</option>
                 </select>
             </div>
             <div class="space-y-1">
@@ -58,7 +58,7 @@
                     </tr>
                 </thead>
                 <tbody id="pm2-table" class="divide-y divide-slate-800/50">
-                    <tr><td class="px-3 py-3 text-slate-500" colspan="6">Loading…</td></tr>
+                    <tr><td class="px-3 py-3 text-slate-500" colspan="6">Click Refresh to load PM2 processes over SSH.</td></tr>
                 </tbody>
             </table>
         </div>

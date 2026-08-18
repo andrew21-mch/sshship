@@ -183,4 +183,13 @@ class Server extends Model
 
         return array_values(array_unique($out));
     }
+
+    /**
+     * True when metrics collection has already failed several times in a row.
+     * Live Docker/PM2/systemd SSH on the server page should skip in this case.
+     */
+    public function isLikelyUnreachable(): bool
+    {
+        return (int) $this->metrics_fail_streak >= 3;
+    }
 }

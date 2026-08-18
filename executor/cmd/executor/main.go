@@ -38,12 +38,13 @@ type sshTestReq struct {
 }
 
 type execReq struct {
-	Host          string `json:"host"`
-	Port          int    `json:"port"`
-	SSHUser       string `json:"ssh_user"`
-	SSHPrivateKey string `json:"ssh_private_key"`
-	SSHKnownHosts string `json:"ssh_known_hosts"`
-	Script        string `json:"script"`
+	Host           string `json:"host"`
+	Port           int    `json:"port"`
+	SSHUser        string `json:"ssh_user"`
+	SSHPrivateKey  string `json:"ssh_private_key"`
+	SSHKnownHosts  string `json:"ssh_known_hosts"`
+	Script         string `json:"script"`
+	TimeoutSeconds int    `json:"timeout_seconds"`
 }
 
 type terminalCredentials struct {
@@ -313,7 +314,14 @@ func main() {
 		if req.Port <= 0 {
 			req.Port = 22
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.DeployTimeoutS)*time.Second)
+		timeoutS := cfg.DeployTimeoutS
+		if req.TimeoutSeconds > 0 && req.TimeoutSeconds < timeoutS {
+			timeoutS = req.TimeoutSeconds
+		}
+		if timeoutS < 5 {
+			timeoutS = 5
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(timeoutS)*time.Second)
 		defer cancel()
 		c, err := sshclient.Dial(ctx, req.Host, req.Port, req.SSHUser, req.SSHPrivateKey, req.SSHKnownHosts, cfg.SSHRetries)
 		if err != nil {

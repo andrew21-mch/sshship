@@ -458,7 +458,7 @@
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Container</label>
                     <select id="docker-container" class="min-w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
-                        <option value="">Loading…</option>
+                        <option value="">Click Refresh</option>
                     </select>
                 </div>
                 <div class="space-y-1">
@@ -501,14 +501,14 @@
                         </tr>
                     </thead>
                     <tbody id="docker-table" class="divide-y divide-slate-800/50">
-                        <tr><td class="px-3 py-3 text-slate-500" colspan="4">Loading…</td></tr>
+                        <tr><td class="px-3 py-3 text-slate-500" colspan="4">Click Refresh to load containers over SSH.</td></tr>
                     </tbody>
                 </table>
             </div>
 
             <div class="rounded-lg border border-slate-800 bg-slate-950/40 px-4 py-3">
                 <p class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Quick stats</p>
-                <div id="docker-stats" class="text-xs text-slate-500">Loading…</div>
+                <div id="docker-stats" class="text-xs text-slate-500">Click Refresh to load stats.</div>
             </div>
 
             <pre id="docker-logs" class="hidden max-h-80 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-words"></pre>
@@ -537,7 +537,7 @@
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Unit</label>
                     <select id="systemd-unit" class="min-w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
-                        <option value="">Loading…</option>
+                        <option value="">Click Refresh</option>
                     </select>
                 </div>
                 <div class="space-y-1">
@@ -581,7 +581,7 @@
                         </tr>
                     </thead>
                     <tbody id="systemd-table" class="divide-y divide-slate-800/50">
-                        <tr><td class="px-3 py-3 text-slate-500" colspan="5">Loading…</td></tr>
+                        <tr><td class="px-3 py-3 text-slate-500" colspan="5">Click Refresh to load services over SSH.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1045,7 +1045,7 @@ function dockerRender() {
 async function dockerRefresh() {
     dockerSetMsg('Loading containers…');
     try {
-        const res = await fetch('{{ route('servers.docker.containers', $server) }}', { headers: { 'Accept': 'application/json' }});
+        const res = await fetch('{{ route('servers.docker.containers', $server) }}', { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(15000) });
         const data = await res.json();
         if (!res.ok || !data.ok) {
             dockerSetMsg(data.message || 'Failed to load containers.', 'error');
@@ -1071,7 +1071,7 @@ async function dockerRefreshStats() {
     if (!el) return;
     el.textContent = 'Loading…';
     try {
-        const res = await fetch('{{ route('servers.docker.stats', $server) }}', { headers: { 'Accept': 'application/json' }});
+        const res = await fetch('{{ route('servers.docker.stats', $server) }}', { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(15000) });
         const data = await res.json();
         if (!res.ok || !data.ok) {
             el.textContent = data.message || 'Failed to load stats.';
@@ -1181,8 +1181,6 @@ function dockerToggleStream() {
     });
 }
 
-setTimeout(() => dockerRefresh(), 300);
-
 @include('servers.partials.pm2-scripts', ['server' => $server])
 
 // ── systemd UI (executor / SSH) ───────────────────────────────────────────────
@@ -1237,7 +1235,7 @@ function systemdRender() {
 async function systemdRefresh() {
     systemdSetMsg('Loading services…');
     try {
-        const res = await fetch('{{ route('servers.systemd.services', $server) }}', { headers: { 'Accept': 'application/json' }});
+        const res = await fetch('{{ route('servers.systemd.services', $server) }}', { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(15000) });
         const data = await res.json();
         if (!res.ok || !data.ok) {
             systemdSetMsg(data.message || 'Failed to load services.', 'error');
@@ -1337,7 +1335,6 @@ function systemdToggleStream() {
     });
 }
 
-setTimeout(() => systemdRefresh(), 400);
 @endif
 
 // ── Collect metrics on demand ────────────────────────────────────────────────

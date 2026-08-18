@@ -78,6 +78,8 @@ class ServerWebController extends Controller
 
         $access = $this->teamAccess($request);
 
+        $server->makeHidden(['ssh_private_key', 'ssh_known_hosts']);
+
         return view('servers.show', [
             'title'             => $server->name,
             'server'            => $server,
@@ -729,6 +731,9 @@ class ServerWebController extends Controller
     public function dockerContainersJson(Request $request, Server $server): JsonResponse
     {
         $this->authorizeServerView($request, $server);
+        if ($blocked = $this->rejectLiveInspectIfUnreachable($server)) {
+            return $blocked;
+        }
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -739,7 +744,7 @@ fi
 docker ps -a --no-trunc --format '{{json .}}'
 BASH;
 
-        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 12);
         if (!($res['ok'] ?? false)) {
             return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
         }
@@ -842,6 +847,9 @@ BASH;
     public function dockerStatsJson(Request $request, Server $server): JsonResponse
     {
         $this->authorizeServerView($request, $server);
+        if ($blocked = $this->rejectLiveInspectIfUnreachable($server)) {
+            return $blocked;
+        }
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -852,7 +860,7 @@ fi
 docker stats --no-stream --format '{{json .}}' || true
 BASH;
 
-        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 12);
         if (!($res['ok'] ?? false)) {
             return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
         }
@@ -883,6 +891,9 @@ BASH;
     public function pm2ProcessesJson(Request $request, Server $server): JsonResponse
     {
         $this->authorizeServerView($request, $server);
+        if ($blocked = $this->rejectLiveInspectIfUnreachable($server)) {
+            return $blocked;
+        }
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -893,7 +904,7 @@ fi
 pm2 jlist 2>/dev/null || echo '[]'
 BASH;
 
-        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 12);
         if (! ($res['ok'] ?? false)) {
             return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
         }
@@ -1062,6 +1073,9 @@ BASH;
     public function systemdServicesJson(Request $request, Server $server): JsonResponse
     {
         $this->authorizeServerView($request, $server);
+        if ($blocked = $this->rejectLiveInspectIfUnreachable($server)) {
+            return $blocked;
+        }
 
         $script = <<<'BASH'
 set -euo pipefail
@@ -1072,7 +1086,7 @@ fi
 systemctl list-units --type=service --all --no-pager --plain --no-legend
 BASH;
 
-        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 12);
         if (!($res['ok'] ?? false)) {
             return response()->json(['ok' => false, 'message' => $res['message'] ?? 'Executor error'], 422);
         }
@@ -1473,6 +1487,24 @@ BASH;
                 : ($result['message'] ?? 'Command failed.'))
             ->with('reset_output', $output)
             ->with('reset_action', $action);
+    }
+
+    /**
+     * Skip live SSH inspect when metrics collection already knows the host is down.
+     * Opening the server page used to fire Docker/PM2/systemd SSH in parallel and
+     * stall PHP workers (and the global loader) for minutes.
+     */
+    private function rejectLiveInspectIfUnreachable(Server $server): ?JsonResponse
+    {
+        if (! $server->isLikelyUnreachable()) {
+            return null;
+        }
+
+        return response()->json([
+            'ok' => false,
+            'skipped' => true,
+            'message' => 'This server looks unreachable (metrics collection has been failing). Click Refresh after SSH is working, or use Test SSH.',
+        ], 422);
     }
 
     public function destroy(Request $request, Server $server)

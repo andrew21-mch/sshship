@@ -367,6 +367,8 @@ async function detectLocalPricing() {
 }
 
 window.addEventListener('pageshow', hideGlobalLoader);
+window.addEventListener('pagehide', hideGlobalLoader);
+setTimeout(hideGlobalLoader, 12000);
 
 document.addEventListener('DOMContentLoaded', () => {
     const axios = window.axios;

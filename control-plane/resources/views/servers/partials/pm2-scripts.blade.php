@@ -54,7 +54,7 @@ function pm2Render() {
 async function pm2Refresh() {
     pm2SetMsg('Loading PM2 processes…');
     try {
-        const res = await fetch('{{ route('servers.pm2.processes', $server) }}', { headers: { 'Accept': 'application/json' }});
+        const res = await fetch('{{ route('servers.pm2.processes', $server) }}', { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(15000) });
         const data = await res.json();
         if (!res.ok || !data.ok) {
             pm2SetMsg(data.message || 'Failed to load processes.', 'error');
@@ -150,5 +150,3 @@ function pm2ToggleStream() {
         pm2Stream = null;
     });
 }
-
-setTimeout(() => pm2Refresh(), 350);
