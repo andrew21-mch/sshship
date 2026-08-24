@@ -13,7 +13,7 @@ class DatabaseBackup extends Model
         'db_user', 'db_password', 'execution_mode', 'docker_container', 'docker_compose_service', 'docker_compose_path',
         'docker_env_mode', 'docker_env_user_key', 'docker_env_password_key', 'docker_env_db_key',
         'schedule', 'enabled',
-        'storage_type', 'storage_path',
+        'storage_type', 'storage_path', 'keep_count',
         's3_bucket', 's3_region', 's3_key', 's3_secret', 's3_endpoint',
         'storage_service_id',
         'notify_on_success', 'notify_on_failure', 'notify_email',
@@ -25,13 +25,14 @@ class DatabaseBackup extends Model
     protected function casts(): array
     {
         return [
-            'enabled'         => 'boolean',
+            'enabled'           => 'boolean',
             'notify_on_success' => 'boolean',
             'notify_on_failure' => 'boolean',
-            'last_run_at'     => 'datetime',
-            'db_password'     => SecretsEncrypted::class,
-            's3_key'          => SecretsEncrypted::class,
-            's3_secret'       => SecretsEncrypted::class,
+            'keep_count'        => 'integer',
+            'last_run_at'       => 'datetime',
+            'db_password'       => SecretsEncrypted::class,
+            's3_key'            => SecretsEncrypted::class,
+            's3_secret'         => SecretsEncrypted::class,
         ];
     }
 

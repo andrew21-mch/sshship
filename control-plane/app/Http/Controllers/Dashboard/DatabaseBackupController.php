@@ -158,6 +158,20 @@ class DatabaseBackupController extends Controller
         return $this->downloadBackupFile($request, $backup, $fs);
     }
 
+    public function deleteFile(Request $request, Project $project, DatabaseBackup $backup, ServerRemoteFilesystem $fs): JsonResponse
+    {
+        $this->authorizeProjectBackup($request, $project, $backup);
+
+        return $this->deleteBackupFile($request, $backup, $fs);
+    }
+
+    public function serverDeleteFile(Request $request, Server $server, DatabaseBackup $backup, ServerRemoteFilesystem $fs): JsonResponse
+    {
+        $this->authorizeServerBackup($request, $server, $backup);
+
+        return $this->deleteBackupFile($request, $backup, $fs);
+    }
+
     public function projectDockerContainers(Request $request, Project $project): JsonResponse
     {
         $this->authorizeProjectManage($request, $project);
@@ -235,6 +249,7 @@ class DatabaseBackupController extends Controller
             'run_now'   => route('backups.run-now', [$project, '__ID__']),
             'files'     => route('backups.files', [$project, '__ID__']),
             'download'  => route('backups.files.download', [$project, '__ID__']),
+            'delete_file' => route('backups.files.destroy', [$project, '__ID__']),
             'destroy'   => route('backups.destroy', [$project, '__ID__']),
             'containers' => route('backups.containers', $project),
             'container_env' => route('backups.container-env', $project),
@@ -249,6 +264,7 @@ class DatabaseBackupController extends Controller
             'run_now'   => route('servers.backups.run-now', [$server, '__ID__']),
             'files'     => route('servers.backups.files', [$server, '__ID__']),
             'download'  => route('servers.backups.files.download', [$server, '__ID__']),
+            'delete_file' => route('servers.backups.files.destroy', [$server, '__ID__']),
             'destroy'   => route('servers.backups.destroy', [$server, '__ID__']),
             'containers' => route('servers.backups.containers', $server),
             'container_env' => route('servers.backups.container-env', $server),
@@ -282,6 +298,7 @@ class DatabaseBackupController extends Controller
             'schedule'           => ['required', 'string', 'max:100'],
             'storage_type'       => ['required', 'in:server,s3,storage_service'],
             'storage_path'       => ['required', 'string', 'max:500'],
+            'keep_count'         => ['sometimes', 'integer', 'min:0', 'max:100'],
             's3_bucket'          => ['nullable', 'string', 'max:200'],
             's3_region'          => ['nullable', 'string', 'max:50'],
             's3_key'             => ['nullable', 'string', 'max:500'],
@@ -306,6 +323,11 @@ class DatabaseBackupController extends Controller
         $data = $request->validate($rules);
         $data['notify_on_success'] = $request->boolean('notify_on_success', true);
         $data['notify_on_failure'] = $request->boolean('notify_on_failure', true);
+        if (! array_key_exists('keep_count', $data)) {
+            $data['keep_count'] = 5;
+        } else {
+            $data['keep_count'] = max(0, min(100, (int) $data['keep_count']));
+        }
 
         foreach ([
             'db_host',
@@ -388,6 +410,12 @@ class DatabaseBackupController extends Controller
     private function runBackupNow(Request $request, DatabaseBackup $backup)
     {
         try {
+            // Large dumps can take many minutes; avoid PHP killing the request early.
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(1900);
+            }
+            @ini_set('max_execution_time', '1900');
+
             Artisan::call('db-backups:run', ['--backup' => $backup->id]);
             $backup->refresh();
             AuditLog::record('database_backup.run_now', $backup, [
@@ -403,6 +431,44 @@ class DatabaseBackupController extends Controller
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
         }
+    }
+
+    private function deleteBackupFile(Request $request, DatabaseBackup $backup, ServerRemoteFilesystem $fs): JsonResponse
+    {
+        $server = $backup->targetServer();
+        if (! $server) {
+            return response()->json(['ok' => false, 'message' => 'No server is attached to this backup.'], 422);
+        }
+        if ($backup->storage_type !== 'server') {
+            return response()->json(['ok' => false, 'message' => 'Only server-stored backups can be deleted here.'], 422);
+        }
+
+        $path = $this->resolveBackupFilePath(
+            $backup,
+            is_string($request->input('path')) ? (string) $request->input('path') : ''
+        );
+        if ($path === null) {
+            return response()->json(['ok' => false, 'message' => 'Backup file not found.'], 404);
+        }
+
+        try {
+            $result = $fs->deletePath($server, $path, $this->backupRoots($backup));
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $result['message'] ?? 'Could not delete backup file.',
+            ], 422);
+        }
+
+        AuditLog::record('database_backup.file_deleted', $backup, [
+            'path' => $path,
+        ], $request->user());
+
+        return response()->json(['ok' => true, 'path' => $path]);
     }
 
     private function backupFilesResponse(DatabaseBackup $backup, ServerRemoteFilesystem $fs)

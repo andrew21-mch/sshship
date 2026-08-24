@@ -260,11 +260,12 @@ BASH;
     /**
      * Remove a file, symlink, or directory (directories removed recursively).
      *
+     * @param  list<string>|null  $roots
      * @return array{ok: bool, message?: string}
      */
-    public function deletePath(Server $server, string $absolutePath): array
+    public function deletePath(Server $server, string $absolutePath, ?array $roots = null): array
     {
-        $roots = $this->rootsOrFail();
+        $roots = $roots ?? $this->rootsOrFail();
         $pathB64 = base64_encode($this->validateRequestPath($absolutePath));
         $rootsB64 = base64_encode($this->rootsPayloadForRemote($roots));
 

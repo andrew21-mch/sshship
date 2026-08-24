@@ -141,6 +141,48 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
     }
 
+
+    public function test_backup_script_prunes_to_keep_count(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'stackpilot',
+            'db_user' => 'stackpilot',
+            'db_password' => 'secret',
+            'db_host' => '127.0.0.1',
+            'db_port' => '5432',
+            'execution_mode' => 'direct',
+            'storage_type' => 'server',
+            'keep_count' => 5,
+        ]));
+
+        $this->assertStringContainsString('KEEP=5', $script);
+        $this->assertStringContainsString('stackpilot_*.gz', $script);
+        $this->assertStringContainsString('PRUNED=', $script);
+        $this->assertStringNotContainsString('mtime +30', $script);
+    }
+
+    public function test_backup_script_skips_prune_when_keep_count_is_zero(): void
+    {
+        $script = $this->buildScriptFor(new DatabaseBackup([
+            'storage_path' => '/var/backups/stackpilot',
+            'db_type' => 'postgres',
+            'db_name' => 'stackpilot',
+            'db_user' => 'stackpilot',
+            'db_password' => 'secret',
+            'db_host' => '127.0.0.1',
+            'db_port' => '5432',
+            'execution_mode' => 'direct',
+            'storage_type' => 'server',
+            'keep_count' => 0,
+        ]));
+
+        $this->assertStringContainsString('keep_count=0', $script);
+        $this->assertStringNotContainsString('KEEP=5', $script);
+        $this->assertStringNotContainsString('PRUNED=', $script);
+    }
+
     private function buildScriptFor(DatabaseBackup $backup): string
     {
         $command = new RunDatabaseBackups;

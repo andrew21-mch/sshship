@@ -57,7 +57,9 @@ class RunDatabaseBackups extends Command
             $script = $this->buildScript($backup);
 
             try {
-                $result = $serverService->execScript($server, $script);
+                // Dumps regularly exceed the default 60s exec timeout and surface as
+                // "Operation timed out" from the HTTP client. Allow up to 30 minutes.
+                $result = $serverService->execScript($server, $script, 1800);
                 $output = trim($result['output'] ?? '');
 
                 // Extract file size from last line "SIZE=<bytes>"
@@ -160,6 +162,9 @@ curl -sS -X PUT {$this->shellArg($uploadUrl)} \
 BASH;
         }
 
+        $keepCount = max(0, (int) ($backup->keep_count ?? 5));
+        $prune = $this->buildPruneScript($path, $safeName, $keepCount);
+
         return <<<BASH
 set -euo pipefail
 mkdir -p {$this->shellArg($path)}
@@ -168,8 +173,38 @@ echo "FILE=\${FILE}"
 SIZE=\$(stat -c%s "\${FILE}" 2>/dev/null || echo 0)
 echo "SIZE=\${SIZE}"
 {$s3Upload}
-# Prune backups older than 30 days
-find {$this->shellArg($path)} -name {$this->shellArg($safeName.'_*'.'.gz')} -mtime +30 -delete 2>/dev/null || true
+{$prune}
+BASH;
+    }
+
+    /**
+     * Keep only the newest N matching dump files. keep_count=0 means keep forever.
+     */
+    private function buildPruneScript(string $path, string $safeName, int $keepCount): string
+    {
+        if ($keepCount <= 0) {
+            return '# Retention disabled (keep_count=0) — not pruning old backups';
+        }
+
+        $dir = $this->shellArg($path);
+        $keep = (int) $keepCount;
+
+        // Keep newest N by mtime; delete the rest. Failures must not fail the backup.
+        return <<<BASH
+# Rotate: keep only the newest {$keep} backup file(s) for this database
+KEEP={$keep}
+PRUNE_LIST=\$(ls -1t {$dir}/{$safeName}_*.gz 2>/dev/null | tail -n +"\$((KEEP + 1))" || true)
+if [ -n "\$PRUNE_LIST" ]; then
+  PRUNED=0
+  while IFS= read -r _old_backup; do
+    [ -n "\$_old_backup" ] || continue
+    rm -f -- "\$_old_backup" 2>/dev/null || true
+    PRUNED=\$((PRUNED + 1))
+  done <<EOF
+\$PRUNE_LIST
+EOF
+  echo "PRUNED=\${PRUNED}"
+fi
 BASH;
     }
 

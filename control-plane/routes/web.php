@@ -274,6 +274,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post(  'projects/{project}/backups/{backup}/run-now',          [DatabaseBackupController::class, 'runNow'])->name('backups.run-now');
         Route::get(   'projects/{project}/backups/{backup}/files',            [DatabaseBackupController::class, 'files'])->name('backups.files');
         Route::get(   'projects/{project}/backups/{backup}/files/download',  [DatabaseBackupController::class, 'downloadFile'])->name('backups.files.download');
+        Route::delete('projects/{project}/backups/{backup}/files',           [DatabaseBackupController::class, 'deleteFile'])->name('backups.files.destroy');
         Route::get(   'projects/{project}/backups/containers.json',          [DatabaseBackupController::class, 'projectDockerContainers'])->name('backups.containers');
         Route::get(   'projects/{project}/backups/container-env.json',     [DatabaseBackupController::class, 'projectDockerContainerEnv'])->name('backups.container-env');
         Route::get(   'servers/{server}/backups',                            [DatabaseBackupController::class, 'serverIndex'])->name('servers.backups.index');
@@ -283,6 +284,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post(  'servers/{server}/backups/{backup}/run-now',           [DatabaseBackupController::class, 'serverRunNow'])->name('servers.backups.run-now');
         Route::get(   'servers/{server}/backups/{backup}/files',             [DatabaseBackupController::class, 'serverFiles'])->name('servers.backups.files');
         Route::get(   'servers/{server}/backups/{backup}/files/download',    [DatabaseBackupController::class, 'serverDownloadFile'])->name('servers.backups.files.download');
+        Route::delete('servers/{server}/backups/{backup}/files',             [DatabaseBackupController::class, 'serverDeleteFile'])->name('servers.backups.files.destroy');
         Route::get(   'servers/{server}/backups/containers.json',            [DatabaseBackupController::class, 'serverDockerContainers'])->name('servers.backups.containers');
         Route::get(   'servers/{server}/backups/container-env.json',       [DatabaseBackupController::class, 'serverDockerContainerEnv'])->name('servers.backups.container-env');
     });

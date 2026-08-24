@@ -272,10 +272,18 @@
                     </label>
                     @endif
                 </div>
-                <div class="space-y-1.5">
-                    <label class="text-xs font-medium text-slate-300">Backup directory on server</label>
-                    <input name="storage_path" type="text" value="/var/backups/stackpilot"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">Backup directory on server</label>
+                        <input name="storage_path" type="text" value="/var/backups/stackpilot"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300">Keep last N backups</label>
+                        <input name="keep_count" type="number" min="0" max="100" value="5"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-emerald-500 transition">
+                        <p class="text-[11px] text-slate-500">After each successful backup, older dumps for this database are removed. Use 0 to keep forever.</p>
+                    </div>
                 </div>
                 {{-- External S3 fields --}}
                 <div id="s3-fields" class="hidden grid md:grid-cols-2 gap-4">
@@ -392,6 +400,7 @@
                                     <p class="text-[10px] text-slate-500">
                                         {{ strtoupper((string) ($backup->execution_mode ?? 'direct')) }}
                                         · {{ strtoupper($backup->storage_type) }}
+                                        · keep {{ (int) ($backup->keep_count ?? 5) ?: 'all' }}
                                         · {{ $backup->lastSizeHuman() }}
                                     </p>
                                     @if ($backup->storage_type === 'server' && $backup->last_status === 'success' && $backup->last_file)
@@ -784,6 +793,7 @@ async function runBackup(id, btn) {
 
 const BACKUP_FILES_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['files'])]));
 const BACKUP_DOWNLOAD_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['download'])]));
+const BACKUP_DELETE_FILE_URL = @json($backups->mapWithKeys(fn ($backup) => [$backup->id => str_replace('__ID__', (string) $backup->id, $backupRoutes['delete_file'] ?? '')]));
 const INSPECT_APP_URL = @json($inspectAppUrl);
 const DETECT_CONTAINERS_URL = @json($detectContainersUrl);
 const CONTAINER_ENV_URL = @json($backupRoutes['container_env'] ?? null);
@@ -1008,21 +1018,27 @@ async function loadFiles(id) {
         }
 
         const downloadBase = BACKUP_DOWNLOAD_URL[id];
+        const deleteBase = BACKUP_DELETE_FILE_URL[id] || '';
         for (const f of files) {
             const fullPath = storagePath.endsWith('/') ? (storagePath + f.name) : (storagePath + '/' + f.name);
             const dl = new URL(downloadBase, window.location.origin);
             dl.searchParams.set('path', fullPath);
             const tr = document.createElement('tr');
+            const deleteBtn = deleteBase
+                ? `<button type="button" class="ml-3 text-red-400 hover:text-red-300 transition-colors"
+                           onclick="deleteBackupFile(${id}, ${JSON.stringify(fullPath)}, this)">Delete</button>`
+                : '';
             tr.innerHTML = `
                 <td class="py-2 pr-3 font-mono text-slate-200 break-all">${f.name}</td>
                 <td class="py-2 pr-3 text-slate-400">${humanBytes(f.size)}</td>
                 <td class="py-2 pr-3 text-slate-500">${f.mtime_human || ''}</td>
-                <td class="py-2 text-right">
+                <td class="py-2 text-right whitespace-nowrap">
                     <a class="text-emerald-400 hover:text-emerald-300 transition-colors"
                        href="${dl.toString()}"
                        download="${f.name}">
                         Download
                     </a>
+                    ${deleteBtn}
                 </td>
             `;
             body.appendChild(tr);
@@ -1036,6 +1052,44 @@ async function loadFiles(id) {
         errEl.classList.remove('hidden');
     }
 }
+
+
+async function deleteBackupFile(id, path, btn) {
+    if (!confirm('Delete this backup file from the server?')) return;
+    const url = BACKUP_DELETE_FILE_URL[id];
+    if (!url) {
+        alert('Delete is not available for this backup.');
+        return;
+    }
+    const orig = btn?.textContent;
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Deleting…';
+    }
+    try {
+        const res = await fetch(url, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': CSRF,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ path }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.message || data.error || 'Could not delete file.');
+        }
+        await loadFiles(id);
+    } catch (e) {
+        alert(e.message || 'Delete failed.');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = orig || 'Delete';
+        }
+    }
+}
+
 
 async function detectBackupDb() {
     const pathInput = document.getElementById('detect-app-path');
