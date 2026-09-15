@@ -347,9 +347,83 @@ html[data-theme='light'] .grid-bg {
 
 html[data-theme='light'] .hero-atmosphere {
     background:
-        radial-gradient(ellipse 90% 70% at 50% -10%, rgba(14, 165, 233, 0.14), transparent 55%),
-        radial-gradient(ellipse 55% 50% at 88% 28%, rgba(56, 189, 248, 0.1), transparent 52%),
-        linear-gradient(180deg, #f8fafc 0%, #e2e8f0 55%, #f8fafc 100%);
+        radial-gradient(ellipse 90% 70% at 50% -10%, rgba(14, 165, 233, 0.1), transparent 55%),
+        radial-gradient(ellipse 55% 50% at 88% 28%, rgba(56, 189, 248, 0.07), transparent 52%),
+        linear-gradient(180deg, #f8fafc 0%, #eef2f7 55%, #f8fafc 100%);
+}
+
+/* Luminosity blend looks muddy on light surfaces — flatten the photo. */
+html[data-theme='light'] .hero-photo {
+    opacity: 0.08;
+    mix-blend-mode: normal;
+    filter: grayscale(0.35) saturate(0.7) contrast(0.95) brightness(1.15);
+}
+
+html[data-theme='light'] .hero-photo--soft {
+    opacity: 0.05;
+}
+
+html[data-theme='light'] .hero-noise {
+    opacity: 0.02;
+    mix-blend-mode: normal;
+}
+
+html[data-theme='light'] [data-motion-orb] {
+    opacity: 0.45;
+}
+
+/* Status / badge surfaces that stay washed-out after slate remaps */
+html[data-theme='light'] .bg-emerald-500\/10 {
+    background-color: rgb(16 185 129 / 0.12) !important;
+}
+
+html[data-theme='light'] .bg-red-500\/10 {
+    background-color: rgb(239 68 68 / 0.12) !important;
+}
+
+html[data-theme='light'] .bg-amber-500\/10 {
+    background-color: rgb(245 158 11 / 0.14) !important;
+}
+
+html[data-theme='light'] .border-emerald-500\/20 {
+    border-color: rgb(16 185 129 / 0.35) !important;
+}
+
+html[data-theme='light'] .border-red-500\/20 {
+    border-color: rgb(239 68 68 / 0.35) !important;
+}
+
+html[data-theme='light'] .border-amber-500\/30 {
+    border-color: rgb(245 158 11 / 0.4) !important;
+}
+
+html[data-theme='light'] .text-amber-100 {
+    color: #92400e !important;
+}
+
+html[data-theme='light'] .text-emerald-100 {
+    color: #065f46 !important;
+}
+
+html[data-theme='light'] .text-red-100 {
+    color: #991b1b !important;
+}
+
+html[data-theme='light'] .divide-slate-800\/40 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #e2e8f0;
+}
+
+html[data-theme='light'] .bg-emerald-400\/80,
+html[data-theme='light'] .bg-emerald-400\/90 {
+    background-color: #34d399 !important;
+}
+
+html[data-theme='light'] .bg-red-400\/90 {
+    background-color: #f87171 !important;
+}
+
+html[data-theme='light'] header.fixed {
+    background-color: rgb(248 250 252 / 0.92) !important;
 }
 
 html[data-theme='light'] .sshship-toast--success,

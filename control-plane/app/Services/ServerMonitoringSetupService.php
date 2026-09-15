@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\LogAlertRule;
 use App\Models\Server;
 use App\Models\ServerAlertRule;
+use App\Models\StatusPage;
+use App\Models\StatusPageItem;
 use App\Models\UptimeCheck;
 use App\Services\Executor\ExecutorClient;
 
@@ -135,30 +137,68 @@ class ServerMonitoringSetupService
             throw new \InvalidArgumentException('Invalid health URL.');
         }
 
-        $exists = UptimeCheck::query()
+        $check = UptimeCheck::query()
             ->where('user_id', $userId)
             ->where('server_id', $server->id)
             ->where('type', UptimeCheck::TYPE_HTTP)
             ->where('url', $url)
+            ->first();
+
+        if (! $check) {
+            $check = UptimeCheck::query()->create([
+                'user_id' => $userId,
+                'team_id' => $server->team_id,
+                'server_id' => $server->id,
+                'project_id' => $payload['project_id'] ?? null,
+                'name' => (string) ($payload['name'] ?? ($server->name.' health')),
+                'enabled' => true,
+                'type' => UptimeCheck::TYPE_HTTP,
+                'url' => $url,
+                'expected_status' => (int) ($payload['expected_status'] ?? 200),
+                'interval_seconds' => 60,
+                'timeout_seconds' => 10,
+                'failure_threshold' => 2,
+                'recovery_threshold' => 2,
+            ]);
+        }
+
+        $statusPageId = (int) ($payload['status_page_id'] ?? 0);
+        if ($statusPageId > 0) {
+            $this->attachCheckToStatusPage($server, $userId, $check, $statusPageId);
+        }
+    }
+
+    private function attachCheckToStatusPage(Server $server, int $userId, UptimeCheck $check, int $statusPageId): void
+    {
+        $pageQuery = StatusPage::query()
+            ->where('id', $statusPageId)
+            ->where('user_id', $userId);
+        if ($server->team_id) {
+            $pageQuery->where(function ($q) use ($server) {
+                $q->whereNull('team_id')->orWhere('team_id', $server->team_id);
+            });
+        }
+        $page = $pageQuery->first();
+        if (! $page) {
+            throw new \InvalidArgumentException('Status page not found.');
+        }
+
+        $exists = StatusPageItem::query()
+            ->where('status_page_id', $page->id)
+            ->where('uptime_check_id', $check->id)
             ->exists();
         if ($exists) {
             return;
         }
 
-        UptimeCheck::query()->create([
-            'user_id' => $userId,
-            'team_id' => $server->team_id,
-            'server_id' => $server->id,
-            'project_id' => $payload['project_id'] ?? null,
-            'name' => (string) ($payload['name'] ?? ($server->name.' health')),
-            'enabled' => true,
-            'type' => UptimeCheck::TYPE_HTTP,
-            'url' => $url,
-            'expected_status' => (int) ($payload['expected_status'] ?? 200),
-            'interval_seconds' => 60,
-            'timeout_seconds' => 10,
-            'failure_threshold' => 2,
-            'recovery_threshold' => 2,
+        $sort = (int) StatusPageItem::query()
+            ->where('status_page_id', $page->id)
+            ->max('sort_order');
+
+        StatusPageItem::query()->create([
+            'status_page_id' => $page->id,
+            'uptime_check_id' => $check->id,
+            'sort_order' => $sort + 1,
         ]);
     }
 
@@ -376,6 +416,9 @@ BASH;
             ->map(fn ($u) => rtrim((string) $u, '/'))
             ->all();
 
+        $statusPages = $this->statusPageOptions($server);
+        $urlOptions = $this->uptimeUrlOptions($server, $existingUrls);
+
         $projects = $server->projects()->get(['id', 'name', 'health_check_url', 'nginx_domain']);
         foreach ($projects as $project) {
             $url = trim((string) ($project->health_check_url ?: ''));
@@ -386,7 +429,7 @@ BASH;
                 continue;
             }
             $normalized = rtrim($url, '/');
-            $suggestions[] = [
+            $suggestion = [
                 'id' => 'uptime-project-'.$project->id,
                 'group' => 'uptime',
                 'title' => 'Uptime: '.$project->name,
@@ -401,17 +444,31 @@ BASH;
                     'expected_status' => 200,
                 ],
             ];
+            if ($statusPages !== []) {
+                $suggestion['status_pages'] = $statusPages;
+                $suggestion['description'] .= ' Optionally add it to a public status page.';
+            }
+            $suggestions[] = $suggestion;
         }
 
         if ($suggestions === [] && (int) ($status['uptime_checks'] ?? 0) === 0) {
+            $description = $urlOptions !== []
+                ? 'Pick an existing check URL or status target, or enter a custom one.'
+                : 'No project health URL found. Paste a public URL or /health endpoint below.';
+            if ($statusPages !== []) {
+                $description .= ' You can also publish it on a status page.';
+            }
+
             $suggestions[] = [
                 'id' => 'uptime-manual',
                 'group' => 'uptime',
                 'title' => 'Add an outside uptime check',
-                'description' => 'No project health URL found. Paste a public URL or /health endpoint below.',
+                'description' => $description,
                 'recommended' => true,
                 'already_configured' => false,
                 'needs_url' => true,
+                'url_options' => $urlOptions,
+                'status_pages' => $statusPages,
                 'action' => 'create_uptime_http',
                 'payload' => [
                     'name' => $server->name.' health',
@@ -422,6 +479,75 @@ BASH;
         }
 
         return $suggestions;
+    }
+
+    /**
+     * Existing HTTP check URLs elsewhere in the account/workspace to pick from.
+     *
+     * @param  list<string>  $excludeNormalized
+     * @return list<array{value: string, label: string, name: string}>
+     */
+    private function uptimeUrlOptions(Server $server, array $excludeNormalized): array
+    {
+        $query = UptimeCheck::query()
+            ->where('user_id', $server->user_id)
+            ->where('type', UptimeCheck::TYPE_HTTP)
+            ->whereNotNull('url')
+            ->where('url', '!=', '')
+            ->orderBy('name')
+            ->limit(40);
+
+        if ($server->team_id) {
+            $query->where(function ($q) use ($server) {
+                $q->whereNull('team_id')->orWhere('team_id', $server->team_id);
+            });
+        }
+
+        $options = [];
+        $seen = [];
+        foreach ($query->get(['name', 'url', 'server_id']) as $check) {
+            $url = trim((string) $check->url);
+            $normalized = rtrim($url, '/');
+            if ($url === '' || isset($seen[$normalized]) || in_array($normalized, $excludeNormalized, true)) {
+                continue;
+            }
+            if (! filter_var($url, FILTER_VALIDATE_URL)) {
+                continue;
+            }
+            $seen[$normalized] = true;
+            $options[] = [
+                'value' => $url,
+                'name' => (string) $check->name,
+                'label' => $check->name.' — '.$url,
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return list<array{id: int, name: string}>
+     */
+    private function statusPageOptions(Server $server): array
+    {
+        $query = StatusPage::query()
+            ->where('user_id', $server->user_id)
+            ->orderBy('name')
+            ->limit(30);
+
+        if ($server->team_id) {
+            $query->where(function ($q) use ($server) {
+                $q->whereNull('team_id')->orWhere('team_id', $server->team_id);
+            });
+        }
+
+        return $query->get(['id', 'name'])
+            ->map(fn (StatusPage $p) => [
+                'id' => (int) $p->id,
+                'name' => (string) $p->name,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

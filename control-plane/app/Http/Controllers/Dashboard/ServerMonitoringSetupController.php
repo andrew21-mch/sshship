@@ -49,6 +49,7 @@ class ServerMonitoringSetupController extends Controller
             'payloads.*' => ['array'],
             'payloads.*.url' => ['nullable', 'string', 'max:2048'],
             'payloads.*.name' => ['nullable', 'string', 'max:120'],
+            'payloads.*.status_page_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $payloads = [];

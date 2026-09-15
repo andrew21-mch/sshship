@@ -59,6 +59,11 @@
 
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    @auth
+        <meta name="theme-save-url" content="{{ route('profile.theme') }}">
+    @endauth
+
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:500,600,700&display=swap" rel="stylesheet">
 
@@ -88,7 +93,8 @@
                     <a href="{{ route('contact') }}" class="hover:text-sky-300 transition-colors">Contact</a>
                 </nav>
 
-                <div class="flex items-center gap-3 text-sm">
+                <div class="flex items-center gap-2 sm:gap-3 text-sm">
+                    @include('partials.theme-toggle')
                     @auth
                         <a href="{{ route('dashboard') }}"
                            class="btn-primary-sm">

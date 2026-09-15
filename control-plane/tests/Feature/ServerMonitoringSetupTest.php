@@ -6,6 +6,7 @@ use App\Models\LogAlertRule;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\ServerAlertRule;
+use App\Models\StatusPage;
 use App\Models\User;
 use App\Models\UptimeCheck;
 use App\Services\Executor\ExecutorClient;
@@ -130,6 +131,74 @@ OUT
         ]);
     }
 
+    public function test_manual_uptime_offers_existing_checks_and_status_pages(): void
+    {
+        $user = User::factory()->create([
+            'plan' => 'pro',
+            'email' => 'owner@example.com',
+        ]);
+        $server = $this->makeServer($user);
+        $other = $this->makeServer($user, 'S2');
+
+        UptimeCheck::query()->create([
+            'user_id' => $user->id,
+            'server_id' => $other->id,
+            'name' => 'Web health',
+            'enabled' => true,
+            'type' => UptimeCheck::TYPE_HTTP,
+            'url' => 'https://web.example.com/health',
+            'expected_status' => 200,
+            'interval_seconds' => 60,
+            'timeout_seconds' => 10,
+            'failure_threshold' => 2,
+            'recovery_threshold' => 2,
+        ]);
+
+        $page = StatusPage::query()->create([
+            'user_id' => $user->id,
+            'name' => 'Acme Status',
+            'slug' => 'acme-status',
+            'is_public' => true,
+            'access_token' => 'tokentokentokentokentokentokentoken12',
+        ]);
+
+        $this->bindExecutor('', '[]');
+        $suggestions = app(ServerMonitoringSetupService::class)->suggestions($server, true, true);
+        $manual = collect($suggestions['suggestions'])->firstWhere('id', 'uptime-manual');
+
+        $this->assertNotNull($manual);
+        $this->assertTrue(collect($manual['url_options'])->contains(
+            fn ($o) => ($o['value'] ?? '') === 'https://web.example.com/health'
+        ));
+        $this->assertTrue(collect($manual['status_pages'])->contains(
+            fn ($p) => (int) ($p['id'] ?? 0) === $page->id
+        ));
+
+        $result = app(ServerMonitoringSetupService::class)->apply(
+            $server,
+            ['uptime-manual'],
+            true,
+            true,
+            $user->id,
+            ['uptime-manual' => [
+                'url' => 'https://web.example.com/health',
+                'name' => 'Web health',
+                'status_page_id' => $page->id,
+            ]],
+        );
+
+        $this->assertTrue($result['ok']);
+        $check = UptimeCheck::query()
+            ->where('server_id', $server->id)
+            ->where('url', 'https://web.example.com/health')
+            ->first();
+        $this->assertNotNull($check);
+        $this->assertDatabaseHas('status_page_items', [
+            'status_page_id' => $page->id,
+            'uptime_check_id' => $check->id,
+        ]);
+    }
+
     public function test_http_suggestions_endpoint_requires_auth(): void
     {
         $user = User::factory()->create(['plan' => 'starter']);
@@ -141,13 +210,13 @@ OUT
             ->assertJsonPath('ok', true);
     }
 
-    private function makeServer(User $user): Server
+    private function makeServer(User $user, string $name = 'S1'): Server
     {
         return Server::create([
             'user_id' => $user->id,
             'team_id' => null,
-            'name' => 'S1',
-            'host' => 'example.com',
+            'name' => $name,
+            'host' => strtolower($name).'.example.com',
             'port' => 22,
             'ssh_user' => 'root',
             'ssh_private_key' => 'FAKEKEY',

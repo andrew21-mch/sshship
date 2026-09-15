@@ -470,6 +470,46 @@ window.__monitoringSparks = @json($sparkPayload);
                     </span>
                 `;
             } else {
+                const urlOptions = Array.isArray(s.url_options) ? s.url_options : [];
+                const statusPages = Array.isArray(s.status_pages) ? s.status_pages : [];
+                let extras = '';
+                if (needsUrl) {
+                    if (urlOptions.length) {
+                        extras += `
+                            <select class="setup-modal-url-pick mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                                    data-id="${escapeHtml(s.id)}">
+                                <option value="">Choose existing URL…</option>
+                                ${urlOptions.map((o) =>
+                                    '<option value="' + escapeHtml(o.value) + '" data-name="' + escapeHtml(o.name || '') + '">' +
+                                    escapeHtml(o.label || o.value) + '</option>'
+                                ).join('')}
+                                <option value="__custom__">Custom URL…</option>
+                            </select>
+                            <input type="url" class="setup-modal-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600 hidden"
+                                   data-id="${escapeHtml(s.id)}" placeholder="https://example.com/health" autocomplete="off">
+                        `;
+                    } else {
+                        extras += `
+                            <input type="url" class="setup-modal-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600"
+                                   data-id="${escapeHtml(s.id)}" placeholder="https://example.com/health" autocomplete="off">
+                        `;
+                    }
+                }
+                if (statusPages.length) {
+                    extras += `
+                        <select class="setup-modal-status-page mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                                data-id="${escapeHtml(s.id)}">
+                            <option value="">Status page (optional)</option>
+                            ${statusPages.map((p) =>
+                                '<option value="' + escapeHtml(String(p.id)) + '">' + escapeHtml(p.name || ('Page #' + p.id)) + '</option>'
+                            ).join('')}
+                        </select>
+                    `;
+                }
+                if (needsUrl && s.payload?.href) {
+                    extras += '<a class="inline-block mt-1 text-[11px] text-slate-500 hover:text-slate-300" href="' + escapeHtml(s.payload.href) + '">or open Uptime</a>';
+                }
+
                 row.innerHTML = `
                     <input type="checkbox" class="setup-modal-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500"
                            data-id="${escapeHtml(s.id)}" data-needs-url="${needsUrl ? '1' : '0'}" ${checked ? 'checked' : ''}>
@@ -479,13 +519,7 @@ window.__monitoringSparks = @json($sparkPayload);
                             ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
                         </span>
                         <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
-                        ${needsUrl ? `
-                            <input type="url" class="setup-modal-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600"
-                                   data-id="${escapeHtml(s.id)}" placeholder="https://example.com/health" autocomplete="off">
-                            ${s.payload?.href
-                                ? '<a class="inline-block mt-1 text-[11px] text-slate-500 hover:text-slate-300" href="' + escapeHtml(s.payload.href) + '">or open Uptime</a>'
-                                : ''}
-                        ` : ''}
+                        ${extras}
                     </span>
                 `;
             }
@@ -494,6 +528,24 @@ window.__monitoringSparks = @json($sparkPayload);
         if (!hasActionable && applyBtn) applyBtn.disabled = true;
         listEl.querySelectorAll('.setup-modal-check').forEach((el) => {
             el.addEventListener('change', syncApplyEnabled);
+        });
+        listEl.querySelectorAll('.setup-modal-url-pick').forEach((el) => {
+            el.addEventListener('change', () => {
+                const id = el.getAttribute('data-id');
+                const urlEl = listEl.querySelector('.setup-modal-url[data-id="' + CSS.escape(id) + '"]');
+                const check = listEl.querySelector('.setup-modal-check[data-id="' + CSS.escape(id) + '"]');
+                if (check && !check.checked) check.checked = true;
+                if (urlEl) {
+                    if (el.value === '__custom__') {
+                        urlEl.classList.remove('hidden');
+                        urlEl.focus();
+                    } else {
+                        urlEl.classList.add('hidden');
+                        urlEl.value = el.value || '';
+                    }
+                }
+                syncApplyEnabled();
+            });
         });
         listEl.querySelectorAll('.setup-modal-url').forEach((el) => {
             el.addEventListener('input', syncApplyEnabled);
@@ -506,7 +558,29 @@ window.__monitoringSparks = @json($sparkPayload);
                 }
             });
         });
+        listEl.querySelectorAll('.setup-modal-status-page').forEach((el) => {
+            el.addEventListener('change', () => {
+                const id = el.getAttribute('data-id');
+                const check = listEl.querySelector('.setup-modal-check[data-id="' + CSS.escape(id) + '"]');
+                if (check && !check.checked && el.value) {
+                    check.checked = true;
+                    syncApplyEnabled();
+                }
+            });
+        });
         syncApplyEnabled();
+    }
+
+    function selectedUrlFor(id) {
+        const pick = listEl?.querySelector('.setup-modal-url-pick[data-id="' + CSS.escape(id) + '"]');
+        if (pick && pick.value && pick.value !== '__custom__') {
+            return {
+                url: pick.value.trim(),
+                name: pick.selectedOptions?.[0]?.getAttribute('data-name') || '',
+            };
+        }
+        const urlEl = listEl?.querySelector('.setup-modal-url[data-id="' + CSS.escape(id) + '"]');
+        return { url: (urlEl?.value || '').trim(), name: '' };
     }
 
     function syncApplyEnabled() {
@@ -516,8 +590,7 @@ window.__monitoringSparks = @json($sparkPayload);
         for (const el of checks) {
             if (el.getAttribute('data-needs-url') !== '1') continue;
             const id = el.getAttribute('data-id');
-            const urlEl = listEl?.querySelector('.setup-modal-url[data-id="' + CSS.escape(id) + '"]');
-            const url = (urlEl?.value || '').trim();
+            const { url } = selectedUrlFor(id);
             if (!url || !/^https?:\/\//i.test(url)) {
                 ok = false;
                 break;
@@ -557,15 +630,20 @@ window.__monitoringSparks = @json($sparkPayload);
         for (const el of checks) {
             const id = el.getAttribute('data-id');
             if (!id) continue;
+            const payload = {};
             if (el.getAttribute('data-needs-url') === '1') {
-                const urlEl = listEl?.querySelector('.setup-modal-url[data-id="' + CSS.escape(id) + '"]');
-                const url = (urlEl?.value || '').trim();
-                if (!url || !/^https?:\/\//i.test(url)) {
-                    if (statusEl) statusEl.textContent = 'Enter a public https URL for the uptime check.';
+                const picked = selectedUrlFor(id);
+                if (!picked.url || !/^https?:\/\//i.test(picked.url)) {
+                    if (statusEl) statusEl.textContent = 'Choose an existing URL or enter a public https URL.';
                     return;
                 }
-                payloads[id] = { url };
+                payload.url = picked.url;
+                if (picked.name) payload.name = picked.name;
             }
+            const pageEl = listEl?.querySelector('.setup-modal-status-page[data-id="' + CSS.escape(id) + '"]');
+            const pageId = parseInt(pageEl?.value || '', 10);
+            if (pageId > 0) payload.status_page_id = pageId;
+            if (Object.keys(payload).length) payloads[id] = payload;
             ids.push(id);
         }
         if (!ids.length || !applyUrl) return;

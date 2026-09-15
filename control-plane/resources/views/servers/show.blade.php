@@ -1121,6 +1121,46 @@ function monitoringSetupRender(data) {
                 </span>
             `;
         } else {
+            const urlOptions = Array.isArray(s.url_options) ? s.url_options : [];
+            const statusPages = Array.isArray(s.status_pages) ? s.status_pages : [];
+            let extras = '';
+            if (needsUrl) {
+                if (urlOptions.length) {
+                    extras += `
+                        <select class="monitoring-setup-url-pick mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                                data-id="${escapeHtml(id)}">
+                            <option value="">Choose existing URL…</option>
+                            ${urlOptions.map((o) =>
+                                '<option value="' + escapeHtml(o.value) + '" data-name="' + escapeHtml(o.name || '') + '">' +
+                                escapeHtml(o.label || o.value) + '</option>'
+                            ).join('')}
+                            <option value="__custom__">Custom URL…</option>
+                        </select>
+                        <input type="url" class="monitoring-setup-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600 hidden"
+                               data-id="${escapeHtml(id)}" placeholder="https://example.com/health" autocomplete="off">
+                    `;
+                } else {
+                    extras += `
+                        <input type="url" class="monitoring-setup-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600"
+                               data-id="${escapeHtml(id)}" placeholder="https://example.com/health" autocomplete="off">
+                    `;
+                }
+            }
+            if (statusPages.length) {
+                extras += `
+                    <select class="monitoring-setup-status-page mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                            data-id="${escapeHtml(id)}">
+                        <option value="">Status page (optional)</option>
+                        ${statusPages.map((p) =>
+                            '<option value="' + escapeHtml(String(p.id)) + '">' + escapeHtml(p.name || ('Page #' + p.id)) + '</option>'
+                        ).join('')}
+                    </select>
+                `;
+            }
+            if (needsUrl && s.payload?.href) {
+                extras += '<a class="inline-block mt-1 text-[11px] text-slate-500 hover:text-slate-300" href="' + escapeHtml(s.payload.href) + '">or open Uptime</a>';
+            }
+
             row.innerHTML = `
                 <input type="checkbox" class="monitoring-setup-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-sky-500"
                        data-id="${escapeHtml(id)}" data-needs-url="${needsUrl ? '1' : '0'}" ${checked ? 'checked' : ''}>
@@ -1130,13 +1170,7 @@ function monitoringSetupRender(data) {
                         ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
                     </span>
                     <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
-                    ${needsUrl ? `
-                        <input type="url" class="monitoring-setup-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600"
-                               data-id="${escapeHtml(id)}" placeholder="https://example.com/health" autocomplete="off">
-                        ${s.payload?.href
-                            ? '<a class="inline-block mt-1 text-[11px] text-slate-500 hover:text-slate-300" href="' + escapeHtml(s.payload.href) + '">or open Uptime</a>'
-                            : ''}
-                    ` : ''}
+                    ${extras}
                 </span>
             `;
         }
@@ -1145,6 +1179,24 @@ function monitoringSetupRender(data) {
 
     list.querySelectorAll('.monitoring-setup-check').forEach((el) => {
         el.addEventListener('change', monitoringSetupSyncApply);
+    });
+    list.querySelectorAll('.monitoring-setup-url-pick').forEach((el) => {
+        el.addEventListener('change', () => {
+            const sid = el.getAttribute('data-id');
+            const urlEl = list.querySelector('.monitoring-setup-url[data-id="' + CSS.escape(sid) + '"]');
+            const check = list.querySelector('.monitoring-setup-check[data-id="' + CSS.escape(sid) + '"]');
+            if (check && !check.checked) check.checked = true;
+            if (urlEl) {
+                if (el.value === '__custom__') {
+                    urlEl.classList.remove('hidden');
+                    urlEl.focus();
+                } else {
+                    urlEl.classList.add('hidden');
+                    urlEl.value = el.value || '';
+                }
+            }
+            monitoringSetupSyncApply();
+        });
     });
     list.querySelectorAll('.monitoring-setup-url').forEach((el) => {
         el.addEventListener('input', monitoringSetupSyncApply);
@@ -1157,7 +1209,29 @@ function monitoringSetupRender(data) {
             }
         });
     });
+    list.querySelectorAll('.monitoring-setup-status-page').forEach((el) => {
+        el.addEventListener('change', () => {
+            const sid = el.getAttribute('data-id');
+            const check = list.querySelector('.monitoring-setup-check[data-id="' + CSS.escape(sid) + '"]');
+            if (check && !check.checked && el.value) {
+                check.checked = true;
+                monitoringSetupSyncApply();
+            }
+        });
+    });
     monitoringSetupSyncApply();
+}
+
+function monitoringSetupSelectedUrl(id) {
+    const pick = document.querySelector('.monitoring-setup-url-pick[data-id="' + CSS.escape(id) + '"]');
+    if (pick && pick.value && pick.value !== '__custom__') {
+        return {
+            url: pick.value.trim(),
+            name: pick.selectedOptions?.[0]?.getAttribute('data-name') || '',
+        };
+    }
+    const urlEl = document.querySelector('.monitoring-setup-url[data-id="' + CSS.escape(id) + '"]');
+    return { url: (urlEl?.value || '').trim(), name: '' };
 }
 
 function monitoringSetupSyncApply() {
@@ -1168,8 +1242,7 @@ function monitoringSetupSyncApply() {
     for (const el of checks) {
         if (el.getAttribute('data-needs-url') !== '1') continue;
         const id = el.getAttribute('data-id');
-        const urlEl = document.querySelector('.monitoring-setup-url[data-id="' + CSS.escape(id) + '"]');
-        const url = (urlEl?.value || '').trim();
+        const { url } = monitoringSetupSelectedUrl(id);
         if (!url || !/^https?:\/\//i.test(url)) {
             ok = false;
             break;
@@ -1196,15 +1269,20 @@ async function monitoringSetupApply() {
     for (const el of checks) {
         const id = el.getAttribute('data-id');
         if (!id) continue;
+        const payload = {};
         if (el.getAttribute('data-needs-url') === '1') {
-            const urlEl = document.querySelector('.monitoring-setup-url[data-id="' + CSS.escape(id) + '"]');
-            const url = (urlEl?.value || '').trim();
-            if (!url || !/^https?:\/\//i.test(url)) {
-                if (status) status.textContent = 'Enter a public https URL for the uptime check.';
+            const picked = monitoringSetupSelectedUrl(id);
+            if (!picked.url || !/^https?:\/\//i.test(picked.url)) {
+                if (status) status.textContent = 'Choose an existing URL or enter a public https URL.';
                 return;
             }
-            payloads[id] = { url };
+            payload.url = picked.url;
+            if (picked.name) payload.name = picked.name;
         }
+        const pageEl = document.querySelector('.monitoring-setup-status-page[data-id="' + CSS.escape(id) + '"]');
+        const pageId = parseInt(pageEl?.value || '', 10);
+        if (pageId > 0) payload.status_page_id = pageId;
+        if (Object.keys(payload).length) payloads[id] = payload;
         ids.push(id);
     }
     if (!ids.length) {

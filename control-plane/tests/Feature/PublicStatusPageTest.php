@@ -37,7 +37,8 @@ class PublicStatusPageTest extends TestCase
         $this->get(route('status.show', $page->slug))
             ->assertOk()
             ->assertSee('Acme Status')
-            ->assertSee('No incidents in this period.');
+            ->assertSee('No incidents in this period.')
+            ->assertSee('data-theme-toggle', false);
     }
 
     public function test_public_status_page_renders_with_check_history_and_incidents(): void
