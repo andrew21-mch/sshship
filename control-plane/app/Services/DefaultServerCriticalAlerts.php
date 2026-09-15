@@ -71,6 +71,7 @@ class DefaultServerCriticalAlerts
 
             if ($rule) {
                 $this->upgradeNoisyDefault($rule, $def);
+                $this->ensureCriticalNotifyChannels($rule);
 
                 continue;
             }
@@ -92,6 +93,32 @@ class DefaultServerCriticalAlerts
                 'enabled' => true,
                 'cooldown_minutes' => $def['cooldown_minutes'],
             ]);
+        }
+
+        // Rules with every channel off never email — turn email back on so monitoring works.
+        ServerAlertRule::query()
+            ->where('server_id', $server->id)
+            ->where('enabled', true)
+            ->where('notify_email', false)
+            ->where('notify_slack', false)
+            ->where('notify_discord', false)
+            ->update(['notify_email' => true]);
+    }
+
+    /**
+     * Critical seeded rules must keep email on (and recovery notify).
+     */
+    private function ensureCriticalNotifyChannels(ServerAlertRule $rule): void
+    {
+        $updates = [];
+        if (! $rule->notify_email) {
+            $updates['notify_email'] = true;
+        }
+        if (! $rule->notify_recovery) {
+            $updates['notify_recovery'] = true;
+        }
+        if ($updates !== []) {
+            $rule->forceFill($updates)->save();
         }
     }
 

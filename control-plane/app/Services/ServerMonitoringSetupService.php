@@ -1,0 +1,512 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\LogAlertRule;
+use App\Models\Server;
+use App\Models\ServerAlertRule;
+use App\Models\UptimeCheck;
+use App\Services\Executor\ExecutorClient;
+
+/**
+ * Scan a server and suggest monitoring watches (host, uptime, Docker, PM2).
+ * Systemd is intentionally not a primary suggestion surface.
+ */
+class ServerMonitoringSetupService
+{
+    public function __construct(
+        private readonly ExecutorClient $executor,
+    ) {}
+
+    /**
+     * @return array{
+     *   ok: bool,
+     *   message?: string,
+     *   discovered: array<string, mixed>,
+     *   suggestions: list<array<string, mixed>>,
+     *   status: array<string, mixed>
+     * }
+     */
+    public function suggestions(Server $server, bool $canDockerMonitoring, bool $canAlerts): array
+    {
+        $discovered = [
+            'docker' => ['installed' => false, 'items' => []],
+            'pm2' => ['installed' => false, 'items' => []],
+        ];
+
+        if ($canDockerMonitoring) {
+            $discovered['docker'] = $this->scanDocker($server);
+            $discovered['pm2'] = $this->scanPm2($server);
+        }
+
+        $status = $this->statusSnapshot($server, $canAlerts, $canDockerMonitoring);
+        $suggestions = [];
+
+        if ($canAlerts) {
+            $suggestions = array_merge($suggestions, $this->hostAlertSuggestions($server, $status));
+        }
+
+        $suggestions = array_merge($suggestions, $this->uptimeSuggestions($server, $status));
+
+        if ($canDockerMonitoring) {
+            $suggestions = array_merge(
+                $suggestions,
+                $this->dockerSuggestions($server, $discovered['docker'], $status),
+                $this->pm2Suggestions($server, $discovered['pm2'], $status),
+            );
+        }
+
+        return [
+            'ok' => true,
+            'discovered' => $discovered,
+            'suggestions' => $suggestions,
+            'status' => $status,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array{ok: bool, applied: list<array{id: string, message: string}>, skipped: list<array{id: string, message: string}>, message?: string}
+     */
+    public function apply(Server $server, array $ids, bool $canDockerMonitoring, bool $canAlerts, int $userId): array
+    {
+        $bundle = $this->suggestions($server, $canDockerMonitoring, $canAlerts);
+        $byId = [];
+        foreach ($bundle['suggestions'] as $suggestion) {
+            $byId[(string) $suggestion['id']] = $suggestion;
+        }
+
+        $applied = [];
+        $skipped = [];
+
+        foreach ($ids as $id) {
+            $id = (string) $id;
+            $suggestion = $byId[$id] ?? null;
+            if ($suggestion === null) {
+                $skipped[] = ['id' => $id, 'message' => 'Suggestion no longer available.'];
+                continue;
+            }
+            if (($suggestion['already_configured'] ?? false) === true) {
+                $skipped[] = ['id' => $id, 'message' => 'Already configured.'];
+                continue;
+            }
+
+            try {
+                if (($suggestion['action'] ?? '') === 'open_uptime') {
+                    $skipped[] = ['id' => $id, 'message' => 'Open Uptime to finish this one.'];
+                    continue;
+                }
+                $this->applyOne($server, $suggestion, $userId);
+                $applied[] = ['id' => $id, 'message' => (string) ($suggestion['title'] ?? $id)];
+            } catch (\Throwable $e) {
+                $skipped[] = ['id' => $id, 'message' => $e->getMessage()];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'applied' => $applied,
+            'skipped' => $skipped,
+        ];
+    }
+
+    /** @param  array<string, mixed>  $suggestion */
+    private function applyOne(Server $server, array $suggestion, int $userId): void
+    {
+        $action = (string) ($suggestion['action'] ?? '');
+        $payload = is_array($suggestion['payload'] ?? null) ? $suggestion['payload'] : [];
+
+        match ($action) {
+            'ensure_host_alerts' => app(DefaultServerCriticalAlerts::class)->ensureFor($server),
+            'create_uptime_http' => $this->createUptimeHttp($server, $userId, $payload),
+            'create_log_alert' => $this->createLogAlert($server, $userId, $payload),
+            default => throw new \InvalidArgumentException('Unknown suggestion action.'),
+        };
+    }
+
+    /** @param  array<string, mixed>  $payload */
+    private function createUptimeHttp(Server $server, int $userId, array $payload): void
+    {
+        $url = trim((string) ($payload['url'] ?? ''));
+        if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            throw new \InvalidArgumentException('Invalid health URL.');
+        }
+
+        $exists = UptimeCheck::query()
+            ->where('user_id', $userId)
+            ->where('server_id', $server->id)
+            ->where('type', UptimeCheck::TYPE_HTTP)
+            ->where('url', $url)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        UptimeCheck::query()->create([
+            'user_id' => $userId,
+            'team_id' => $server->team_id,
+            'server_id' => $server->id,
+            'project_id' => $payload['project_id'] ?? null,
+            'name' => (string) ($payload['name'] ?? ($server->name.' health')),
+            'enabled' => true,
+            'type' => UptimeCheck::TYPE_HTTP,
+            'url' => $url,
+            'expected_status' => (int) ($payload['expected_status'] ?? 200),
+            'interval_seconds' => 60,
+            'timeout_seconds' => 10,
+            'failure_threshold' => 2,
+            'recovery_threshold' => 2,
+        ]);
+    }
+
+    /** @param  array<string, mixed>  $payload */
+    private function createLogAlert(Server $server, int $userId, array $payload): void
+    {
+        $source = (string) ($payload['source'] ?? '');
+        $target = trim((string) ($payload['target'] ?? ''));
+        $pattern = trim((string) ($payload['pattern'] ?? 'error|panic|OOM'));
+        if (! in_array($source, ['docker', 'pm2'], true) || $target === '') {
+            throw new \InvalidArgumentException('Invalid log alert target.');
+        }
+
+        $exists = LogAlertRule::query()
+            ->where('server_id', $server->id)
+            ->where('source', $source)
+            ->where('target', $target)
+            ->where('pattern', $pattern)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        LogAlertRule::query()->create([
+            'server_id' => $server->id,
+            'user_id' => $userId,
+            'source' => $source,
+            'target' => $target,
+            'pattern' => $pattern,
+            'window_minutes' => 5,
+            'threshold_count' => 1,
+            'cooldown_minutes' => 30,
+            'notify_email' => true,
+            'notify_slack' => false,
+            'notify_discord' => false,
+            'enabled' => true,
+        ]);
+    }
+
+    /**
+     * @return array{installed: bool, items: list<array{name: string, state: ?string, status: ?string}>}
+     */
+    private function scanDocker(Server $server): array
+    {
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then
+  echo "NO_DOCKER=1"
+  exit 0
+fi
+docker ps -a --format '{{.Names}}|{{.State}}|{{.Status}}'
+BASH;
+
+        try {
+            $res = $this->executor->exec($server->executorSshPayload(), $script, 15);
+        } catch (\Throwable) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        if (! ($res['ok'] ?? false)) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        $out = trim((string) ($res['output'] ?? ''));
+        if ($out === '' || str_contains($out, 'NO_DOCKER=1')) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        $items = [];
+        foreach (preg_split("/\r?\n/", $out) ?: [] as $line) {
+            $line = trim((string) $line);
+            if ($line === '') {
+                continue;
+            }
+            [$name, $state, $status] = array_pad(explode('|', $line, 3), 3, '');
+            $name = trim((string) $name);
+            if ($name === '') {
+                continue;
+            }
+            $items[] = [
+                'name' => $name,
+                'state' => $state !== '' ? $state : null,
+                'status' => $status !== '' ? $status : null,
+            ];
+        }
+
+        return ['installed' => true, 'items' => $items];
+    }
+
+    /**
+     * @return array{installed: bool, items: list<array{name: string, status: ?string, restarts: mixed}>}
+     */
+    private function scanPm2(Server $server): array
+    {
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v pm2 >/dev/null 2>&1; then
+  echo "NO_PM2=1"
+  exit 0
+fi
+pm2 jlist 2>/dev/null || echo '[]'
+BASH;
+
+        try {
+            $res = $this->executor->exec($server->executorSshPayload(), $script, 15);
+        } catch (\Throwable) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        if (! ($res['ok'] ?? false)) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        $out = trim((string) ($res['output'] ?? ''));
+        if ($out === '' || str_contains($out, 'NO_PM2=1')) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        $rows = json_decode($out, true);
+        if (! is_array($rows)) {
+            return ['installed' => true, 'items' => []];
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $env = is_array($row['pm2_env'] ?? null) ? $row['pm2_env'] : [];
+            $items[] = [
+                'name' => $name,
+                'status' => isset($env['status']) ? (string) $env['status'] : null,
+                'restarts' => $env['restart_time'] ?? ($env['unstable_restarts'] ?? null),
+            ];
+        }
+
+        return ['installed' => true, 'items' => $items];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function statusSnapshot(Server $server, bool $canAlerts, bool $canDockerMonitoring): array
+    {
+        $latest = $server->latestMetric()->first();
+        $hostRules = ServerAlertRule::query()
+            ->where('server_id', $server->id)
+            ->whereIn('metric', ['cpu', 'ram', 'disk'])
+            ->where('enabled', true)
+            ->count();
+
+        $uptimeCount = UptimeCheck::query()
+            ->where('server_id', $server->id)
+            ->where('enabled', true)
+            ->count();
+
+        $logRules = LogAlertRule::query()
+            ->where('server_id', $server->id)
+            ->where('enabled', true)
+            ->get(['source', 'target', 'pattern']);
+
+        return [
+            'has_metrics' => $latest !== null,
+            'metrics_age_seconds' => $latest?->recorded_at?->diffInSeconds(now()),
+            'host_critical_rules' => $hostRules,
+            'uptime_checks' => $uptimeCount,
+            'log_alerts' => $logRules->map(fn (LogAlertRule $r) => [
+                'source' => $r->source,
+                'target' => $r->target,
+                'pattern' => $r->pattern,
+            ])->values()->all(),
+            'can_alerts' => $canAlerts,
+            'can_docker_monitoring' => $canDockerMonitoring,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $status
+     * @return list<array<string, mixed>>
+     */
+    private function hostAlertSuggestions(Server $server, array $status): array
+    {
+        $ready = (int) ($status['host_critical_rules'] ?? 0) >= 3;
+
+        return [[
+            'id' => 'host-critical-alerts',
+            'group' => 'host',
+            'title' => 'Host critical alerts (CPU / RAM / disk)',
+            'description' => 'Email when CPU, RAM, or disk stays above 90%. Also covers unreachable servers.',
+            'recommended' => true,
+            'already_configured' => $ready,
+            'action' => 'ensure_host_alerts',
+            'payload' => [],
+        ]];
+    }
+
+    /**
+     * @param  array<string, mixed>  $status
+     * @return list<array<string, mixed>>
+     */
+    private function uptimeSuggestions(Server $server, array $status): array
+    {
+        $suggestions = [];
+        $existingUrls = UptimeCheck::query()
+            ->where('server_id', $server->id)
+            ->where('type', UptimeCheck::TYPE_HTTP)
+            ->pluck('url')
+            ->filter()
+            ->map(fn ($u) => rtrim((string) $u, '/'))
+            ->all();
+
+        $projects = $server->projects()->get(['id', 'name', 'health_check_url', 'nginx_domain']);
+        foreach ($projects as $project) {
+            $url = trim((string) ($project->health_check_url ?: ''));
+            if ($url === '' && filled($project->nginx_domain)) {
+                $url = 'https://'.ltrim((string) $project->nginx_domain, '/');
+            }
+            if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+                continue;
+            }
+            $normalized = rtrim($url, '/');
+            $suggestions[] = [
+                'id' => 'uptime-project-'.$project->id,
+                'group' => 'uptime',
+                'title' => 'Uptime: '.$project->name,
+                'description' => 'Ping '.$url.' from outside this server.',
+                'recommended' => true,
+                'already_configured' => in_array($normalized, $existingUrls, true),
+                'action' => 'create_uptime_http',
+                'payload' => [
+                    'url' => $url,
+                    'name' => $project->name.' health',
+                    'project_id' => $project->id,
+                    'expected_status' => 200,
+                ],
+            ];
+        }
+
+        if ($suggestions === [] && (int) ($status['uptime_checks'] ?? 0) === 0) {
+            $suggestions[] = [
+                'id' => 'uptime-manual',
+                'group' => 'uptime',
+                'title' => 'Add an outside uptime check',
+                'description' => 'No project health URL found. Open Uptime and add your public URL or /health endpoint.',
+                'recommended' => true,
+                'already_configured' => false,
+                'action' => 'open_uptime',
+                'payload' => [
+                    'href' => route('uptime.create', ['server_id' => $server->id]),
+                ],
+                'external' => true,
+            ];
+        }
+
+        return $suggestions;
+    }
+
+    /**
+     * @param  array{installed: bool, items: list<array{name: string, state: ?string, status: ?string}>}  $docker
+     * @param  array<string, mixed>  $status
+     * @return list<array<string, mixed>>
+     */
+    private function dockerSuggestions(Server $server, array $docker, array $status): array
+    {
+        if (! ($docker['installed'] ?? false)) {
+            return [];
+        }
+
+        $suggestions = [];
+        $existing = collect($status['log_alerts'] ?? [])
+            ->filter(fn ($r) => ($r['source'] ?? '') === 'docker')
+            ->map(fn ($r) => strtolower(($r['target'] ?? '').'|'.($r['pattern'] ?? '')))
+            ->all();
+
+        $ignore = $server->infraIgnoreDockerNames();
+        $pattern = 'error|panic|OOM';
+
+        foreach (array_slice($docker['items'] ?? [], 0, 12) as $item) {
+            $name = (string) ($item['name'] ?? '');
+            if ($name === '' || in_array($name, $ignore, true)) {
+                continue;
+            }
+            // Skip obvious infra sidecars for default suggestions
+            if (preg_match('/(exporter|cadvisor|node-exporter|watchtower)/i', $name)) {
+                continue;
+            }
+            $key = strtolower($name.'|'.$pattern);
+            $suggestions[] = [
+                'id' => 'log-docker-'.$name,
+                'group' => 'docker',
+                'title' => 'Docker logs: '.$name,
+                'description' => 'Alert on error / panic / OOM in container logs. Unhealthy containers already notify automatically.',
+                'recommended' => in_array(strtolower((string) ($item['state'] ?? '')), ['running', ''], true),
+                'already_configured' => in_array($key, $existing, true),
+                'action' => 'create_log_alert',
+                'payload' => [
+                    'source' => 'docker',
+                    'target' => $name,
+                    'pattern' => $pattern,
+                ],
+            ];
+        }
+
+        return $suggestions;
+    }
+
+    /**
+     * @param  array{installed: bool, items: list<array{name: string, status: ?string, restarts: mixed}>}  $pm2
+     * @param  array<string, mixed>  $status
+     * @return list<array<string, mixed>>
+     */
+    private function pm2Suggestions(Server $server, array $pm2, array $status): array
+    {
+        if (! ($pm2['installed'] ?? false)) {
+            return [];
+        }
+
+        $suggestions = [];
+        $existing = collect($status['log_alerts'] ?? [])
+            ->filter(fn ($r) => ($r['source'] ?? '') === 'pm2')
+            ->map(fn ($r) => strtolower(($r['target'] ?? '').'|'.($r['pattern'] ?? '')))
+            ->all();
+
+        $pattern = 'error|uncaught|ECONNREFUSED|OOM';
+
+        foreach (array_slice($pm2['items'] ?? [], 0, 12) as $item) {
+            $name = (string) ($item['name'] ?? '');
+            if ($name === '') {
+                continue;
+            }
+            $key = strtolower($name.'|'.$pattern);
+            $suggestions[] = [
+                'id' => 'log-pm2-'.$name,
+                'group' => 'pm2',
+                'title' => 'PM2 logs: '.$name,
+                'description' => 'Alert on errors in PM2 logs. Processes that leave “online” also notify automatically.',
+                'recommended' => true,
+                'already_configured' => in_array($key, $existing, true),
+                'action' => 'create_log_alert',
+                'payload' => [
+                    'source' => 'pm2',
+                    'target' => $name,
+                    'pattern' => $pattern,
+                ],
+            ];
+        }
+
+        return $suggestions;
+    }
+}

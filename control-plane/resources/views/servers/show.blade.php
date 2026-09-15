@@ -437,7 +437,41 @@
         @endif
     </div>
 
-    {{-- Docker / systemd / log-pattern alerts: Pro+. Starter = ship + basic health; show teaser below. --}}
+    {{-- Monitoring setup: scan what's on the box, tick watches, apply --}}
+    @if($limits->can('metrics') || $limits->can('alerts') || $limits->can('docker_monitoring'))
+    <div id="monitoring-setup" class="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Monitoring setup</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Scan this server, then turn on watches for host health, uptime, Docker, and PM2.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="monitoring-setup-scan" onclick="monitoringSetupScan()"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800 hover:text-slate-100 transition-colors">
+                    Scan server
+                </button>
+                <button type="button" id="monitoring-setup-apply" onclick="monitoringSetupApply()" disabled
+                        class="btn-primary-sm opacity-50 pointer-events-none">
+                    Apply selected
+                </button>
+            </div>
+        </div>
+        <div class="px-5 py-4 space-y-3">
+            <p id="monitoring-setup-status" class="text-xs text-slate-500">Click Scan server to see what’s running and get suggestions.</p>
+            <p class="text-[11px] text-slate-500">
+                Alert emails go to
+                <span class="text-slate-300">{{ auth()->user()?->alertEmail() ?? auth()->user()?->email }}</span>.
+                <a href="{{ route('monitoring.index') }}" class="text-emerald-400 hover:text-emerald-300">Account Monitoring</a>
+                ·
+                <a href="{{ route('profile.show') }}" class="text-slate-400 hover:text-slate-300">Profile</a>
+            </p>
+            <div id="monitoring-setup-discovered" class="hidden flex flex-wrap gap-2 text-[11px]"></div>
+            <div id="monitoring-setup-list" class="space-y-2"></div>
+        </div>
+    </div>
+    @endif
+
+    {{-- Docker / PM2 / log-pattern alerts: Pro+. Starter = ship + basic health; show teaser below. --}}
     @if($limits->can('docker_monitoring'))
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
@@ -595,7 +629,7 @@
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
             <div>
                 <h2 class="text-sm font-semibold text-slate-200">Log alerts</h2>
-                <p class="text-[11px] text-slate-500 mt-0.5">Alert on patterns in Docker, PM2, or systemd logs.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Alert on patterns in Docker or PM2 logs (systemd journal also supported).</p>
             </div>
             @if($canManageServer ?? true)
             <button onclick="document.getElementById('new-log-alert-form').classList.toggle('hidden')"
@@ -611,7 +645,8 @@
                 @csrf
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Source</label>
-                    <select name="source" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                    <select name="source" id="log-alert-source" onchange="logAlertSourceChanged()"
+                            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
                         <option value="docker">Docker</option>
                         <option value="pm2">PM2</option>
                         <option value="systemd">systemd</option>
@@ -619,8 +654,12 @@
                 </div>
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Target</label>
-                    <input name="target" placeholder="container, PM2 name, or unit (e.g. api, nginx.service)" required
-                           class="w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
+                    <select id="log-alert-target-select" onchange="logAlertTargetPicked()"
+                            class="min-w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 appearance-none">
+                        <option value="">— type or pick after scan —</option>
+                    </select>
+                    <input name="target" id="log-alert-target" placeholder="container / PM2 name (or unit)" required
+                           class="mt-1 w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500">
                 </div>
                 <div class="space-y-1">
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Pattern</label>
@@ -646,7 +685,8 @@
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Notify via</label>
                     <div class="flex items-center gap-3 py-2">
                         <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                            <input type="checkbox" name="notify_email" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Email
+                            <input type="hidden" name="notify_email" value="0">
+                            <input type="checkbox" name="notify_email" value="1" checked class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Email
                         </label>
                         <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
                             <input type="checkbox" name="notify_slack" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Slack
@@ -720,8 +760,8 @@
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden p-5">
             @include('partials.plan-gate', [
                 'feature' => 'docker_monitoring',
-                'label' => 'Docker, PM2 & systemd monitoring',
-                'description' => 'Starter is for shipping code and basic health (metrics, threshold alerts, web terminal). Upgrade to Pro for Docker, PM2, and systemd views, log streaming, and log-pattern alerts.',
+                'label' => 'Docker & PM2 monitoring',
+                'description' => 'Starter is for shipping code and basic health (metrics, threshold alerts, web terminal). Upgrade to Pro for Docker/PM2 views, log streaming, and log-pattern alerts.',
             ])
         </div>
     @endif
@@ -738,7 +778,11 @@
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
             <div>
                 <h2 class="text-sm font-semibold text-slate-200">Monitoring alerts</h2>
-                <p class="text-[11px] text-slate-500 mt-0.5">Critical defaults: CPU/RAM/disk &gt; 90%. Unreachable servers also trigger critical alerts automatically.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                    Critical defaults: CPU/RAM/disk &gt; 90%. Emails go to
+                    <span class="text-slate-400">{{ auth()->user()?->alertEmail() ?? auth()->user()?->email }}</span>
+                    (<a href="{{ route('profile.show') }}" class="text-emerald-400 hover:text-emerald-300">change</a>).
+                </p>
             </div>
             <button onclick="document.getElementById('new-alert-form').classList.toggle('hidden')"
                     class="btn-primary-sm">
@@ -811,7 +855,8 @@
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Recovery</label>
                     <div class="flex items-center gap-2 py-2">
                         <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                            <input type="checkbox" name="notify_recovery" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Notify on recovery
+                            <input type="hidden" name="notify_recovery" value="0">
+                            <input type="checkbox" name="notify_recovery" value="1" checked class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Notify on recovery
                         </label>
                     </div>
                 </div>
@@ -819,7 +864,8 @@
                     <label class="text-[10px] text-slate-400 uppercase tracking-wider">Notify via</label>
                     <div class="flex items-center gap-3 py-2">
                         <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                            <input type="checkbox" name="notify_email" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Email
+                            <input type="hidden" name="notify_email" value="0">
+                            <input type="checkbox" name="notify_email" value="1" checked class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Email
                         </label>
                         <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
                             <input type="checkbox" name="notify_slack" value="1" class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"> Slack
@@ -992,6 +1038,173 @@
 
 <script>
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+const MONITORING_SUGGESTIONS_URL = @json(route('servers.monitoring.suggestions', $server));
+const MONITORING_APPLY_URL = @json(route('servers.monitoring.apply', $server));
+let monitoringSuggestions = [];
+let monitoringDiscovered = { docker: { items: [] }, pm2: { items: [] } };
+
+async function monitoringSetupScan() {
+    const status = document.getElementById('monitoring-setup-status');
+    const btn = document.getElementById('monitoring-setup-scan');
+    const applyBtn = document.getElementById('monitoring-setup-apply');
+    if (status) status.textContent = 'Scanning server…';
+    if (btn) { btn.disabled = true; btn.textContent = 'Scanning…'; }
+    try {
+        const res = await fetch(MONITORING_SUGGESTIONS_URL, { headers: { Accept: 'application/json' } });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Scan failed');
+        monitoringSuggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+        monitoringDiscovered = data.discovered || monitoringDiscovered;
+        monitoringSetupRender(data);
+        logAlertRefreshTargets();
+        if (status) {
+            const d = data.discovered || {};
+            const dockerN = (d.docker?.items || []).length;
+            const pm2N = (d.pm2?.items || []).length;
+            const bits = [];
+            if (d.docker?.installed) bits.push(dockerN + ' Docker container' + (dockerN === 1 ? '' : 's'));
+            if (d.pm2?.installed) bits.push(pm2N + ' PM2 app' + (pm2N === 1 ? '' : 's'));
+            status.textContent = bits.length
+                ? ('Found ' + bits.join(', ') + '. Tick what you want watched, then Apply.')
+                : 'Scan done. Tick suggestions below (or add an uptime URL under Uptime).';
+        }
+    } catch (e) {
+        if (status) status.textContent = e.message || 'Scan failed';
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Scan server'; }
+        if (applyBtn) {
+            applyBtn.disabled = false;
+            applyBtn.classList.remove('opacity-50', 'pointer-events-none');
+        }
+    }
+}
+
+function monitoringSetupRender(data) {
+    const disc = document.getElementById('monitoring-setup-discovered');
+    const list = document.getElementById('monitoring-setup-list');
+    if (!list) return;
+
+    if (disc) {
+        disc.innerHTML = '';
+        disc.classList.remove('hidden');
+        const d = data.discovered || {};
+        const chips = [];
+        if (d.docker?.installed) chips.push(['Docker', (d.docker.items || []).length + ' containers']);
+        else chips.push(['Docker', 'not found']);
+        if (d.pm2?.installed) chips.push(['PM2', (d.pm2.items || []).length + ' processes']);
+        else chips.push(['PM2', 'not found']);
+        if (data.status?.has_metrics) chips.push(['Metrics', 'flowing']);
+        if ((data.status?.uptime_checks || 0) > 0) chips.push(['Uptime', data.status.uptime_checks + ' check(s)']);
+        for (const [label, value] of chips) {
+            const span = document.createElement('span');
+            span.className = 'rounded-full border border-slate-700 bg-slate-950/60 px-2.5 py-1 text-slate-400';
+            span.textContent = label + ': ' + value;
+            disc.appendChild(span);
+        }
+    }
+
+    list.innerHTML = '';
+    const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+    if (!suggestions.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500">No suggestions yet. Add a project health URL or upgrade to Pro for Docker/PM2 watches.</p>';
+        return;
+    }
+
+    for (const s of suggestions) {
+        const id = s.id;
+        const done = !!s.already_configured;
+        const external = !!s.external;
+        const row = document.createElement('label');
+        row.className = 'flex items-start gap-3 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer hover:border-slate-700 transition-colors';
+        const checked = !done && !!s.recommended && !external;
+        row.innerHTML = `
+            <input type="checkbox" class="monitoring-setup-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"
+                   data-id="${id}" ${done || external ? 'disabled' : ''} ${checked ? 'checked' : ''}>
+            <span class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm text-slate-200">${escapeHtml(s.title || id)}</span>
+                    ${done ? '<span class="text-[10px] text-emerald-400">on</span>' : ''}
+                    ${s.group ? '<span class="text-[10px] uppercase tracking-wider text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+                </span>
+                <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
+                ${external && s.payload?.href ? '<a class="inline-block mt-1 text-[11px] text-emerald-400 hover:text-emerald-300" href="' + escapeHtml(s.payload.href) + '">Open Uptime →</a>' : ''}
+            </span>
+        `;
+        list.appendChild(row);
+    }
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function monitoringSetupApply() {
+    const status = document.getElementById('monitoring-setup-status');
+    const ids = [...document.querySelectorAll('.monitoring-setup-check:checked:not(:disabled)')]
+        .map((el) => el.getAttribute('data-id'))
+        .filter(Boolean);
+    if (!ids.length) {
+        if (status) status.textContent = 'Select at least one suggestion first.';
+        return;
+    }
+    if (status) status.textContent = 'Applying…';
+    try {
+        const res = await fetch(MONITORING_APPLY_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': CSRF,
+            },
+            body: JSON.stringify({ ids }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Could not apply');
+        const applied = (data.applied || []).length;
+        const skipped = (data.skipped || []).length;
+        if (status) status.textContent = `Applied ${applied}. Skipped ${skipped}. Re-scanning…`;
+        await monitoringSetupScan();
+        if (applied > 0) {
+            setTimeout(() => location.reload(), 800);
+        }
+    } catch (e) {
+        if (status) status.textContent = e.message || 'Apply failed';
+    }
+}
+
+function logAlertRefreshTargets() {
+    const source = document.getElementById('log-alert-source')?.value || 'docker';
+    const sel = document.getElementById('log-alert-target-select');
+    if (!sel) return;
+    const items = source === 'pm2'
+        ? (monitoringDiscovered.pm2?.items || [])
+        : source === 'docker'
+            ? (monitoringDiscovered.docker?.items || [])
+            : [];
+    sel.innerHTML = '<option value="">— type below or pick —</option>';
+    for (const item of items) {
+        const name = item.name || '';
+        if (!name) continue;
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name + (item.state || item.status ? ' · ' + (item.state || item.status) : '');
+        sel.appendChild(opt);
+    }
+}
+
+function logAlertSourceChanged() {
+    logAlertRefreshTargets();
+}
+
+function logAlertTargetPicked() {
+    const sel = document.getElementById('log-alert-target-select');
+    const input = document.getElementById('log-alert-target');
+    if (sel && input && sel.value) input.value = sel.value;
+}
 
 @if($limits->can('docker_monitoring'))
 // ── Docker UI (executor / SSH) ────────────────────────────────────────────────
@@ -1058,6 +1271,9 @@ async function dockerRefresh() {
             return;
         }
         dockerContainers = data.items || [];
+        monitoringDiscovered = monitoringDiscovered || { docker: { items: [] }, pm2: { items: [] } };
+        monitoringDiscovered.docker = { installed: true, items: dockerContainers };
+        if (typeof logAlertRefreshTargets === 'function') logAlertRefreshTargets();
         dockerRender();
         dockerSetMsg(`Loaded ${dockerContainers.length} container(s).`, 'ok');
         dockerRefreshStats();

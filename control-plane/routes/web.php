@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Dashboard\AccountMonitoringController;
 use App\Http\Controllers\Dashboard\ApiTokenWebController;
 use App\Http\Controllers\Dashboard\AuditLogWebController;
 use App\Http\Controllers\Dashboard\DashboardController;
@@ -313,6 +314,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('servers/{server}/alerts/{rule}',                       [ServerAlertRuleController::class, 'destroy'])->name('alerts.destroy');
     });
 
+    // Monitoring setup (scan + suggest + apply) — Starter+ metrics/alerts; Docker/PM2 suggestions need Pro
+    Route::get( 'servers/{server}/monitoring/suggestions.json', [\App\Http\Controllers\Dashboard\ServerMonitoringSetupController::class, 'suggestions'])->name('servers.monitoring.suggestions');
+    Route::post('servers/{server}/monitoring/apply',            [\App\Http\Controllers\Dashboard\ServerMonitoringSetupController::class, 'apply'])->name('servers.monitoring.apply');
+
     // Exports
     Route::get('exports/servers/{server}/metrics.csv', [ExportsController::class, 'serverMetricsCsv'])->name('exports.server-metrics');
 
@@ -411,6 +416,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/buy', [VpsOrdersController::class, 'store'])->name('store');
         Route::get('/success', [VpsOrdersController::class, 'success'])->name('success');
     });
+
+    // Account-wide monitoring overview + bulk defaults
+    Route::get('/monitoring', [AccountMonitoringController::class, 'index'])->name('monitoring.index');
+    Route::post('/monitoring/apply', [AccountMonitoringController::class, 'apply'])->name('monitoring.apply');
+    Route::put('/monitoring/alert-email', [AccountMonitoringController::class, 'updateAlertEmail'])->name('monitoring.alert-email');
 
     // Uptime checks
     Route::prefix('uptime')->name('uptime.')->group(function () {

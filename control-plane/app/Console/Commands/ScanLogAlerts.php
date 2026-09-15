@@ -64,9 +64,9 @@ class ScanLogAlerts extends Command
 
             InAppNotification::notify($user->id, 'alert', $title, $body, $link);
 
-            if ($rule->notify_email && $user->email) {
+            if ($rule->notify_email && $user->alertEmail()) {
                 try {
-                    Mail::to($user->email)->send(new SimpleAlertMail(
+                    Mail::to($user->alertEmail())->send(new SimpleAlertMail(
                         subjectLine: "⚠ {$title}",
                         title: $title,
                         body: trim(str_replace(['**', '`'], '', $body)),

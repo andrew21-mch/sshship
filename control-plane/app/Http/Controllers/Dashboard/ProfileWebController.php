@@ -26,12 +26,16 @@ class ProfileWebController extends Controller
         $data = $request->validate([
             'name'  => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
+            'alert_email' => ['nullable', 'email', 'max:255'],
             'infra_email_enabled' => ['sometimes', 'boolean'],
             'infra_email_digest_minutes' => ['sometimes', 'integer', 'min:1', 'max:1440'],
             'weekly_report_email_enabled' => ['sometimes', 'boolean'],
             'login_alert_email_enabled' => ['sometimes', 'boolean'],
         ]);
 
+        $data['alert_email'] = filled($data['alert_email'] ?? null)
+            ? strtolower(trim((string) $data['alert_email']))
+            : null;
         $data['infra_email_enabled'] = $request->boolean('infra_email_enabled');
         $data['weekly_report_email_enabled'] = $request->boolean('weekly_report_email_enabled');
         $data['login_alert_email_enabled'] = $request->boolean('login_alert_email_enabled');

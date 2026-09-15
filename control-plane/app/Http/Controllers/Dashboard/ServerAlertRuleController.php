@@ -39,6 +39,12 @@ class ServerAlertRuleController extends Controller
 
         $unit = in_array($data['metric'], ['net_rx', 'net_tx', 'disk_read', 'disk_write'], true) ? 'kbps' : '%';
 
+        // HTML checkboxes: absent = unchecked. Prefer email on unless the form sent 0.
+        $data['notify_email'] = $request->boolean('notify_email', true);
+        $data['notify_slack'] = $request->boolean('notify_slack');
+        $data['notify_discord'] = $request->boolean('notify_discord');
+        $data['notify_recovery'] = $request->boolean('notify_recovery', true);
+
         $server->alertRules()->create($data + [
             'enabled' => true,
             'kind' => $kind,

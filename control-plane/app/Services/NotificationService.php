@@ -44,10 +44,11 @@ class NotificationService
             return;
         }
 
+        $owner = $backup->owner();
         $emails = array_filter([
             $backup->notify_email,
             $backup->project?->notify_email,
-            $backup->owner()?->email,
+            $owner?->alertEmail(),
         ]);
 
         if ($emails === []) {
@@ -56,8 +57,7 @@ class NotificationService
 
         try {
             foreach (array_unique($emails) as $email) {
-                $owner = $backup->owner();
-                $name = ($owner && $owner->email === $email) ? $owner->name : null;
+                $name = ($owner && $owner->alertEmail() === $email) ? $owner->name : null;
                 Mail::to($email)->send(new DatabaseBackupNotificationMail($backup, $success, $name));
             }
         } catch (\Throwable $e) {
@@ -69,7 +69,7 @@ class NotificationService
     {
         $emails = array_filter([
             $project->notify_email,
-            $project->user?->email,
+            $project->user?->alertEmail(),
         ]);
 
         if (empty($emails)) {
@@ -78,7 +78,7 @@ class NotificationService
 
         try {
             foreach (array_unique($emails) as $email) {
-                $name = ($project->user?->email && $email === $project->user?->email) ? $project->user?->name : null;
+                $name = ($project->user?->alertEmail() && $email === $project->user?->alertEmail()) ? $project->user?->name : null;
                 Mail::to($email)->send(new DeploymentNotificationMail($project, $deployment, $success, $name));
             }
         } catch (\Throwable $e) {

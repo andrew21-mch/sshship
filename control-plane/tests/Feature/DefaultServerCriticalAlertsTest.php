@@ -79,6 +79,29 @@ class DefaultServerCriticalAlertsTest extends TestCase
         $this->assertSame(120, (int) $custom->cooldown_minutes);
     }
 
+    public function test_reenables_email_on_muted_critical_rules(): void
+    {
+        $server = $this->makeServer();
+
+        $rule = ServerAlertRule::query()
+            ->where('server_id', $server->id)
+            ->where('metric', 'cpu')
+            ->firstOrFail();
+
+        $rule->forceFill([
+            'notify_email' => false,
+            'notify_slack' => false,
+            'notify_discord' => false,
+            'notify_recovery' => false,
+        ])->save();
+
+        app(DefaultServerCriticalAlerts::class)->ensureFor($server);
+
+        $rule->refresh();
+        $this->assertTrue($rule->notify_email);
+        $this->assertTrue($rule->notify_recovery);
+    }
+
     private function makeServer(): Server
     {
         $user = User::factory()->create();

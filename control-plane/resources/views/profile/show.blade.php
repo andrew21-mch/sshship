@@ -94,16 +94,33 @@
                         @error('name')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                     </div>
                     <div class="space-y-1.5 sm:col-span-2">
-                        <label class="block text-xs font-medium text-slate-300" for="email">Email</label>
+                        <label class="block text-xs font-medium text-slate-300" for="email">Account email</label>
                         <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" required class="{{ $inputClass }}">
                         @error('email')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-300" for="alert_email">
+                            Alert email <span class="text-slate-600 font-normal">(optional)</span>
+                        </label>
+                        <input id="alert_email" name="alert_email" type="email"
+                               value="{{ old('alert_email', $user->alert_email) }}"
+                               placeholder="{{ $user->email }}"
+                               class="{{ $inputClass }}">
+                        <p class="text-[11px] text-slate-500">
+                            Where monitoring alerts go (host, uptime, Docker, PM2, log patterns, infra digests).
+                            Leave blank to use your account email.
+                        </p>
+                        @error('alert_email')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                     </div>
                 </div>
 
                 <div class="border-t border-slate-800 pt-5 space-y-4">
                     <div>
                         <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Email notifications</h3>
-                        <p class="mt-1 text-[11px] text-slate-500">Control summary and digest emails sent to {{ $user->email }}.</p>
+                        <p class="mt-1 text-[11px] text-slate-500">
+                            Digests and reports go to
+                            <span class="text-slate-400">{{ $user->alertEmail() ?? $user->email }}</span>.
+                        </p>
                     </div>
 
                     <label class="flex items-start gap-2.5 cursor-pointer">
@@ -148,7 +165,7 @@
                     </label>
 
                     <p class="text-[11px] text-slate-600 border-t border-slate-800/80 pt-3">
-                        Per-server threshold alerts and per-project deploy emails are configured on each server or project.
+                        Sign-in alerts always use your account email. Per-project deploy emails can override this on each project.
                     </p>
                 </div>
 

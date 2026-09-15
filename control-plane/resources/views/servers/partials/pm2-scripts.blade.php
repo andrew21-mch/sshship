@@ -67,6 +67,11 @@ async function pm2Refresh() {
             return;
         }
         pm2Processes = data.items || [];
+        if (typeof monitoringDiscovered !== 'undefined') {
+            monitoringDiscovered = monitoringDiscovered || { docker: { items: [] }, pm2: { items: [] } };
+            monitoringDiscovered.pm2 = { installed: true, items: pm2Processes };
+        }
+        if (typeof logAlertRefreshTargets === 'function') logAlertRefreshTargets();
         pm2Render();
         pm2SetMsg(`Loaded ${pm2Processes.length} process(es).`, 'ok');
     } catch {

@@ -25,6 +25,10 @@ class LogAlertRuleController extends Controller
             'notify_discord' => ['boolean'],
         ]);
 
+        $data['notify_email'] = $request->boolean('notify_email', true);
+        $data['notify_slack'] = $request->boolean('notify_slack');
+        $data['notify_discord'] = $request->boolean('notify_discord');
+
         LogAlertRule::create($data + [
             'server_id' => $server->id,
             'user_id' => $request->user()->id,

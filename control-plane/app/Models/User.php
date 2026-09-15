@@ -21,6 +21,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $fillable = [
         'name',
         'email',
+        'alert_email',
         'password',
         'current_team_id',
         'is_admin',
@@ -55,6 +56,21 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isAdmin(): bool
     {
         return (bool) $this->is_admin;
+    }
+
+    /**
+     * Email used for monitoring / ops alerts. Falls back to the account email.
+     */
+    public function alertEmail(): ?string
+    {
+        $custom = is_string($this->alert_email) ? trim($this->alert_email) : '';
+        if ($custom !== '') {
+            return $custom;
+        }
+
+        $account = is_string($this->email) ? trim($this->email) : '';
+
+        return $account !== '' ? $account : null;
     }
 
     public function planLimits(): PlanLimits

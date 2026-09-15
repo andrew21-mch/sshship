@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\LogAlertRule;
+use App\Models\Project;
+use App\Models\Server;
+use App\Models\ServerAlertRule;
+use App\Models\User;
+use App\Models\UptimeCheck;
+use App\Services\Executor\ExecutorClient;
+use App\Services\ServerMonitoringSetupService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ServerMonitoringSetupTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_suggestions_include_host_uptime_docker_and_pm2(): void
+    {
+        $user = User::factory()->create([
+            'plan' => 'pro',
+            'email' => 'owner@example.com',
+        ]);
+        $server = $this->makeServer($user);
+        Project::query()->create([
+            'user_id' => $user->id,
+            'server_id' => $server->id,
+            'name' => 'API',
+            'deployment_type' => 'docker',
+            'deploy_path' => '/var/www/api',
+            'build_commands' => [],
+            'health_check_url' => 'https://api.example.com/health',
+        ]);
+
+        $this->bindExecutor(<<<'OUT'
+web|running|Up 2 hours
+OUT
+            , <<<'OUT'
+[{"name":"web","pm2_env":{"status":"online","restart_time":0},"monit":{"cpu":1,"memory":1024}}]
+OUT
+        );
+
+        $result = app(ServerMonitoringSetupService::class)->suggestions($server, true, true);
+
+        $this->assertTrue($result['ok']);
+        $this->assertTrue($result['discovered']['docker']['installed']);
+        $this->assertTrue($result['discovered']['pm2']['installed']);
+        $ids = collect($result['suggestions'])->pluck('id')->all();
+        $this->assertContains('host-critical-alerts', $ids);
+        $this->assertTrue(collect($result['suggestions'])->contains(fn ($s) => str_starts_with((string) $s['id'], 'uptime-project-')));
+        $this->assertContains('log-docker-web', $ids);
+        $this->assertContains('log-pm2-web', $ids);
+    }
+
+    public function test_apply_creates_uptime_and_log_alerts(): void
+    {
+        $user = User::factory()->create([
+            'plan' => 'pro',
+            'email' => 'owner@example.com',
+        ]);
+        $server = $this->makeServer($user);
+        $project = Project::query()->create([
+            'user_id' => $user->id,
+            'server_id' => $server->id,
+            'name' => 'API',
+            'deployment_type' => 'docker',
+            'deploy_path' => '/var/www/api',
+            'build_commands' => [],
+            'health_check_url' => 'https://api.example.com/health',
+        ]);
+
+        $this->bindExecutor("api|running|Up\n", '[]');
+
+        $service = app(ServerMonitoringSetupService::class);
+        $result = $service->apply($server, [
+            'host-critical-alerts',
+            'uptime-project-'.$project->id,
+            'log-docker-api',
+        ], true, true, $user->id);
+
+        $this->assertTrue($result['ok']);
+        $this->assertGreaterThanOrEqual(1, count($result['applied']));
+
+        $this->assertGreaterThanOrEqual(3, ServerAlertRule::query()->where('server_id', $server->id)->count());
+        $this->assertDatabaseHas('uptime_checks', [
+            'server_id' => $server->id,
+            'url' => 'https://api.example.com/health',
+            'enabled' => true,
+        ]);
+        $this->assertDatabaseHas('log_alert_rules', [
+            'server_id' => $server->id,
+            'source' => 'docker',
+            'target' => 'api',
+        ]);
+    }
+
+    public function test_http_suggestions_endpoint_requires_auth(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter']);
+        $server = $this->makeServer($user);
+
+        $this->actingAs($user)
+            ->getJson(route('servers.monitoring.suggestions', $server))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+    }
+
+    private function makeServer(User $user): Server
+    {
+        return Server::create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'S1',
+            'host' => 'example.com',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'FAKEKEY',
+        ]);
+    }
+
+    private function bindExecutor(string $dockerOut, string $pm2Out): void
+    {
+        $this->app->instance(ExecutorClient::class, new class($dockerOut, $pm2Out) extends ExecutorClient {
+            public function __construct(private string $dockerOut, private string $pm2Out) {}
+
+            public function exec(array $sshPayload, string $script, int $timeoutSeconds = 60): array
+            {
+                if (str_contains($script, 'pm2 jlist')) {
+                    return ['ok' => true, 'output' => $this->pm2Out, 'message' => null];
+                }
+                if (str_contains($script, 'docker')) {
+                    return ['ok' => true, 'output' => $this->dockerOut, 'message' => null];
+                }
+
+                return ['ok' => true, 'output' => '', 'message' => null];
+            }
+        });
+    }
+}

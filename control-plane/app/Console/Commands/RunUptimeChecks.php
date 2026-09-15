@@ -2,12 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\SimpleAlertMail;
+use App\Models\AuditLog;
+use App\Models\InAppNotification;
 use App\Models\UptimeCheck;
 use App\Models\UptimeCheckResult;
 use App\Models\UptimeIncident;
 use App\Services\Uptime\UptimeCheckRunner;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class RunUptimeChecks extends Command
 {
@@ -28,7 +34,7 @@ class RunUptimeChecks extends Command
             $query->where('id', $id);
         }
 
-        $checks = $query->with('server')->get();
+        $checks = $query->with(['server', 'user', 'project'])->get();
         if ($checks->isEmpty()) {
             $this->line('No enabled uptime checks.');
 
@@ -116,6 +122,8 @@ class RunUptimeChecks extends Command
                     'last_error_message' => $error,
                 ]);
 
+                $this->notifyUptime($check, down: true, latencyMs: $latencyMs, httpStatus: $httpStatus, error: $error);
+
                 return;
             }
 
@@ -128,6 +136,8 @@ class RunUptimeChecks extends Command
                     'last_error_message' => null,
                 ]);
 
+                $this->notifyUptime($check, down: false, latencyMs: $latencyMs, httpStatus: $httpStatus, error: null);
+
                 return;
             }
 
@@ -139,5 +149,90 @@ class RunUptimeChecks extends Command
                 ]);
             }
         });
+    }
+
+    private function notifyUptime(
+        UptimeCheck $check,
+        bool $down,
+        ?int $latencyMs,
+        ?int $httpStatus,
+        ?string $error,
+    ): void {
+        $owner = $check->user;
+        if (! $owner) {
+            return;
+        }
+
+        $target = $check->type === UptimeCheck::TYPE_TCP
+            ? trim(($check->host ?? '').':'.($check->port ?? ''))
+            : (string) ($check->url ?? '');
+
+        if ($down) {
+            $title = "Down: {$check->name}";
+            $body = "Uptime check **{$check->name}** is down.\n\n"
+                ."Target: {$target}\n"
+                .($httpStatus ? "HTTP status: {$httpStatus}\n" : '')
+                .($error ? "Error: {$error}\n" : '')
+                .($latencyMs !== null ? "Latency: {$latencyMs}ms\n" : '');
+            $type = 'critical';
+            $prefix = '🚨 ';
+        } else {
+            $title = "Recovered: {$check->name}";
+            $body = "Uptime check **{$check->name}** is back up.\n\n"
+                ."Target: {$target}\n"
+                .($latencyMs !== null ? "Latency: {$latencyMs}ms\n" : '');
+            $type = 'alert';
+            $prefix = '✅ ';
+        }
+
+        $plain = trim(str_replace(['**', '`'], '', $body));
+        $link = url('/uptime');
+
+        AuditLog::record($down ? 'uptime.down' : 'uptime.recovered', $check, [
+            'name' => $check->name,
+            'type' => $check->type,
+            'target' => $target,
+            'http_status' => $httpStatus,
+            'error' => $error,
+            'latency_ms' => $latencyMs,
+        ], $owner);
+
+        InAppNotification::notify($owner->id, $type, $title, $plain, $link);
+
+        if ($owner->alertEmail()) {
+            try {
+                Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
+                    subjectLine: $prefix.$title,
+                    title: $title,
+                    body: $plain,
+                    link: $link,
+                    recipientName: $owner->name ?? null,
+                ));
+            } catch (\Throwable $e) {
+                Log::warning("Uptime alert email failed for check #{$check->id}: {$e->getMessage()}");
+            }
+        }
+
+        $slackUrl = $check->project?->notify_slack_url
+            ?: $check->server?->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
+        if (is_string($slackUrl) && $slackUrl !== '') {
+            try {
+                Http::timeout(5)->post($slackUrl, ['text' => "{$prefix}{$title}\n{$plain}"]);
+            } catch (\Throwable $e) {
+                Log::warning("Uptime Slack notify failed for check #{$check->id}: {$e->getMessage()}");
+            }
+        }
+
+        $discordUrl = $check->project?->notify_discord_url
+            ?: $check->server?->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
+        if (is_string($discordUrl) && $discordUrl !== '') {
+            try {
+                Http::timeout(5)->post($discordUrl, ['content' => "{$prefix}{$title}\n{$plain}"]);
+            } catch (\Throwable $e) {
+                Log::warning("Uptime Discord notify failed for check #{$check->id}: {$e->getMessage()}");
+            }
+        }
+
+        $this->warn('  [NOTIFY] '.($down ? 'down' : 'recovered')." — {$check->name}");
     }
 }

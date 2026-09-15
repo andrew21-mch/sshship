@@ -248,16 +248,17 @@ BASH;
             url("/servers/{$server->id}")
         );
 
-        if ($owner->email) {
+        if ($owner->alertEmail()) {
             try {
-                Mail::to($owner->email)->send(new SimpleAlertMail(
+                Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
                     subjectLine: "🚨 {$title}",
                     title: $title,
                     body: trim(str_replace(['**', '`'], '', $body)),
                     link: url("/servers/{$server->id}"),
                     recipientName: $owner->name ?? null,
                 ));
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
+                Log::warning("Unreachable alert email failed for server #{$server->id}: {$e->getMessage()}");
             }
         }
 
@@ -305,6 +306,12 @@ BASH;
                 $rule->update(['last_state' => 'ok']);
                 if ($rule->notify_recovery) {
                     $owner = $server->user;
+                    $subject = "✅ Recovered: {$server->name} — {$rule->label()}";
+                    $body = "Server **{$server->name}** ({$server->host}) recovered from {$rule->label()}"
+                        .(is_numeric($evaluation['last_value']) ? ' (current: '.round((float) $evaluation['last_value'], 1).')' : '')
+                        .'.';
+                    $plain = trim(str_replace(['**', '`'], '', $body));
+
                     \App\Models\AuditLog::record('server.alert_recovered', $server, [
                         'metric' => $rule->metric,
                         'operator' => $rule->operator,
@@ -312,6 +319,50 @@ BASH;
                         'value' => $evaluation['last_value'],
                         'via' => 'metrics_collector',
                     ], $owner);
+
+                    if ($owner) {
+                        InAppNotification::notify(
+                            $owner->id,
+                            'alert',
+                            $subject,
+                            $plain,
+                            url("/servers/{$server->id}")
+                        );
+                    }
+
+                    if ($rule->notify_email && $owner?->alertEmail()) {
+                        try {
+                            Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
+                                subjectLine: $subject,
+                                title: $subject,
+                                body: $plain,
+                                link: url("/servers/{$server->id}"),
+                                recipientName: $owner->name ?? null,
+                            ));
+                        } catch (\Throwable $e) {
+                            Log::warning("Recovery alert email failed for rule #{$rule->id}: {$e->getMessage()}");
+                        }
+                    }
+                    if ($rule->notify_slack) {
+                        $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
+                        if ($slackUrl) {
+                            try {
+                                Http::timeout(5)->post($slackUrl, ['text' => $subject."\n".$plain]);
+                            } catch (\Throwable $e) {
+                                Log::warning("Recovery Slack notify failed for rule #{$rule->id}: {$e->getMessage()}");
+                            }
+                        }
+                    }
+                    if ($rule->notify_discord) {
+                        $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
+                        if ($discordUrl) {
+                            try {
+                                Http::timeout(5)->post($discordUrl, ['content' => $subject."\n".$plain]);
+                            } catch (\Throwable $e) {
+                                Log::warning("Recovery Discord notify failed for rule #{$rule->id}: {$e->getMessage()}");
+                            }
+                        }
+                    }
                 }
                 continue;
             }
@@ -352,16 +403,18 @@ BASH;
                 );
             }
 
-            if ($rule->notify_email && $owner?->email) {
+            if ($rule->notify_email && $owner?->alertEmail()) {
                 try {
-                    Mail::to($owner->email)->send(new SimpleAlertMail(
+                    Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
                         subjectLine: ($isCritical ? '🚨 ' : '').$subject,
                         title: $subject,
                         body: trim(str_replace(['**', '`'], '', $body)),
                         link: url("/servers/{$server->id}"),
                         recipientName: $owner->name ?? null,
                     ));
-                } catch (\Throwable) {}
+                } catch (\Throwable $e) {
+                    Log::warning("Metric alert email failed for rule #{$rule->id}: {$e->getMessage()}");
+                }
             }
             if ($rule->notify_slack) {
                 $slackUrl = $owner?->servers()->where('id', $server->id)->first()?->pivot ?? null;
@@ -393,7 +446,7 @@ BASH;
     private function checkInfraHealth(Server $server): void
     {
         $owner = $server->user;
-        $ownerEmail = $owner?->email;
+        $ownerEmail = $owner?->alertEmail();
         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
         $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
 
@@ -449,7 +502,56 @@ BASH;
             }
         } catch (\Throwable) {}
 
-        // systemd: failed services
+        // PM2: processes that left "online"
+        $pm2Notify = [];
+        try {
+            $script = <<<'BASH'
+set -euo pipefail
+if ! command -v pm2 >/dev/null 2>&1; then exit 0; fi
+pm2 jlist 2>/dev/null || echo '[]'
+BASH;
+            $res = app(\App\Services\Executor\ExecutorClient::class)->exec($server->executorSshPayload(), $script, 20);
+            if (($res['ok'] ?? false) && is_string($res['output'] ?? null)) {
+                $rows = json_decode(trim($res['output']), true);
+                if (is_array($rows)) {
+                    foreach ($rows as $row) {
+                        if (! is_array($row)) {
+                            continue;
+                        }
+                        $name = trim((string) ($row['name'] ?? ''));
+                        if ($name === '') {
+                            continue;
+                        }
+                        $env = is_array($row['pm2_env'] ?? null) ? $row['pm2_env'] : [];
+                        $status = strtolower((string) ($env['status'] ?? ''));
+                        if ($status === '' || $status === 'online') {
+                            continue;
+                        }
+                        $cooldownKey = "infra:pm2:{$server->id}:{$name}:{$status}";
+                        $shouldNotify = ! Cache::has($cooldownKey);
+                        if ($shouldNotify) {
+                            Cache::put($cooldownKey, true, now()->addMinutes(30));
+                        }
+
+                        \App\Models\AuditLog::record('server.pm2_unhealthy', $server, [
+                            'process' => $name,
+                            'status' => $status,
+                            'notified' => $shouldNotify,
+                        ], $server->user);
+
+                        if ($shouldNotify) {
+                            $pm2Notify[] = [
+                                'name' => $name,
+                                'status' => $status,
+                            ];
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        // systemd: failed services (secondary — kept quiet unless something is already failed)
         try {
             $script = <<<'BASH'
 set -euo pipefail
@@ -497,6 +599,27 @@ BASH;
             }
             if ($owner && $ownerEmail) {
                 $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'docker', $lines);
+            }
+            if ($slackUrl) {
+                try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+            }
+            if ($discordUrl) {
+                try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
+            }
+        }
+
+        if (! empty($pm2Notify)) {
+            $title = "PM2 processes unhealthy on {$server->name}";
+            $lines = array_map(function (array $p): string {
+                return "- `{$p['name']}`: **{$p['status']}**";
+            }, $pm2Notify);
+            $body = "The following PM2 processes are not online:\n\n".implode("\n", $lines);
+
+            if ($owner) {
+                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+            }
+            if ($owner && $ownerEmail) {
+                $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'pm2', $lines);
             }
             if ($slackUrl) {
                 try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
@@ -575,7 +698,7 @@ BASH;
         InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
 
         // Reuse infra email digest (respects user throttle settings).
-        $ownerEmail = $owner->email;
+        $ownerEmail = $owner->alertEmail();
         if (is_string($ownerEmail) && $ownerEmail !== '' && $lines !== []) {
             $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'downtime_risk', $lines);
         }
