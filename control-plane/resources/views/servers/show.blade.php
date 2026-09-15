@@ -439,31 +439,28 @@
 
     {{-- Monitoring setup: scan what's on the box, tick watches, apply --}}
     @if($limits->can('metrics') || $limits->can('alerts') || $limits->can('docker_monitoring'))
-    <div id="monitoring-setup" class="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] overflow-hidden">
+    <div id="monitoring-setup" class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-sm font-semibold text-slate-200">Monitoring setup</h2>
-                <p class="text-[11px] text-slate-500 mt-0.5">Scan this server, then turn on watches for host health, uptime, Docker, and PM2.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Scan, pick watches, apply. Account defaults live under Monitoring.</p>
             </div>
             <div class="flex items-center gap-2">
                 <button type="button" id="monitoring-setup-scan" onclick="monitoringSetupScan()"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800 hover:text-slate-100 transition-colors">
-                    Scan server
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                    Scan
                 </button>
                 <button type="button" id="monitoring-setup-apply" onclick="monitoringSetupApply()" disabled
                         class="btn-primary-sm opacity-50 pointer-events-none">
-                    Apply selected
+                    Apply
                 </button>
             </div>
         </div>
         <div class="px-5 py-4 space-y-3">
-            <p id="monitoring-setup-status" class="text-xs text-slate-500">Click Scan server to see what’s running and get suggestions.</p>
+            <p id="monitoring-setup-status" class="text-xs text-slate-500">Scan to list what’s running.</p>
             <p class="text-[11px] text-slate-500">
-                Alert emails go to
-                <span class="text-slate-300">{{ auth()->user()?->alertEmail() ?? auth()->user()?->email }}</span>.
-                <a href="{{ route('monitoring.index') }}" class="text-emerald-400 hover:text-emerald-300">Account Monitoring</a>
-                ·
-                <a href="{{ route('profile.show') }}" class="text-slate-400 hover:text-slate-300">Profile</a>
+                Alerts → {{ auth()->user()?->alertEmail() ?? auth()->user()?->email }}
+                · <a href="{{ route('monitoring.index') }}" class="text-slate-300 hover:text-slate-100">All servers</a>
             </p>
             <div id="monitoring-setup-discovered" class="hidden flex flex-wrap gap-2 text-[11px]"></div>
             <div id="monitoring-setup-list" class="space-y-2"></div>
@@ -1071,7 +1068,7 @@ async function monitoringSetupScan() {
     } catch (e) {
         if (status) status.textContent = e.message || 'Scan failed';
     } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Scan server'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Scan'; }
         if (applyBtn) {
             applyBtn.disabled = false;
             applyBtn.classList.remove('opacity-50', 'pointer-events-none');
@@ -1088,25 +1085,21 @@ function monitoringSetupRender(data) {
         disc.innerHTML = '';
         disc.classList.remove('hidden');
         const d = data.discovered || {};
-        const chips = [];
-        if (d.docker?.installed) chips.push(['Docker', (d.docker.items || []).length + ' containers']);
-        else chips.push(['Docker', 'not found']);
-        if (d.pm2?.installed) chips.push(['PM2', (d.pm2.items || []).length + ' processes']);
-        else chips.push(['PM2', 'not found']);
-        if (data.status?.has_metrics) chips.push(['Metrics', 'flowing']);
-        if ((data.status?.uptime_checks || 0) > 0) chips.push(['Uptime', data.status.uptime_checks + ' check(s)']);
-        for (const [label, value] of chips) {
-            const span = document.createElement('span');
-            span.className = 'rounded-full border border-slate-700 bg-slate-950/60 px-2.5 py-1 text-slate-400';
-            span.textContent = label + ': ' + value;
-            disc.appendChild(span);
-        }
+        const bits = [];
+        if (d.docker?.installed) bits.push('Docker ' + (d.docker.items || []).length);
+        else bits.push('No Docker');
+        if (d.pm2?.installed) bits.push('PM2 ' + (d.pm2.items || []).length);
+        else bits.push('No PM2');
+        if (data.status?.has_metrics) bits.push('Metrics OK');
+        if ((data.status?.uptime_checks || 0) > 0) bits.push('Uptime ' + data.status.uptime_checks);
+        disc.className = 'text-[11px] text-slate-500';
+        disc.textContent = bits.join(' · ');
     }
 
     list.innerHTML = '';
     const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
     if (!suggestions.length) {
-        list.innerHTML = '<p class="text-xs text-slate-500">No suggestions yet. Add a project health URL or upgrade to Pro for Docker/PM2 watches.</p>';
+        list.innerHTML = '<p class="text-xs text-slate-500">Nothing to suggest. Add a project health URL, or use Pro for Docker/PM2.</p>';
         return;
     }
 
@@ -1115,19 +1108,19 @@ function monitoringSetupRender(data) {
         const done = !!s.already_configured;
         const external = !!s.external;
         const row = document.createElement('label');
-        row.className = 'flex items-start gap-3 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer hover:border-slate-700 transition-colors';
+        row.className = 'flex items-start gap-3 border-b border-slate-800/80 py-2.5 cursor-pointer last:border-0';
         const checked = !done && !!s.recommended && !external;
         row.innerHTML = `
-            <input type="checkbox" class="monitoring-setup-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-emerald-500"
+            <input type="checkbox" class="monitoring-setup-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-sky-500"
                    data-id="${id}" ${done || external ? 'disabled' : ''} ${checked ? 'checked' : ''}>
             <span class="min-w-0 flex-1">
                 <span class="flex flex-wrap items-center gap-2">
                     <span class="text-sm text-slate-200">${escapeHtml(s.title || id)}</span>
-                    ${done ? '<span class="text-[10px] text-emerald-400">on</span>' : ''}
-                    ${s.group ? '<span class="text-[10px] uppercase tracking-wider text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+                    ${done ? '<span class="text-[10px] text-slate-500">on</span>' : ''}
+                    ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
                 </span>
                 <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
-                ${external && s.payload?.href ? '<a class="inline-block mt-1 text-[11px] text-emerald-400 hover:text-emerald-300" href="' + escapeHtml(s.payload.href) + '">Open Uptime →</a>' : ''}
+                ${external && s.payload?.href ? '<a class="inline-block mt-1 text-[11px] text-slate-300 hover:text-slate-100" href="' + escapeHtml(s.payload.href) + '">Open Uptime</a>' : ''}
             </span>
         `;
         list.appendChild(row);
