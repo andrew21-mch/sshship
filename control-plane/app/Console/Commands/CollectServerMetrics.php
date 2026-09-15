@@ -383,23 +383,16 @@ BASH;
 
             if ($rule->notify_email && $owner?->alertEmail()) {
                 $plain = trim(str_replace(['**', '`'], '', $body));
-                if ($isCritical) {
-                    $digest->sendCritical(
-                        $owner,
-                        '🚨 '.$subject,
-                        $subject,
-                        $plain,
-                        url("/servers/{$server->id}"),
-                    );
-                } else {
-                    $digest->queue(
-                        $owner->id,
-                        $owner->alertEmail(),
-                        $server->name,
-                        'metric',
-                        [$plain],
-                    );
-                }
+                // Host CPU/RAM/disk join the account digest so multi-server
+                // accounts are not flooded with one email per server.
+                // Unreachable / uptime / health downs stay immediate via sendCritical elsewhere.
+                $digest->queue(
+                    $owner->id,
+                    $owner->alertEmail(),
+                    $server->name,
+                    $isCritical ? 'critical_metric' : 'metric',
+                    [$plain],
+                );
             }
             if ($rule->notify_slack) {
                 $slackUrl = $owner?->servers()->where('id', $server->id)->first()?->pivot ?? null;

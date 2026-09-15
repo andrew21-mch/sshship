@@ -38,7 +38,7 @@
         </div>
     @endif
 
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Monitoring</h1>
             <p class="mt-1 text-sm text-slate-400">
@@ -46,17 +46,49 @@
             </p>
         </div>
 
-        <form method="POST" action="{{ route('monitoring.alert-email') }}" class="flex items-center gap-2 shrink-0">
+        <form method="POST" action="{{ route('monitoring.alert-email') }}"
+              class="w-full max-w-xl rounded-xl border border-slate-800 bg-slate-900/50 p-3 sm:p-4 space-y-3 shrink-0">
             @csrf
             @method('PUT')
-            <label for="alert_email" class="sr-only">Alert email</label>
-            <input id="alert_email" name="alert_email" type="email"
-                   value="{{ old('alert_email', $user->alert_email) }}"
-                   placeholder="Alerts → {{ $user->email }}"
-                   class="w-56 sm:w-64 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
-            <button type="submit" class="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
-                Save
-            </button>
+            <input type="hidden" name="infra_email_enabled_present" value="1">
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div class="flex-1 min-w-0 space-y-1">
+                    <label for="alert_email" class="block text-[11px] font-medium text-slate-400">Alert email</label>
+                    <input id="alert_email" name="alert_email" type="email"
+                           value="{{ old('alert_email', $user->alert_email) }}"
+                           placeholder="{{ $user->email }}"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                </div>
+                <div class="w-full sm:w-40 space-y-1">
+                    <label for="infra_email_digest_minutes" class="block text-[11px] font-medium text-slate-400">Summary every</label>
+                    <select id="infra_email_digest_minutes" name="infra_email_digest_minutes"
+                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                        @php
+                            $digestMins = (int) old('infra_email_digest_minutes', $user->infra_email_digest_minutes ?? 30);
+                            $digestOptions = [15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour', 120 => '2 hours', 240 => '4 hours', 720 => '12 hours'];
+                            if (! array_key_exists($digestMins, $digestOptions) && $digestMins >= 5) {
+                                $digestOptions[$digestMins] = $digestMins.' minutes';
+                                ksort($digestOptions);
+                            }
+                        @endphp
+                        @foreach($digestOptions as $mins => $label)
+                            <option value="{{ $mins }}" @selected($digestMins === $mins)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors shrink-0">
+                    Save
+                </button>
+            </div>
+            <label class="flex items-start gap-2 cursor-pointer">
+                <input type="checkbox" name="infra_email_enabled" value="1"
+                       @checked(old('infra_email_enabled', $user->infra_email_enabled ?? true))
+                       class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                <span class="text-[11px] text-slate-500 leading-snug">
+                    Batch host / Docker / PM2 / recovery alerts into one email for the whole account.
+                    Unreachable servers and downtime still email immediately.
+                </span>
+            </label>
         </form>
     </div>
 

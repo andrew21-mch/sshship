@@ -140,7 +140,7 @@
                                class="{{ $checkClass }} mt-0.5">
                         <span>
                             <span class="block text-sm text-slate-300">Alert summary emails</span>
-                            <span class="block text-[11px] text-slate-500 mt-0.5">Group non-critical alerts from all servers into one email. Critical issues still send immediately.</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">Group host, Docker, PM2, and recovery alerts from all servers into one email. Unreachable / downtime still send immediately.</span>
                         </span>
                     </label>
 
@@ -151,7 +151,7 @@
                         <input id="infra_email_digest_minutes" name="infra_email_digest_minutes" type="number" min="1" max="1440"
                                value="{{ old('infra_email_digest_minutes', $user->infra_email_digest_minutes ?? 30) }}"
                                class="w-32 {{ $inputClass }}">
-                        <p class="text-[11px] text-slate-500">Example: 30 = at most one infra summary every 30 minutes.</p>
+                        <p class="text-[11px] text-slate-500">Example: 30 = at most one alert summary every 30 minutes. You can also set this on Monitoring.</p>
                         @error('infra_email_digest_minutes')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                     </div>
 

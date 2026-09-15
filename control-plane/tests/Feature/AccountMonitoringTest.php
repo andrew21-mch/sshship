@@ -115,13 +115,35 @@ class AccountMonitoringTest extends TestCase
         $user = User::factory()->create([
             'plan' => 'starter',
             'email' => 'account@example.com',
+            'infra_email_digest_minutes' => 30,
+            'infra_email_enabled' => true,
         ]);
 
         $this->actingAs($user)
-            ->put(route('monitoring.alert-email'), ['alert_email' => 'ops@example.com'])
+            ->put(route('monitoring.alert-email'), [
+                'alert_email' => 'ops@example.com',
+                'infra_email_digest_minutes' => 120,
+                'infra_email_enabled' => '1',
+                'infra_email_enabled_present' => '1',
+            ])
             ->assertRedirect();
 
-        $this->assertSame('ops@example.com', $user->fresh()->alert_email);
+        $user->refresh();
+        $this->assertSame('ops@example.com', $user->alert_email);
+        $this->assertSame(120, $user->infra_email_digest_minutes);
+        $this->assertTrue((bool) $user->infra_email_enabled);
+    }
+
+    public function test_monitoring_page_shows_digest_interval_control(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
+        $this->makeServer($user, 'Alpha');
+
+        $this->actingAs($user)
+            ->get(route('monitoring.index'))
+            ->assertOk()
+            ->assertSee('Summary every')
+            ->assertSee('infra_email_digest_minutes', false);
     }
 
     private function makeServer(User $user, string $name): Server

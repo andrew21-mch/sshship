@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Batches non-critical alert emails per account (all servers → one summary).
- * Critical events still send immediately as their own email.
+ * Batches alert emails per account (all servers → one summary).
+ * Only truly urgent events (unreachable, uptime/health down) send immediately.
  */
 class AlertEmailDigest
 {

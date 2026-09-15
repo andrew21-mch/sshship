@@ -94,13 +94,25 @@ class AccountMonitoringController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'alert_email' => ['nullable', 'email', 'max:255'],
+            'infra_email_digest_minutes' => ['sometimes', 'integer', 'min:5', 'max:1440'],
+            'infra_email_enabled' => ['sometimes', 'boolean'],
         ]);
 
         $user->alert_email = filled($data['alert_email'] ?? null)
             ? strtolower(trim((string) $data['alert_email']))
             : null;
+
+        if (array_key_exists('infra_email_digest_minutes', $data)) {
+            $user->infra_email_digest_minutes = (int) $data['infra_email_digest_minutes'];
+        }
+
+        // Checkbox: present = on when form includes the field
+        if ($request->has('infra_email_enabled_present')) {
+            $user->infra_email_enabled = $request->boolean('infra_email_enabled');
+        }
+
         $user->save();
 
-        return back()->with('status', 'Alert email updated.');
+        return back()->with('status', 'Alert email settings updated.');
     }
 }
