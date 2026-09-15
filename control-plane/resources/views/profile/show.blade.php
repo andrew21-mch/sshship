@@ -139,8 +139,8 @@
                                @checked(old('infra_email_enabled', $user->infra_email_enabled ?? true))
                                class="{{ $checkClass }} mt-0.5">
                         <span>
-                            <span class="block text-sm text-slate-300">Infra alerts summary</span>
-                            <span class="block text-[11px] text-slate-500 mt-0.5">Docker and systemd issues found during metrics collection, grouped by server.</span>
+                            <span class="block text-sm text-slate-300">Alert summary emails</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">Group non-critical alerts from all servers into one email. Critical issues still send immediately.</span>
                         </span>
                     </label>
 

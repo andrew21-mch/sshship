@@ -45,7 +45,19 @@ class ServerMonitoringSetupController extends Controller
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:40'],
             'ids.*' => ['required', 'string', 'max:120'],
+            'payloads' => ['sometimes', 'array'],
+            'payloads.*' => ['array'],
+            'payloads.*.url' => ['nullable', 'string', 'max:2048'],
+            'payloads.*.name' => ['nullable', 'string', 'max:120'],
         ]);
+
+        $payloads = [];
+        foreach ($data['payloads'] ?? [] as $id => $payload) {
+            if (! is_string($id) || $id === '' || ! is_array($payload)) {
+                continue;
+            }
+            $payloads[$id] = $payload;
+        }
 
         $result = $this->setup->apply(
             $server,
@@ -53,6 +65,7 @@ class ServerMonitoringSetupController extends Controller
             $limits->can('docker_monitoring'),
             $limits->can('alerts'),
             (int) $request->user()->id,
+            $payloads,
         );
 
         return response()->json($result);

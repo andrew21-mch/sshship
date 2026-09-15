@@ -5,19 +5,18 @@ namespace App\Console\Commands;
 use App\Models\AuditLog;
 use App\Models\InAppNotification;
 use App\Models\LogAlertRule;
+use App\Services\AlertEmailDigest;
 use App\Services\Executor\ExecutorClient;
 use App\Services\PlanLimits;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
-use App\Mail\SimpleAlertMail;
 
 class ScanLogAlerts extends Command
 {
     protected $signature = 'logs:scan-alerts';
     protected $description = 'Scan Docker, PM2, and systemd logs for alert patterns.';
 
-    public function handle(ExecutorClient $executor): int
+    public function handle(ExecutorClient $executor, AlertEmailDigest $digest): int
     {
         /** @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\LogAlertRule> $rules */
         $rules = LogAlertRule::query()
@@ -51,6 +50,7 @@ class ScanLogAlerts extends Command
 
             $title = "Log alert on {$server->name}";
             $body = strtoupper($rule->source)." `{$rule->target}` matched `{$rule->pattern}` ({$count} hits in {$window}m)";
+            $plain = trim(str_replace(['**', '`'], '', $body));
             $link = url("/servers/{$server->id}");
 
             AuditLog::record('server.log_alert_triggered', $server, [
@@ -62,18 +62,10 @@ class ScanLogAlerts extends Command
                 'rule_id' => $rule->id,
             ], $user);
 
-            InAppNotification::notify($user->id, 'alert', $title, $body, $link);
+            InAppNotification::notify($user->id, 'alert', $title, $plain, $link);
 
             if ($rule->notify_email && $user->alertEmail()) {
-                try {
-                    Mail::to($user->alertEmail())->send(new SimpleAlertMail(
-                        subjectLine: "⚠ {$title}",
-                        title: $title,
-                        body: trim(str_replace(['**', '`'], '', $body)),
-                        link: $link,
-                        recipientName: $user->name ?? null,
-                    ));
-                } catch (\Throwable) {}
+                $digest->queue($user->id, $user->alertEmail(), $server->name, 'log', [$plain]);
             }
 
             if ($rule->notify_slack) {
@@ -92,6 +84,8 @@ class ScanLogAlerts extends Command
             $rule->update(['last_alerted_at' => now()]);
             $this->warn("[ALERT] {$body}");
         }
+
+        $digest->flush();
 
         return self::SUCCESS;
     }

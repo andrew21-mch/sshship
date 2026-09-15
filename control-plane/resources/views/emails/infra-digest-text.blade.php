@@ -1,13 +1,13 @@
 @php $name = isset($recipientName) ? trim((string) $recipientName) : ''; @endphp
 Hello {{ $name !== '' ? $name : 'there' }},
 
-Infra alerts summary — sshship.cloud
+Alerts summary — sshship.cloud
 Generated: {{ $generatedAt }}
 
 @foreach($items as $item)
 @php
   $server = (string) ($item['server'] ?? 'Server');
-  $kind = strtoupper((string) ($item['kind'] ?? 'infra'));
+  $kind = strtoupper((string) ($item['kind'] ?? 'alert'));
   $lines = (array) ($item['lines'] ?? []);
 @endphp
 {{ $kind }} — {{ $server }}
@@ -17,3 +17,4 @@ Generated: {{ $generatedAt }}
 
 @endforeach
 
+Non-critical alerts are grouped. Critical issues still notify immediately.

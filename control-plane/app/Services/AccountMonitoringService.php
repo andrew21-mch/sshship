@@ -6,6 +6,7 @@ use App\Models\LogAlertRule;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\ServerAlertRule;
+use App\Models\ServerMetric;
 use App\Models\UptimeCheck;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -55,12 +56,14 @@ class AccountMonitoringService
             ->pluck('c', 'server_id');
 
         $projectsMissingUptime = $this->projectsMissingUptimeByServer($servers);
+        $sparkByServer = $this->sparklineSeriesByServer($serverIds);
 
         $rows = [];
         foreach ($servers as $server) {
             $hostRules = (int) ($hostRuleCounts[$server->id] ?? 0);
             $latest = $server->latestMetric;
             $missingUptime = $projectsMissingUptime[$server->id] ?? [];
+            $spark = $sparkByServer[$server->id] ?? [];
 
             $rows[] = [
                 'server' => $server,
@@ -71,6 +74,15 @@ class AccountMonitoringService
                 'projects_missing_uptime' => count($missingUptime),
                 'has_metrics' => $latest !== null,
                 'metrics_age_seconds' => $latest?->recorded_at?->diffInSeconds(now()),
+                'cpu' => $latest !== null ? round((float) ($latest->cpu_percent ?? 0), 1) : null,
+                'ram' => $latest !== null ? $latest->ramPercent() : null,
+                'disk' => $latest !== null ? $latest->diskPercent() : null,
+                'sparkline' => $spark !== [] ? $spark : ($latest !== null ? [[
+                    'cpu' => round((float) ($latest->cpu_percent ?? 0), 1),
+                    'ram' => $latest->ramPercent(),
+                    'disk' => $latest->diskPercent(),
+                    'ts' => $latest->recorded_at?->format('H:i') ?? '',
+                ]] : []),
                 'suggestions_url' => route('servers.monitoring.suggestions', $server),
                 'apply_url' => route('servers.monitoring.apply', $server),
                 'server_href' => route('servers.show', $server),
@@ -78,6 +90,62 @@ class AccountMonitoringService
         }
 
         return $rows;
+    }
+
+    /**
+     * Last-hour CPU/RAM/disk points per server for table sparklines.
+     *
+     * @param  list<int>  $serverIds
+     * @return array<int, list<array{cpu: float, ram: float, disk: float, ts: string}>>
+     */
+    private function sparklineSeriesByServer(array $serverIds): array
+    {
+        if ($serverIds === []) {
+            return [];
+        }
+
+        $metrics = ServerMetric::query()
+            ->whereIn('server_id', $serverIds)
+            ->where('recorded_at', '>=', now()->subHour())
+            ->orderBy('recorded_at')
+            ->get([
+                'server_id',
+                'cpu_percent',
+                'ram_used_mb',
+                'ram_total_mb',
+                'disk_used_gb',
+                'disk_total_gb',
+                'recorded_at',
+            ]);
+
+        $grouped = [];
+        foreach ($metrics as $m) {
+            $grouped[$m->server_id][] = [
+                'cpu' => round((float) ($m->cpu_percent ?? 0), 1),
+                'ram' => $m->ramPercent(),
+                'disk' => $m->diskPercent(),
+                'ts' => $m->recorded_at?->format('H:i') ?? '',
+            ];
+        }
+
+        // Cap points so many servers stay light in the DOM/JS payload.
+        foreach ($grouped as $serverId => $points) {
+            $n = count($points);
+            if ($n <= 48) {
+                continue;
+            }
+            $step = (int) ceil($n / 48);
+            $down = [];
+            for ($i = 0; $i < $n; $i += $step) {
+                $down[] = $points[$i];
+            }
+            if (($n - 1) % $step !== 0) {
+                $down[] = $points[$n - 1];
+            }
+            $grouped[$serverId] = $down;
+        }
+
+        return $grouped;
     }
 
     /**

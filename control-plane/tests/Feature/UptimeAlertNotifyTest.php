@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\InfraDigestMail;
 use App\Mail\SimpleAlertMail;
 use App\Models\User;
 use App\Models\UptimeCheck;
@@ -61,7 +62,11 @@ class UptimeAlertNotifyTest extends TestCase
     {
         Mail::fake();
 
-        $user = User::factory()->create(['email' => 'owner@example.com']);
+        $user = User::factory()->create([
+            'email' => 'owner@example.com',
+            'infra_email_enabled' => true,
+            'infra_email_digest_minutes' => 1,
+        ]);
         $check = UptimeCheck::query()->create([
             'user_id' => $user->id,
             'name' => 'API health',
@@ -106,9 +111,10 @@ class UptimeAlertNotifyTest extends TestCase
             'status' => 'resolved',
         ]);
 
-        Mail::assertSent(SimpleAlertMail::class, function (SimpleAlertMail $mail) use ($user): bool {
-            return $mail->hasTo($user->email)
-                && str_contains($mail->subjectLine, 'Recovered: API health');
+        // Recoveries are batched into the account digest (not a one-off email).
+        Mail::assertSent(InfraDigestMail::class, function (InfraDigestMail $mail) use ($user): bool {
+            return $mail->hasTo($user->email);
         });
+        Mail::assertNotSent(SimpleAlertMail::class);
     }
 }

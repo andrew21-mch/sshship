@@ -2,18 +2,17 @@
 
 namespace App\Console\Commands;
 
-use App\Mail\SimpleAlertMail;
 use App\Models\AuditLog;
 use App\Models\InAppNotification;
 use App\Models\UptimeCheck;
 use App\Models\UptimeCheckResult;
 use App\Models\UptimeIncident;
+use App\Services\AlertEmailDigest;
 use App\Services\Uptime\UptimeCheckRunner;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 class RunUptimeChecks extends Command
 {
@@ -27,7 +26,7 @@ class RunUptimeChecks extends Command
         parent::__construct();
     }
 
-    public function handle(): int
+    public function handle(AlertEmailDigest $digest): int
     {
         $query = UptimeCheck::query()->where('enabled', true);
         if ($id = $this->option('check')) {
@@ -43,15 +42,17 @@ class RunUptimeChecks extends Command
 
         /** @var UptimeCheck $check */
         foreach ($checks as $check) {
-            $this->runOne($check);
+            $this->runOne($check, $digest);
         }
+
+        $digest->flush();
 
         $this->info("Done. Checked {$checks->count()} uptime check(s).");
 
         return self::SUCCESS;
     }
 
-    private function runOne(UptimeCheck $check): void
+    private function runOne(UptimeCheck $check, AlertEmailDigest $digest): void
     {
         $outcome = $this->runner->probe($check);
 
@@ -70,6 +71,7 @@ class RunUptimeChecks extends Command
             $outcome['latency_ms'],
             $outcome['http_status'],
             $outcome['error'],
+            $digest,
         );
 
         $via = $check->server_id ? 'server' : 'control-plane';
@@ -81,9 +83,10 @@ class RunUptimeChecks extends Command
         string $latestStatus,
         ?int $latencyMs,
         ?int $httpStatus,
-        ?string $error
+        ?string $error,
+        AlertEmailDigest $digest,
     ): void {
-        DB::transaction(function () use ($check, $latestStatus, $latencyMs, $httpStatus, $error): void {
+        DB::transaction(function () use ($check, $latestStatus, $latencyMs, $httpStatus, $error, $digest): void {
             $open = UptimeIncident::query()
                 ->where('uptime_check_id', $check->id)
                 ->where('status', 'open')
@@ -122,7 +125,7 @@ class RunUptimeChecks extends Command
                     'last_error_message' => $error,
                 ]);
 
-                $this->notifyUptime($check, down: true, latencyMs: $latencyMs, httpStatus: $httpStatus, error: $error);
+                $this->notifyUptime($check, down: true, latencyMs: $latencyMs, httpStatus: $httpStatus, error: $error, digest: $digest);
 
                 return;
             }
@@ -136,7 +139,7 @@ class RunUptimeChecks extends Command
                     'last_error_message' => null,
                 ]);
 
-                $this->notifyUptime($check, down: false, latencyMs: $latencyMs, httpStatus: $httpStatus, error: null);
+                $this->notifyUptime($check, down: false, latencyMs: $latencyMs, httpStatus: $httpStatus, error: null, digest: $digest);
 
                 return;
             }
@@ -157,6 +160,7 @@ class RunUptimeChecks extends Command
         ?int $latencyMs,
         ?int $httpStatus,
         ?string $error,
+        AlertEmailDigest $digest,
     ): void {
         $owner = $check->user;
         if (! $owner) {
@@ -187,6 +191,7 @@ class RunUptimeChecks extends Command
 
         $plain = trim(str_replace(['**', '`'], '', $body));
         $link = url('/uptime');
+        $serverLabel = $check->server?->name ?: $check->name;
 
         AuditLog::record($down ? 'uptime.down' : 'uptime.recovered', $check, [
             'name' => $check->name,
@@ -200,16 +205,10 @@ class RunUptimeChecks extends Command
         InAppNotification::notify($owner->id, $type, $title, $plain, $link);
 
         if ($owner->alertEmail()) {
-            try {
-                Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
-                    subjectLine: $prefix.$title,
-                    title: $title,
-                    body: $plain,
-                    link: $link,
-                    recipientName: $owner->name ?? null,
-                ));
-            } catch (\Throwable $e) {
-                Log::warning("Uptime alert email failed for check #{$check->id}: {$e->getMessage()}");
+            if ($down) {
+                $digest->sendCritical($owner, $prefix.$title, $title, $plain, $link);
+            } else {
+                $digest->queue($owner->id, $owner->alertEmail(), $serverLabel, 'uptime', [$plain]);
             }
         }
 

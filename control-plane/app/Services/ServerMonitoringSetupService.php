@@ -66,9 +66,10 @@ class ServerMonitoringSetupService
 
     /**
      * @param  list<string>  $ids
+     * @param  array<string, array<string, mixed>>  $payloadOverrides  keyed by suggestion id (e.g. uptime URL)
      * @return array{ok: bool, applied: list<array{id: string, message: string}>, skipped: list<array{id: string, message: string}>, message?: string}
      */
-    public function apply(Server $server, array $ids, bool $canDockerMonitoring, bool $canAlerts, int $userId): array
+    public function apply(Server $server, array $ids, bool $canDockerMonitoring, bool $canAlerts, int $userId, array $payloadOverrides = []): array
     {
         $bundle = $this->suggestions($server, $canDockerMonitoring, $canAlerts);
         $byId = [];
@@ -91,11 +92,13 @@ class ServerMonitoringSetupService
                 continue;
             }
 
+            $override = is_array($payloadOverrides[$id] ?? null) ? $payloadOverrides[$id] : [];
+            if ($override !== []) {
+                $base = is_array($suggestion['payload'] ?? null) ? $suggestion['payload'] : [];
+                $suggestion['payload'] = array_merge($base, $override);
+            }
+
             try {
-                if (($suggestion['action'] ?? '') === 'open_uptime') {
-                    $skipped[] = ['id' => $id, 'message' => 'Open Uptime to finish this one.'];
-                    continue;
-                }
                 $this->applyOne($server, $suggestion, $userId);
                 $applied[] = ['id' => $id, 'message' => (string) ($suggestion['title'] ?? $id)];
             } catch (\Throwable $e) {
@@ -348,7 +351,9 @@ BASH;
             'id' => 'host-critical-alerts',
             'group' => 'host',
             'title' => 'Host critical alerts (CPU / RAM / disk)',
-            'description' => 'Email when CPU, RAM, or disk stays above 90%. Also covers unreachable servers.',
+            'description' => $ready
+                ? 'Already active — email when CPU, RAM, or disk stays above 90%, or the server is unreachable.'
+                : 'Email when CPU, RAM, or disk stays above 90%. Also covers unreachable servers.',
             'recommended' => true,
             'already_configured' => $ready,
             'action' => 'ensure_host_alerts',
@@ -403,14 +408,16 @@ BASH;
                 'id' => 'uptime-manual',
                 'group' => 'uptime',
                 'title' => 'Add an outside uptime check',
-                'description' => 'No project health URL found. Open Uptime and add your public URL or /health endpoint.',
+                'description' => 'No project health URL found. Paste a public URL or /health endpoint below.',
                 'recommended' => true,
                 'already_configured' => false,
-                'action' => 'open_uptime',
+                'needs_url' => true,
+                'action' => 'create_uptime_http',
                 'payload' => [
+                    'name' => $server->name.' health',
+                    'expected_status' => 200,
                     'href' => route('uptime.create', ['server_id' => $server->id]),
                 ],
-                'external' => true,
             ];
         }
 

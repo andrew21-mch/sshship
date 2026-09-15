@@ -2,24 +2,23 @@
 
 namespace App\Console\Commands;
 
-use App\Mail\SimpleAlertMail;
 use App\Models\InAppNotification;
 use App\Models\Project;
+use App\Services\AlertEmailDigest;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 class CheckProjectHealth extends Command
 {
     protected $signature   = 'projects:health-check';
     protected $description = 'Ping health-check URLs for all projects and update their status.';
 
-    public function handle(): int
+    public function handle(AlertEmailDigest $digest): int
     {
         $projects = Project::query()
-            ->with('user')
+            ->with(['user', 'server'])
             ->whereNotNull('health_check_url')
             ->where('health_check_url', '!=', '')
             ->get();
@@ -31,15 +30,17 @@ class CheckProjectHealth extends Command
         }
 
         foreach ($projects as $project) {
-            $this->checkProject($project);
+            $this->checkProject($project, $digest);
         }
+
+        $digest->flush();
 
         $this->info("Checked {$projects->count()} project(s).");
 
         return self::SUCCESS;
     }
 
-    private function checkProject(Project $project): void
+    private function checkProject(Project $project, AlertEmailDigest $digest): void
     {
         $previous = $project->health_check_status;
 
@@ -66,13 +67,13 @@ class CheckProjectHealth extends Command
         $this->line("  #{$project->id} {$project->name}: {$status}");
 
         if ($status === Project::HEALTH_DOWN && $previous !== Project::HEALTH_DOWN) {
-            $this->notifyProjectHealth($project, down: true, detail: $detail);
+            $this->notifyProjectHealth($project, down: true, detail: $detail, digest: $digest);
         } elseif ($status === Project::HEALTH_UP && $previous === Project::HEALTH_DOWN) {
-            $this->notifyProjectHealth($project, down: false, detail: null);
+            $this->notifyProjectHealth($project, down: false, detail: null, digest: $digest);
         }
     }
 
-    private function notifyProjectHealth(Project $project, bool $down, ?string $detail): void
+    private function notifyProjectHealth(Project $project, bool $down, ?string $detail, AlertEmailDigest $digest): void
     {
         $owner = $project->user;
         if (! $owner) {
@@ -94,6 +95,7 @@ class CheckProjectHealth extends Command
             : "Project **{$project->name}** health URL is responding again.\n\nURL: {$project->health_check_url}";
         $plain = trim(str_replace(['**', '`'], '', $body));
         $link = url("/projects/{$project->id}");
+        $serverLabel = $project->server?->name ?: $project->name;
 
         InAppNotification::notify(
             $owner->id,
@@ -104,16 +106,10 @@ class CheckProjectHealth extends Command
         );
 
         if ($owner->alertEmail()) {
-            try {
-                Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
-                    subjectLine: ($down ? '🚨 ' : '✅ ').$title,
-                    title: $title,
-                    body: $plain,
-                    link: $link,
-                    recipientName: $owner->name ?? null,
-                ));
-            } catch (\Throwable $e) {
-                Log::warning("Project health email failed for project #{$project->id}: {$e->getMessage()}");
+            if ($down) {
+                $digest->sendCritical($owner, '🚨 '.$title, $title, $plain, $link);
+            } else {
+                $digest->queue($owner->id, $owner->alertEmail(), $serverLabel, 'health', [$plain]);
             }
         }
 

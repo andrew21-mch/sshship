@@ -1043,7 +1043,6 @@ let monitoringDiscovered = { docker: { items: [] }, pm2: { items: [] } };
 async function monitoringSetupScan() {
     const status = document.getElementById('monitoring-setup-status');
     const btn = document.getElementById('monitoring-setup-scan');
-    const applyBtn = document.getElementById('monitoring-setup-apply');
     if (status) status.textContent = 'Scanning server…';
     if (btn) { btn.disabled = true; btn.textContent = 'Scanning…'; }
     try {
@@ -1069,10 +1068,7 @@ async function monitoringSetupScan() {
         if (status) status.textContent = e.message || 'Scan failed';
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Scan'; }
-        if (applyBtn) {
-            applyBtn.disabled = false;
-            applyBtn.classList.remove('opacity-50', 'pointer-events-none');
-        }
+        monitoringSetupSyncApply();
     }
 }
 
@@ -1100,31 +1096,88 @@ function monitoringSetupRender(data) {
     const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
     if (!suggestions.length) {
         list.innerHTML = '<p class="text-xs text-slate-500">Nothing to suggest. Add a project health URL, or use Pro for Docker/PM2.</p>';
+        monitoringSetupSyncApply();
         return;
     }
 
     for (const s of suggestions) {
         const id = s.id;
         const done = !!s.already_configured;
-        const external = !!s.external;
-        const row = document.createElement('label');
-        row.className = 'flex items-start gap-3 border-b border-slate-800/80 py-2.5 cursor-pointer last:border-0';
-        const checked = !done && !!s.recommended && !external;
-        row.innerHTML = `
-            <input type="checkbox" class="monitoring-setup-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-sky-500"
-                   data-id="${id}" ${done || external ? 'disabled' : ''} ${checked ? 'checked' : ''}>
-            <span class="min-w-0 flex-1">
-                <span class="flex flex-wrap items-center gap-2">
-                    <span class="text-sm text-slate-200">${escapeHtml(s.title || id)}</span>
-                    ${done ? '<span class="text-[10px] text-slate-500">on</span>' : ''}
-                    ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+        const needsUrl = !!s.needs_url;
+        const row = document.createElement(done ? 'div' : 'label');
+        row.className = 'flex items-start gap-3 border-b border-slate-800/80 py-2.5 last:border-0' + (done ? '' : ' cursor-pointer');
+        const checked = !done && !!s.recommended && !needsUrl;
+
+        if (done) {
+            row.innerHTML = `
+                <span class="mt-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border border-emerald-700/60 bg-emerald-950/40 text-[9px] text-emerald-400" aria-hidden="true">✓</span>
+                <span class="min-w-0 flex-1">
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm text-slate-200">${escapeHtml(s.title || id)}</span>
+                        <span class="text-[10px] text-emerald-500/90">already on</span>
+                        ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+                    </span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
                 </span>
-                <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
-                ${external && s.payload?.href ? '<a class="inline-block mt-1 text-[11px] text-slate-300 hover:text-slate-100" href="' + escapeHtml(s.payload.href) + '">Open Uptime</a>' : ''}
-            </span>
-        `;
+            `;
+        } else {
+            row.innerHTML = `
+                <input type="checkbox" class="monitoring-setup-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-sky-500"
+                       data-id="${escapeHtml(id)}" data-needs-url="${needsUrl ? '1' : '0'}" ${checked ? 'checked' : ''}>
+                <span class="min-w-0 flex-1">
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm text-slate-200">${escapeHtml(s.title || id)}</span>
+                        ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+                    </span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
+                    ${needsUrl ? `
+                        <input type="url" class="monitoring-setup-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600"
+                               data-id="${escapeHtml(id)}" placeholder="https://example.com/health" autocomplete="off">
+                        ${s.payload?.href
+                            ? '<a class="inline-block mt-1 text-[11px] text-slate-500 hover:text-slate-300" href="' + escapeHtml(s.payload.href) + '">or open Uptime</a>'
+                            : ''}
+                    ` : ''}
+                </span>
+            `;
+        }
         list.appendChild(row);
     }
+
+    list.querySelectorAll('.monitoring-setup-check').forEach((el) => {
+        el.addEventListener('change', monitoringSetupSyncApply);
+    });
+    list.querySelectorAll('.monitoring-setup-url').forEach((el) => {
+        el.addEventListener('input', monitoringSetupSyncApply);
+        el.addEventListener('focus', () => {
+            const sid = el.getAttribute('data-id');
+            const check = list.querySelector('.monitoring-setup-check[data-id="' + CSS.escape(sid) + '"]');
+            if (check && !check.checked) {
+                check.checked = true;
+                monitoringSetupSyncApply();
+            }
+        });
+    });
+    monitoringSetupSyncApply();
+}
+
+function monitoringSetupSyncApply() {
+    const applyBtn = document.getElementById('monitoring-setup-apply');
+    if (!applyBtn) return;
+    const checks = [...document.querySelectorAll('.monitoring-setup-check:checked')];
+    let ok = checks.length > 0;
+    for (const el of checks) {
+        if (el.getAttribute('data-needs-url') !== '1') continue;
+        const id = el.getAttribute('data-id');
+        const urlEl = document.querySelector('.monitoring-setup-url[data-id="' + CSS.escape(id) + '"]');
+        const url = (urlEl?.value || '').trim();
+        if (!url || !/^https?:\/\//i.test(url)) {
+            ok = false;
+            break;
+        }
+    }
+    applyBtn.disabled = !ok;
+    applyBtn.classList.toggle('opacity-50', !ok);
+    applyBtn.classList.toggle('pointer-events-none', !ok);
 }
 
 function escapeHtml(str) {
@@ -1137,9 +1190,23 @@ function escapeHtml(str) {
 
 async function monitoringSetupApply() {
     const status = document.getElementById('monitoring-setup-status');
-    const ids = [...document.querySelectorAll('.monitoring-setup-check:checked:not(:disabled)')]
-        .map((el) => el.getAttribute('data-id'))
-        .filter(Boolean);
+    const checks = [...document.querySelectorAll('.monitoring-setup-check:checked')];
+    const ids = [];
+    const payloads = {};
+    for (const el of checks) {
+        const id = el.getAttribute('data-id');
+        if (!id) continue;
+        if (el.getAttribute('data-needs-url') === '1') {
+            const urlEl = document.querySelector('.monitoring-setup-url[data-id="' + CSS.escape(id) + '"]');
+            const url = (urlEl?.value || '').trim();
+            if (!url || !/^https?:\/\//i.test(url)) {
+                if (status) status.textContent = 'Enter a public https URL for the uptime check.';
+                return;
+            }
+            payloads[id] = { url };
+        }
+        ids.push(id);
+    }
     if (!ids.length) {
         if (status) status.textContent = 'Select at least one suggestion first.';
         return;
@@ -1153,7 +1220,7 @@ async function monitoringSetupApply() {
                 Accept: 'application/json',
                 'X-CSRF-TOKEN': CSRF,
             },
-            body: JSON.stringify({ ids }),
+            body: JSON.stringify({ ids, payloads }),
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.message || 'Could not apply');

@@ -2,16 +2,23 @@
     $kindLabel = fn(string $k) => match($k) {
         'systemd' => 'Systemd',
         'docker' => 'Docker',
-        default => strtoupper($k),
+        'pm2' => 'PM2',
+        'metric' => 'Host',
+        'recovery' => 'Recovered',
+        'uptime' => 'Uptime',
+        'health' => 'Health',
+        'log' => 'Logs',
+        'downtime_risk' => 'Downtime risk',
+        default => ucfirst($k),
     };
 
-    $subject = $subject ?? '⚠ Infra alerts summary | sshship';
-    $preheader = $preheader ?? ('Infra alerts grouped by server (generated '.$generatedAt.').');
+    $subject = $subject ?? '⚠ Alerts summary | sshship';
+    $preheader = $preheader ?? ('Alerts grouped by server (generated '.$generatedAt.').');
 @endphp
 
 @extends('emails.layouts.light', ['subject' => $subject, 'preheader' => $preheader, 'recipientName' => $recipientName ?? null])
 
-@section('heading', 'Infra alerts summary')
+@section('heading', 'Alerts summary')
 
 @section('intro')
     <div class="tiny muted">Generated: {{ $generatedAt }}</div>
@@ -22,7 +29,7 @@
         @foreach($items as $item)
             @php
                 $server = (string) ($item['server'] ?? 'Server');
-                $kind = (string) ($item['kind'] ?? 'infra');
+                $kind = (string) ($item['kind'] ?? 'alert');
                 $lines = (array) ($item['lines'] ?? []);
             @endphp
             <div style="padding: 10px 0; border-top: 1px solid #e5e7eb;">
@@ -44,7 +51,6 @@
         @endforeach
     </div>
     <div class="tiny muted" style="margin-top:12px;">
-        You’re receiving this because infra alerts are enabled for your servers.
+        Non-critical alerts are grouped into one email. Critical issues still notify immediately.
     </div>
 @endsection
-

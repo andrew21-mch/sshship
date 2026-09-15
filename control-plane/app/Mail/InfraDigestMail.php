@@ -23,8 +23,11 @@ class InfraDigestMail extends Mailable
 
     public function envelope(): Envelope
     {
+        $n = count($this->items);
+        $suffix = $n === 1 ? '1 issue' : "{$n} issues";
+
         return new Envelope(
-            subject: '⚠ sshship infra alerts summary',
+            subject: "⚠ sshship alerts summary ({$suffix})",
         );
     }
 
@@ -35,8 +38,8 @@ class InfraDigestMail extends Mailable
             text: 'emails.infra-digest-text',
             with: [
                 'recipientName' => $this->recipientName,
-                'subject' => '⚠ sshship infra alerts summary',
-                'preheader' => 'Infra alerts grouped by server.',
+                'subject' => '⚠ sshship alerts summary',
+                'preheader' => 'Alerts from your servers, grouped together.',
             ],
         );
     }

@@ -35,6 +35,32 @@ class AccountMonitoringTest extends TestCase
             ->assertSee('Alert email');
     }
 
+    public function test_monitoring_index_shows_metric_sparklines(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
+        $server = $this->makeServer($user, 'Alpha');
+
+        foreach ([10, 20, 30] as $i => $cpu) {
+            \App\Models\ServerMetric::create([
+                'server_id' => $server->id,
+                'cpu_percent' => $cpu,
+                'ram_used_mb' => 512,
+                'ram_total_mb' => 1024,
+                'disk_used_gb' => 20,
+                'disk_total_gb' => 100,
+                'load_avg' => 0.5,
+                'recorded_at' => now()->subMinutes(30 - ($i * 10)),
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('monitoring.index'))
+            ->assertOk()
+            ->assertSee('monitoring-spark', false)
+            ->assertSee('__monitoringSparks', false)
+            ->assertSee('30%', false);
+    }
+
     public function test_apply_host_alerts_to_all_servers(): void
     {
         $user = User::factory()->create(['plan' => 'starter']);

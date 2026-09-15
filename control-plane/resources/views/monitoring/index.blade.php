@@ -89,7 +89,7 @@
                             </th>
                             @endif
                             <th class="px-5 py-3 text-left font-medium">Server</th>
-                            <th class="px-5 py-3 text-left font-medium">Metrics</th>
+                            <th class="px-5 py-3 text-left font-medium min-w-[14rem]">Metrics</th>
                             <th class="px-5 py-3 text-left font-medium">Host alerts</th>
                             <th class="px-5 py-3 text-left font-medium">Uptime</th>
                             <th class="px-5 py-3 text-left font-medium">Log alerts</th>
@@ -112,13 +112,40 @@
                                     </a>
                                     <div class="font-mono text-[11px] text-slate-500 mt-0.5">{{ $server->host }}</div>
                                 </td>
-                                <td class="px-5 py-3 text-xs text-slate-400">
+                                <td class="px-5 py-3">
                                     @if(! $row['has_metrics'])
-                                        —
-                                    @elseif(($row['metrics_age_seconds'] ?? 0) > 900)
-                                        Stale
+                                        <span class="text-xs text-slate-500">—</span>
                                     @else
-                                        OK
+                                        @php
+                                            $age = (int) ($row['metrics_age_seconds'] ?? 0);
+                                            $stale = $age > 900;
+                                            $spark = $row['sparkline'] ?? [];
+                                        @endphp
+                                        <div class="flex items-center gap-3 min-w-[13rem]">
+                                            <a href="{{ $row['server_href'] }}" class="block w-[9.5rem] shrink-0" title="Open server metrics">
+                                                @if(count($spark) >= 1)
+                                                    <canvas
+                                                        class="monitoring-spark h-9 w-full"
+                                                        width="152"
+                                                        height="36"
+                                                        data-server-id="{{ $server->id }}"
+                                                        aria-hidden="true"></canvas>
+                                                @else
+                                                    <div class="h-9 w-full rounded bg-slate-950/40"></div>
+                                                @endif
+                                            </a>
+                                            <div class="min-w-0 leading-tight">
+                                                <div class="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[10px]">
+                                                    <span class="text-emerald-400">{{ $row['cpu'] }}%</span>
+                                                    <span class="text-sky-400">{{ $row['ram'] }}%</span>
+                                                    <span class="text-amber-400">{{ $row['disk'] }}%</span>
+                                                </div>
+                                                <div class="mt-0.5 text-[10px] {{ $stale ? 'text-amber-500/90' : 'text-slate-600' }}">
+                                                    {{ $stale ? 'Stale' : 'OK' }}
+                                                    <span class="text-slate-600">· CPU / RAM / Disk</span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     @endif
                                 </td>
                                 <td class="px-5 py-3 text-xs {{ $row['host_alerts_ready'] ? 'text-slate-300' : 'text-slate-500' }}">
@@ -165,6 +192,116 @@
         </form>
     @endif
 </div>
+
+@if($canAlerts && $servers->isNotEmpty())
+@php
+    $sparkPayload = collect($rows)->mapWithKeys(
+        fn ($row) => [(string) $row['server']->id => $row['sparkline'] ?? []]
+    )->all();
+@endphp
+<script>
+window.__monitoringSparks = @json($sparkPayload);
+(function () {
+    const sparks = window.__monitoringSparks || {};
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    const grid = light ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.06)';
+
+    function toPoints(data, key, w, h, pad) {
+        const n = data.length;
+        if (n === 0) return [];
+        const lo = 0;
+        const hi = 100;
+        const span = hi - lo;
+        if (n === 1) {
+            const y = pad.top + h - (((Number(data[0][key]) || 0) - lo) / span) * h;
+            return [{ x: pad.left, y }, { x: pad.left + w, y }];
+        }
+        return data.map((d, i) => ({
+            x: pad.left + (i / (n - 1)) * w,
+            y: pad.top + h - (((Number(d[key]) || 0) - lo) / span) * h,
+        }));
+    }
+
+    function smoothPath(ctx, pts) {
+        if (pts.length < 2) return;
+        ctx.moveTo(pts[0].x, pts[0].y);
+        if (pts.length === 2) {
+            ctx.lineTo(pts[1].x, pts[1].y);
+            return;
+        }
+        for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[Math.max(i - 1, 0)];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[Math.min(i + 2, pts.length - 1)];
+            ctx.bezierCurveTo(
+                p1.x + (p2.x - p0.x) / 6,
+                p1.y + (p2.y - p0.y) / 6,
+                p2.x - (p3.x - p1.x) / 6,
+                p2.y - (p3.y - p1.y) / 6,
+                p2.x, p2.y
+            );
+        }
+    }
+
+    function drawSpark(canvas, data) {
+        if (!canvas || !data || !data.length) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const W = Math.max(rect.width, 80);
+        const H = Math.max(rect.height, 28);
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const pad = { top: 3, right: 2, bottom: 3, left: 2 };
+        const w = W - pad.left - pad.right;
+        const h = H - pad.top - pad.bottom;
+
+        ctx.strokeStyle = grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top + h * 0.5);
+        ctx.lineTo(pad.left + w, pad.top + h * 0.5);
+        ctx.stroke();
+
+        function drawSeries(key, stroke, fill) {
+            const pts = toPoints(data, key, w, h, pad);
+            if (!pts.length) return;
+            const bottom = pad.top + h;
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.lineTo(pts[pts.length - 1].x, bottom);
+            ctx.lineTo(pts[0].x, bottom);
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
+            ctx.beginPath();
+            smoothPath(ctx, pts);
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 1.5;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.stroke();
+        }
+
+        drawSeries('disk', '#f59e0b', 'rgba(245,158,11,0.08)');
+        drawSeries('ram', '#38bdf8', 'rgba(56,189,248,0.10)');
+        drawSeries('cpu', '#22c55e', 'rgba(34,197,94,0.12)');
+    }
+
+    function drawAll() {
+        document.querySelectorAll('canvas.monitoring-spark').forEach((canvas) => {
+            const id = canvas.getAttribute('data-server-id');
+            drawSpark(canvas, sparks[id] || []);
+        });
+    }
+
+    drawAll();
+    window.addEventListener('resize', drawAll);
+})();
+</script>
+@endif
 
 @if($canAlerts && $canManage && $servers->isNotEmpty())
 {{-- Quick setup modal — stays on Monitoring --}}
@@ -282,39 +419,79 @@
         let hasActionable = false;
         for (const s of suggestions) {
             const done = !!s.already_configured;
-            const external = !!s.external;
-            const row = document.createElement('label');
-            row.className = 'flex items-start gap-3 border-b border-slate-800/80 py-2.5 cursor-pointer last:border-0';
-            const checked = !done && !!s.recommended && !external;
-            if (!done && !external) hasActionable = true;
-            row.innerHTML = `
-                <input type="checkbox" class="setup-modal-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500"
-                       data-id="${escapeHtml(s.id)}" ${done || external ? 'disabled' : ''} ${checked ? 'checked' : ''}>
-                <span class="min-w-0 flex-1">
-                    <span class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm text-slate-200">${escapeHtml(s.title || s.id)}</span>
-                        ${done ? '<span class="text-[10px] text-slate-500">on</span>' : ''}
-                        ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+            const needsUrl = !!s.needs_url;
+            const row = document.createElement(done ? 'div' : 'label');
+            row.className = 'flex items-start gap-3 border-b border-slate-800/80 py-2.5 last:border-0' + (done ? '' : ' cursor-pointer');
+            const checked = !done && !!s.recommended && !needsUrl;
+            if (!done) hasActionable = true;
+
+            if (done) {
+                row.innerHTML = `
+                    <span class="mt-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border border-emerald-700/60 bg-emerald-950/40 text-[9px] text-emerald-400" aria-hidden="true">✓</span>
+                    <span class="min-w-0 flex-1">
+                        <span class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm text-slate-200">${escapeHtml(s.title || s.id)}</span>
+                            <span class="text-[10px] text-emerald-500/90">already on</span>
+                            ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+                        </span>
+                        <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
                     </span>
-                    <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
-                    ${external && s.payload?.href
-                        ? '<a class="inline-block mt-1 text-[11px] text-slate-300 hover:text-slate-100" href="' + escapeHtml(s.payload.href) + '">Open Uptime</a>'
-                        : ''}
-                </span>
-            `;
+                `;
+            } else {
+                row.innerHTML = `
+                    <input type="checkbox" class="setup-modal-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500"
+                           data-id="${escapeHtml(s.id)}" data-needs-url="${needsUrl ? '1' : '0'}" ${checked ? 'checked' : ''}>
+                    <span class="min-w-0 flex-1">
+                        <span class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm text-slate-200">${escapeHtml(s.title || s.id)}</span>
+                            ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+                        </span>
+                        <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
+                        ${needsUrl ? `
+                            <input type="url" class="setup-modal-url mt-1.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600"
+                                   data-id="${escapeHtml(s.id)}" placeholder="https://example.com/health" autocomplete="off">
+                            ${s.payload?.href
+                                ? '<a class="inline-block mt-1 text-[11px] text-slate-500 hover:text-slate-300" href="' + escapeHtml(s.payload.href) + '">or open Uptime</a>'
+                                : ''}
+                        ` : ''}
+                    </span>
+                `;
+            }
             listEl.appendChild(row);
         }
         if (!hasActionable && applyBtn) applyBtn.disabled = true;
         listEl.querySelectorAll('.setup-modal-check').forEach((el) => {
             el.addEventListener('change', syncApplyEnabled);
         });
+        listEl.querySelectorAll('.setup-modal-url').forEach((el) => {
+            el.addEventListener('input', syncApplyEnabled);
+            el.addEventListener('focus', () => {
+                const id = el.getAttribute('data-id');
+                const check = listEl.querySelector('.setup-modal-check[data-id="' + CSS.escape(id) + '"]');
+                if (check && !check.checked) {
+                    check.checked = true;
+                    syncApplyEnabled();
+                }
+            });
+        });
         syncApplyEnabled();
     }
 
     function syncApplyEnabled() {
         if (!applyBtn) return;
-        const n = listEl?.querySelectorAll('.setup-modal-check:checked:not(:disabled)').length || 0;
-        applyBtn.disabled = n === 0;
+        const checks = [...(listEl?.querySelectorAll('.setup-modal-check:checked') || [])];
+        let ok = checks.length > 0;
+        for (const el of checks) {
+            if (el.getAttribute('data-needs-url') !== '1') continue;
+            const id = el.getAttribute('data-id');
+            const urlEl = listEl?.querySelector('.setup-modal-url[data-id="' + CSS.escape(id) + '"]');
+            const url = (urlEl?.value || '').trim();
+            if (!url || !/^https?:\/\//i.test(url)) {
+                ok = false;
+                break;
+            }
+        }
+        applyBtn.disabled = !ok;
     }
 
     async function scan() {
@@ -342,9 +519,23 @@
     }
 
     async function applySelected() {
-        const ids = [...(listEl?.querySelectorAll('.setup-modal-check:checked:not(:disabled)') || [])]
-            .map((el) => el.getAttribute('data-id'))
-            .filter(Boolean);
+        const checks = [...(listEl?.querySelectorAll('.setup-modal-check:checked') || [])];
+        const ids = [];
+        const payloads = {};
+        for (const el of checks) {
+            const id = el.getAttribute('data-id');
+            if (!id) continue;
+            if (el.getAttribute('data-needs-url') === '1') {
+                const urlEl = listEl?.querySelector('.setup-modal-url[data-id="' + CSS.escape(id) + '"]');
+                const url = (urlEl?.value || '').trim();
+                if (!url || !/^https?:\/\//i.test(url)) {
+                    if (statusEl) statusEl.textContent = 'Enter a public https URL for the uptime check.';
+                    return;
+                }
+                payloads[id] = { url };
+            }
+            ids.push(id);
+        }
         if (!ids.length || !applyUrl) return;
         if (statusEl) statusEl.textContent = 'Applying…';
         if (applyBtn) {
@@ -359,7 +550,7 @@
                     Accept: 'application/json',
                     'X-CSRF-TOKEN': CSRF,
                 },
-                body: JSON.stringify({ ids }),
+                body: JSON.stringify({ ids, payloads }),
             });
             const data = await res.json();
             if (!res.ok || !data.ok) throw new Error(data.message || 'Could not apply');

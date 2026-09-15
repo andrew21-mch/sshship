@@ -8,32 +8,21 @@ use App\Models\ServerMetric;
 use App\Models\InAppNotification;
 use App\Support\ServerMetricsScript;
 use App\Services\DefaultServerCriticalAlerts;
+use App\Services\AlertEmailDigest;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\PlanLimits;
 use App\Services\DowntimeRiskService;
 use App\Models\ServerDowntimeRisk;
-use App\Mail\InfraDigestMail;
-use App\Mail\SimpleAlertMail;
-use App\Models\User;
 use Illuminate\Console\Command;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 
 class CollectServerMetrics extends Command
 {
     protected $signature   = 'servers:collect-metrics {--server= : Collect for a specific server ID only}';
     protected $description = 'SSH into every server via the executor and collect CPU, RAM, disk metrics.';
-
-    /**
-     * Accumulates infra alerts (docker/systemd) for one email per account.
-     *
-     * @var array<int, array{email:string, items: array<int, array{server:string, kind:string, lines: array<int, string>}>}>
-     */
-    private array $infraEmailDigestByUserId = [];
 
     private static function metricsScript(): string
     {
@@ -93,10 +82,8 @@ echo "FAILED_B64=$FAILED_B64"
 BASH;
     }
 
-    public function handle(ExecutorClient $client, NotificationService $notifications): int
+    public function handle(ExecutorClient $client, NotificationService $notifications, AlertEmailDigest $digest): int
     {
-        $this->infraEmailDigestByUserId = [];
-
         $query = Server::query()->with('alertRules');
         if ($id = $this->option('server')) {
             $query->where('id', $id);
@@ -111,10 +98,10 @@ BASH;
         }
 
         foreach ($servers as $server) {
-            $this->collectFor($server, $client, $notifications);
+            $this->collectFor($server, $client, $notifications, $digest);
         }
 
-        $this->flushInfraEmailDigests();
+        $digest->flush();
 
         // Keep only 24 h of raw 1-min samples (rollups keep longer history)
         ServerMetric::where('recorded_at', '<', now()->subDay())->delete();
@@ -123,7 +110,7 @@ BASH;
         return self::SUCCESS;
     }
 
-    private function collectFor(Server $server, ExecutorClient $client, NotificationService $notifications): void
+    private function collectFor(Server $server, ExecutorClient $client, NotificationService $notifications, AlertEmailDigest $digest): void
     {
         app(DefaultServerCriticalAlerts::class)->ensureFor($server);
         $server->load('alertRules');
@@ -176,11 +163,11 @@ BASH;
                 'disk_read' => $created?->disk_read_kbps,
                 'disk_write' => $created?->disk_write_kbps,
             ];
-            $this->checkAlerts($server, $metricValues, $notifications);
+            $this->checkAlerts($server, $metricValues, $notifications, $digest);
         } catch (\Throwable $e) {
             Log::warning("Metrics collection failed for server #{$server->id}: {$e->getMessage()}");
             $this->warn("  [FAIL] #{$server->id} {$server->name}: {$e->getMessage()}");
-            $this->alertServerUnreachable($server, $e->getMessage());
+            $this->alertServerUnreachable($server, $e->getMessage(), $digest);
         }
     }
 
@@ -191,7 +178,7 @@ BASH;
      * while still down. Throttle is stored on the server row so it works even if cache is
      * array/ephemeral across scheduler runs.
      */
-    private function alertServerUnreachable(Server $server, string $reason): void
+    private function alertServerUnreachable(Server $server, string $reason, AlertEmailDigest $digest): void
     {
         if ($server->maintenance_until && $server->maintenance_until->isFuture()) {
             return;
@@ -232,6 +219,7 @@ BASH;
             ."Reason: {$reason}\n\n"
             ."Failed {$streak} consecutive collect attempts. You will get at most one reminder per hour while it stays down.\n\n"
             .'Check SSH connectivity, firewall rules, and that the server is online.';
+        $plain = trim(str_replace(['**', '`'], '', $body));
 
         \App\Models\AuditLog::record('server.unreachable', $server, [
             'reason' => $reason,
@@ -244,23 +232,17 @@ BASH;
             $owner->id,
             'critical',
             $title,
-            trim(str_replace(['**', '`'], '', $body)),
+            $plain,
             url("/servers/{$server->id}")
         );
 
-        if ($owner->alertEmail()) {
-            try {
-                Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
-                    subjectLine: "🚨 {$title}",
-                    title: $title,
-                    body: trim(str_replace(['**', '`'], '', $body)),
-                    link: url("/servers/{$server->id}"),
-                    recipientName: $owner->name ?? null,
-                ));
-            } catch (\Throwable $e) {
-                Log::warning("Unreachable alert email failed for server #{$server->id}: {$e->getMessage()}");
-            }
-        }
+        $digest->sendCritical(
+            $owner,
+            "🚨 {$title}",
+            $title,
+            $plain,
+            url("/servers/{$server->id}"),
+        );
 
         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
         if ($slackUrl) {
@@ -280,15 +262,15 @@ BASH;
         $this->warn("  [CRITICAL] Unreachable alert sent for {$server->name}");
     }
 
-    private function checkAlerts(Server $server, array $values, NotificationService $notifications): void
+    private function checkAlerts(Server $server, array $values, NotificationService $notifications, AlertEmailDigest $digest): void
     {
         if ($server->maintenance_until && $server->maintenance_until->isFuture()) {
             return;
         }
 
         // Infrastructure health checks (container restarts / failed services)
-        $this->checkInfraHealth($server);
-        $this->checkDowntimeRisk($server);
+        $this->checkInfraHealth($server, $digest);
+        $this->checkDowntimeRisk($server, $digest);
 
         foreach ($server->alertRules->where('enabled', true) as $rule) {
             if ($rule->snoozed_until && $rule->snoozed_until->isFuture()) {
@@ -331,17 +313,13 @@ BASH;
                     }
 
                     if ($rule->notify_email && $owner?->alertEmail()) {
-                        try {
-                            Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
-                                subjectLine: $subject,
-                                title: $subject,
-                                body: $plain,
-                                link: url("/servers/{$server->id}"),
-                                recipientName: $owner->name ?? null,
-                            ));
-                        } catch (\Throwable $e) {
-                            Log::warning("Recovery alert email failed for rule #{$rule->id}: {$e->getMessage()}");
-                        }
+                        $digest->queue(
+                            $owner->id,
+                            $owner->alertEmail(),
+                            $server->name,
+                            'recovery',
+                            [$plain],
+                        );
                     }
                     if ($rule->notify_slack) {
                         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
@@ -404,16 +382,23 @@ BASH;
             }
 
             if ($rule->notify_email && $owner?->alertEmail()) {
-                try {
-                    Mail::to($owner->alertEmail())->send(new SimpleAlertMail(
-                        subjectLine: ($isCritical ? '🚨 ' : '').$subject,
-                        title: $subject,
-                        body: trim(str_replace(['**', '`'], '', $body)),
-                        link: url("/servers/{$server->id}"),
-                        recipientName: $owner->name ?? null,
-                    ));
-                } catch (\Throwable $e) {
-                    Log::warning("Metric alert email failed for rule #{$rule->id}: {$e->getMessage()}");
+                $plain = trim(str_replace(['**', '`'], '', $body));
+                if ($isCritical) {
+                    $digest->sendCritical(
+                        $owner,
+                        '🚨 '.$subject,
+                        $subject,
+                        $plain,
+                        url("/servers/{$server->id}"),
+                    );
+                } else {
+                    $digest->queue(
+                        $owner->id,
+                        $owner->alertEmail(),
+                        $server->name,
+                        'metric',
+                        [$plain],
+                    );
                 }
             }
             if ($rule->notify_slack) {
@@ -443,7 +428,7 @@ BASH;
         }
     }
 
-    private function checkInfraHealth(Server $server): void
+    private function checkInfraHealth(Server $server, AlertEmailDigest $digest): void
     {
         $owner = $server->user;
         $ownerEmail = $owner?->alertEmail();
@@ -598,7 +583,7 @@ BASH;
                 InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
             }
             if ($owner && $ownerEmail) {
-                $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'docker', $lines);
+                $digest->queue($owner->id, $ownerEmail, $server->name, 'docker', $lines);
             }
             if ($slackUrl) {
                 try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
@@ -619,7 +604,7 @@ BASH;
                 InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
             }
             if ($owner && $ownerEmail) {
-                $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'pm2', $lines);
+                $digest->queue($owner->id, $ownerEmail, $server->name, 'pm2', $lines);
             }
             if ($slackUrl) {
                 try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
@@ -640,7 +625,7 @@ BASH;
                 InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
             }
             if ($owner && $ownerEmail) {
-                $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'systemd', $lines);
+                $digest->queue($owner->id, $ownerEmail, $server->name, 'systemd', $lines);
             }
             if ($slackUrl) {
                 try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}"]); } catch (\Throwable) {}
@@ -651,7 +636,7 @@ BASH;
         }
     }
 
-    private function checkDowntimeRisk(Server $server): void
+    private function checkDowntimeRisk(Server $server, AlertEmailDigest $digest): void
     {
         $owner = $server->user;
         if (! $owner || PlanLimits::for($owner)->cannot('downtime_risk')) {
@@ -697,13 +682,11 @@ BASH;
 
         InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
 
-        // Reuse infra email digest (respects user throttle settings).
         $ownerEmail = $owner->alertEmail();
         if (is_string($ownerEmail) && $ownerEmail !== '' && $lines !== []) {
-            $this->queueInfraEmailLineItems($owner->id, $ownerEmail, $server->name, 'downtime_risk', $lines);
+            $digest->queue($owner->id, $ownerEmail, $server->name, 'downtime_risk', $lines);
         }
 
-        // Optional: Slack/Discord if configured on any project on this server
         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
         $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
         if ($slackUrl) {
@@ -717,70 +700,6 @@ BASH;
             'last_notified_at' => now(),
             'last_notified_level' => $row->level,
         ])->save();
-    }
-
-    private function queueInfraEmailLineItems(int $userId, string $email, string $serverName, string $kind, array $lines): void
-    {
-        if ($lines === []) {
-            return;
-        }
-
-        if (! isset($this->infraEmailDigestByUserId[$userId])) {
-            $this->infraEmailDigestByUserId[$userId] = [
-                'email' => $email,
-                'items' => [],
-            ];
-        }
-
-        $this->infraEmailDigestByUserId[$userId]['items'][] = [
-            'server' => $serverName,
-            'kind' => $kind,
-            'lines' => array_values($lines),
-        ];
-    }
-
-    private function flushInfraEmailDigests(): void
-    {
-        foreach ($this->infraEmailDigestByUserId as $userId => $payload) {
-            $email = (string) ($payload['email'] ?? '');
-            $items = $payload['items'] ?? [];
-            if ($email === '' || $items === []) {
-                continue;
-            }
-
-            $user = User::query()->find((int) $userId);
-            if (! $user) {
-                continue;
-            }
-            if (! ($user->infra_email_enabled ?? true)) {
-                continue;
-            }
-
-            $minMinutes = (int) ($user->infra_email_digest_minutes ?? 30);
-            $minMinutes = max(1, min(1440, $minMinutes));
-
-            $throttleKey = "infra:digest:last_sent:user:{$userId}";
-            $last = Cache::get($throttleKey);
-            if (is_string($last) && $last !== '') {
-                try {
-                    $lastAt = Carbon::parse($last);
-                    if ($lastAt->diffInMinutes(now()) < $minMinutes) {
-                        continue;
-                    }
-                } catch (\Throwable) {
-                    // ignore parse failures; treat as not throttled
-                }
-            }
-
-            try {
-                Mail::to($email)->send(new InfraDigestMail(now()->toDateTimeString(), $items, $user->name ?? null));
-                Cache::forever($throttleKey, now()->toIso8601String());
-            } catch (\Throwable $e) {
-                Log::warning('infra digest email failed', ['user_id' => $userId, 'email' => $email, 'error' => $e->getMessage()]);
-            }
-        }
-
-        $this->infraEmailDigestByUserId = [];
     }
 
     /**

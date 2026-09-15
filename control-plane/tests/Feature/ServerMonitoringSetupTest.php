@@ -96,6 +96,40 @@ OUT
         ]);
     }
 
+    public function test_manual_uptime_suggestion_accepts_url_payload(): void
+    {
+        $user = User::factory()->create([
+            'plan' => 'pro',
+            'email' => 'owner@example.com',
+        ]);
+        $server = $this->makeServer($user);
+        $this->bindExecutor('', '[]');
+
+        $service = app(ServerMonitoringSetupService::class);
+        $suggestions = $service->suggestions($server, true, true);
+        $manual = collect($suggestions['suggestions'])->firstWhere('id', 'uptime-manual');
+        $this->assertNotNull($manual);
+        $this->assertTrue($manual['needs_url']);
+        $this->assertSame('create_uptime_http', $manual['action']);
+
+        $result = $service->apply(
+            $server,
+            ['uptime-manual'],
+            true,
+            true,
+            $user->id,
+            ['uptime-manual' => ['url' => 'https://app.example.com/health']],
+        );
+
+        $this->assertTrue($result['ok']);
+        $this->assertCount(1, $result['applied']);
+        $this->assertDatabaseHas('uptime_checks', [
+            'server_id' => $server->id,
+            'url' => 'https://app.example.com/health',
+            'enabled' => true,
+        ]);
+    }
+
     public function test_http_suggestions_endpoint_requires_auth(): void
     {
         $user = User::factory()->create(['plan' => 'starter']);
