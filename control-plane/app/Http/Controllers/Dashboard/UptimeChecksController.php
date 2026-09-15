@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Server;
+use App\Models\StatusPage;
 use App\Models\UptimeCheck;
 use App\Models\UptimeIncident;
 use App\Models\UptimeCheckResult;
 use App\Rules\PublicEndpoint;
+use App\Services\PlanLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -18,16 +20,40 @@ class UptimeChecksController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $limits = PlanLimits::for($user);
+        $canStatusPages = $limits->can('status_pages');
+        $tab = (string) $request->query('tab', 'checks');
+        if (! in_array($tab, ['checks', 'pages'], true)) {
+            $tab = 'checks';
+        }
+        // Pages tab is plan-gated; fall back to checks if locked.
+        if ($tab === 'pages' && ! $canStatusPages) {
+            $tab = 'checks';
+        }
 
         $checks = $this->teamAccess($request)
             ->scopeWorkspace(UptimeCheck::query())
             ->with(['server:id,name', 'project:id,name', 'openIncident'])
             ->orderBy('enabled', 'desc')
             ->orderBy('name')
-            ->paginate(50);
+            ->paginate(50)
+            ->withQueryString();
+
+        $pages = null;
+        if ($canStatusPages) {
+            $pages = $this->teamAccess($request)
+                ->scopeWorkspace(StatusPage::query())
+                ->latest('id')
+                ->paginate(15, ['*'], 'pages_page')
+                ->withQueryString();
+        }
 
         return view('uptime.index', [
             'checks' => $checks,
+            'pages' => $pages,
+            'tab' => $tab,
+            'canStatusPages' => $canStatusPages,
+            'statusPagesRequiredPlan' => $limits->requiredPlanFor('status_pages'),
         ]);
     }
 

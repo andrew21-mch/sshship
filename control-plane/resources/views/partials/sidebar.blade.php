@@ -20,7 +20,6 @@
                 ['route' => 'db-migrations.index','label' => 'DB migrate',  'icon' => 'M4.5 6.75A2.25 2.25 0 016.75 4.5h10.5A2.25 2.25 0 0119.5 6.75v10.5A2.25 2.25 0 0117.25 19.5H6.75A2.25 2.25 0 014.5 17.25V6.75zM7.5 9h9M7.5 12h9M7.5 15h6'],
                 ['route' => 'deployments.index','label' => 'Deployments', 'icon' => 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12'],
                 ['route' => 'uptime.index',     'label' => 'Uptime',      'icon' => 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z'],
-                ['route' => 'status-pages.index','label' => 'Status pages','icon' => 'M4.5 12.75l6 6 9-13.5'],
                 ['route' => 'teams.index',      'label' => 'Teams',       'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
                 ['route' => 'audit.index',      'label' => 'Audit log',   'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
                 ['route' => 'tokens.index',     'label' => 'API tokens',  'icon' => 'M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z'],
@@ -44,7 +43,6 @@
                 'teams.index'        => 'teams',
                 'audit.index'        => 'audit_log',
                 'tokens.index'       => 'api_tokens',
-                'status-pages.index' => 'status_pages',
                 'storage.index'      => 'object_storage',
                 'runners.index'      => 'github_runners',
             ];
@@ -52,7 +50,8 @@
 
         @foreach ($items as $item)
             @php
-                $active    = request()->routeIs($item['route'].'*');
+                $active    = request()->routeIs($item['route'].'*')
+                    || ($item['route'] === 'uptime.index' && request()->routeIs('status-pages.*'));
                 $gate      = $planGates[$item['route']] ?? null;
                 $locked    = $gate && $limits->cannot($gate);
                 $reqPlan   = $locked ? ucfirst($limits->requiredPlanFor($gate) ?? 'higher') : null;

@@ -13,15 +13,7 @@ class StatusPagesController extends Controller
 {
     public function index(Request $request)
     {
-        $pages = $this->teamAccess($request)
-            ->scopeWorkspace(StatusPage::query())
-            ->latest('id')
-            ->paginate(15);
-
-        return view('status-pages.index', [
-            'title' => 'Status pages',
-            'pages' => $pages,
-        ]);
+        return redirect()->route('uptime.index', ['tab' => 'pages']);
     }
 
     public function create(Request $request)
@@ -161,7 +153,7 @@ class StatusPagesController extends Controller
         $status_page->delete();
 
         return redirect()
-            ->route('status-pages.index')
+            ->route('uptime.index', ['tab' => 'pages'])
             ->with('status', "Status page “{$name}” deleted.");
     }
 }

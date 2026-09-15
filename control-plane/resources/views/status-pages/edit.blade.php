@@ -3,7 +3,7 @@
 @section('description', 'Update which uptime checks appear on this status page.')
 
 @section('breadcrumb')
-    <a href="{{ route('status-pages.index') }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Status pages</a>
+    <a href="{{ route('uptime.index', ['tab' => 'pages']) }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Uptime</a>
     <svg class="h-3.5 w-3.5 text-slate-600 mx-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
     </svg>
@@ -95,7 +95,7 @@
 
         <div class="flex items-center gap-3">
             <button type="submit" class="btn-primary">Save changes</button>
-            <a href="{{ route('status-pages.index') }}" class="btn-ghost">Back</a>
+            <a href="{{ route('uptime.index', ['tab' => 'pages']) }}" class="btn-ghost">Back</a>
         </div>
     </form>
 

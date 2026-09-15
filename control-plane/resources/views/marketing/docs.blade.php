@@ -465,7 +465,7 @@
 
             <div class="space-y-2">
                 @foreach([
-                    ['Manage pages', 'Dashboard → Status pages. Create a page, select uptime checks, and choose public/private visibility.'],
+                    ['Manage pages', 'Dashboard → Uptime → Public status. Create a page, select checks, and choose public/private visibility.'],
                     ['Public URL', 'Public pages are available at /status/{slug}. Private pages require a token query parameter.'],
                     ['What users see', 'Overall status, per-service status, SLO (7/30/90 days), recent incidents, and a 24h history sparkline per service.'],
                 ] as [$label, $desc])
