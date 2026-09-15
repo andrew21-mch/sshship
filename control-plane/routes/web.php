@@ -165,6 +165,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Profile
     Route::get('/profile',          [ProfileWebController::class, 'show'])->name('profile.show');
     Route::put('/profile',          [ProfileWebController::class, 'update'])->name('profile.update');
+    Route::put('/profile/theme',    [ProfileWebController::class, 'updateTheme'])->name('profile.theme');
     Route::put('/profile/password', [ProfileWebController::class, 'updatePassword'])->name('profile.password');
 
     // Servers

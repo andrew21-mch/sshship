@@ -42,7 +42,7 @@
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Monitoring</h1>
             <p class="mt-1 text-sm text-slate-400">
-                Defaults for every server. Open a server for Docker and PM2 watches.
+                Defaults for every server. Use Setup for per-server watches without leaving this page.
             </p>
         </div>
 
@@ -99,7 +99,7 @@
                     <tbody class="divide-y divide-slate-800/60">
                         @foreach($rows as $row)
                             @php $server = $row['server']; @endphp
-                            <tr class="hover:bg-slate-800/30 transition-colors">
+                            <tr class="hover:bg-slate-800/30 transition-colors" data-server-row="{{ $server->id }}">
                                 @if($canManage)
                                 <td class="px-5 py-3">
                                     <input type="checkbox" name="server_ids[]" value="{{ $server->id }}"
@@ -107,7 +107,7 @@
                                 </td>
                                 @endif
                                 <td class="px-5 py-3">
-                                    <a href="{{ route('servers.show', $server) }}" class="text-xs font-medium text-slate-100 hover:text-emerald-300 transition-colors">
+                                    <a href="{{ $row['server_href'] }}" class="text-xs font-medium text-slate-100 hover:text-emerald-300 transition-colors">
                                         {{ $server->name }}
                                     </a>
                                     <div class="font-mono text-[11px] text-slate-500 mt-0.5">{{ $server->host }}</div>
@@ -132,10 +132,23 @@
                                 </td>
                                 <td class="px-5 py-3 text-xs text-slate-300">{{ $row['log_alerts'] }}</td>
                                 <td class="px-5 py-3 text-right">
-                                    <a href="{{ $row['setup_href'] }}"
-                                       class="inline-flex items-center rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                                    @if($canManage)
+                                    <button type="button"
+                                            class="inline-flex items-center rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors"
+                                            data-setup-open
+                                            data-server-name="{{ $server->name }}"
+                                            data-server-host="{{ $server->host }}"
+                                            data-suggestions-url="{{ $row['suggestions_url'] }}"
+                                            data-apply-url="{{ $row['apply_url'] }}"
+                                            data-server-href="{{ $row['server_href'] }}">
                                         Setup
+                                    </button>
+                                    @else
+                                    <a href="{{ $row['server_href'] }}"
+                                       class="inline-flex items-center rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                                        View
                                     </a>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -154,8 +167,238 @@
 </div>
 
 @if($canAlerts && $canManage && $servers->isNotEmpty())
+{{-- Quick setup modal — stays on Monitoring --}}
+<div id="setup-modal" class="hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+    <div class="absolute inset-0 bg-slate-950/70" data-setup-close></div>
+    <div class="relative mx-auto flex min-h-full items-end sm:items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-lg rounded-xl border border-slate-800 bg-slate-900 shadow-2xl">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+                <div class="min-w-0">
+                    <h2 id="setup-modal-title" class="text-sm font-semibold text-slate-100 truncate">Setup</h2>
+                    <p id="setup-modal-sub" class="mt-0.5 text-[11px] text-slate-500 font-mono truncate"></p>
+                </div>
+                <button type="button" data-setup-close
+                        class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200 transition-colors"
+                        aria-label="Close">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="px-5 py-4 space-y-3 max-h-[min(70vh,28rem)] overflow-y-auto">
+                <p id="setup-modal-status" class="text-xs text-slate-500">Scanning…</p>
+                <div id="setup-modal-discovered" class="hidden text-[11px] text-slate-500"></div>
+                <div id="setup-modal-list" class="space-y-0"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-5 py-3">
+                <a id="setup-modal-server-link" href="#" class="text-[11px] text-slate-500 hover:text-slate-300 transition-colors">
+                    Open server
+                </a>
+                <div class="flex items-center gap-2">
+                    <button type="button" data-setup-close class="btn-secondary-sm">Cancel</button>
+                    <button type="button" id="setup-modal-apply" class="btn-primary-sm" disabled>Apply</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 (function () {
+    const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const modal = document.getElementById('setup-modal');
+    const titleEl = document.getElementById('setup-modal-title');
+    const subEl = document.getElementById('setup-modal-sub');
+    const statusEl = document.getElementById('setup-modal-status');
+    const discEl = document.getElementById('setup-modal-discovered');
+    const listEl = document.getElementById('setup-modal-list');
+    const applyBtn = document.getElementById('setup-modal-apply');
+    const serverLink = document.getElementById('setup-modal-server-link');
+
+    let suggestionsUrl = '';
+    let applyUrl = '';
+    let suggestions = [];
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function closeModal() {
+        modal?.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        suggestions = [];
+        suggestionsUrl = '';
+        applyUrl = '';
+    }
+
+    function openModal(btn) {
+        suggestionsUrl = btn.dataset.suggestionsUrl || '';
+        applyUrl = btn.dataset.applyUrl || '';
+        if (titleEl) titleEl.textContent = btn.dataset.serverName || 'Setup';
+        if (subEl) subEl.textContent = btn.dataset.serverHost || '';
+        if (serverLink) serverLink.href = btn.dataset.serverHref || '#';
+        if (listEl) listEl.innerHTML = '';
+        if (discEl) {
+            discEl.textContent = '';
+            discEl.classList.add('hidden');
+        }
+        if (statusEl) statusEl.textContent = 'Scanning…';
+        if (applyBtn) {
+            applyBtn.disabled = true;
+            applyBtn.textContent = 'Apply';
+        }
+        modal?.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        scan();
+    }
+
+    function render(data) {
+        suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+        if (discEl) {
+            const d = data.discovered || {};
+            const bits = [];
+            if (d.docker?.installed) bits.push('Docker ' + (d.docker.items || []).length);
+            else bits.push('No Docker');
+            if (d.pm2?.installed) bits.push('PM2 ' + (d.pm2.items || []).length);
+            else bits.push('No PM2');
+            if (data.status?.has_metrics) bits.push('Metrics OK');
+            if ((data.status?.uptime_checks || 0) > 0) bits.push('Uptime ' + data.status.uptime_checks);
+            discEl.textContent = bits.join(' · ');
+            discEl.classList.remove('hidden');
+        }
+
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        if (!suggestions.length) {
+            listEl.innerHTML = '<p class="text-xs text-slate-500 py-2">Nothing to suggest. Add a project health URL, or use Pro for Docker/PM2.</p>';
+            if (applyBtn) applyBtn.disabled = true;
+            return;
+        }
+
+        let hasActionable = false;
+        for (const s of suggestions) {
+            const done = !!s.already_configured;
+            const external = !!s.external;
+            const row = document.createElement('label');
+            row.className = 'flex items-start gap-3 border-b border-slate-800/80 py-2.5 cursor-pointer last:border-0';
+            const checked = !done && !!s.recommended && !external;
+            if (!done && !external) hasActionable = true;
+            row.innerHTML = `
+                <input type="checkbox" class="setup-modal-check mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500"
+                       data-id="${escapeHtml(s.id)}" ${done || external ? 'disabled' : ''} ${checked ? 'checked' : ''}>
+                <span class="min-w-0 flex-1">
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm text-slate-200">${escapeHtml(s.title || s.id)}</span>
+                        ${done ? '<span class="text-[10px] text-slate-500">on</span>' : ''}
+                        ${s.group ? '<span class="text-[10px] text-slate-600">' + escapeHtml(s.group) + '</span>' : ''}
+                    </span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.description || '')}</span>
+                    ${external && s.payload?.href
+                        ? '<a class="inline-block mt-1 text-[11px] text-slate-300 hover:text-slate-100" href="' + escapeHtml(s.payload.href) + '">Open Uptime</a>'
+                        : ''}
+                </span>
+            `;
+            listEl.appendChild(row);
+        }
+        if (!hasActionable && applyBtn) applyBtn.disabled = true;
+        listEl.querySelectorAll('.setup-modal-check').forEach((el) => {
+            el.addEventListener('change', syncApplyEnabled);
+        });
+        syncApplyEnabled();
+    }
+
+    function syncApplyEnabled() {
+        if (!applyBtn) return;
+        const n = listEl?.querySelectorAll('.setup-modal-check:checked:not(:disabled)').length || 0;
+        applyBtn.disabled = n === 0;
+    }
+
+    async function scan() {
+        if (!suggestionsUrl) return;
+        try {
+            const res = await fetch(suggestionsUrl, { headers: { Accept: 'application/json' } });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.message || 'Scan failed');
+            if (statusEl) {
+                const d = data.discovered || {};
+                const dockerN = (d.docker?.items || []).length;
+                const pm2N = (d.pm2?.items || []).length;
+                const bits = [];
+                if (d.docker?.installed) bits.push(dockerN + ' container' + (dockerN === 1 ? '' : 's'));
+                if (d.pm2?.installed) bits.push(pm2N + ' PM2 app' + (pm2N === 1 ? '' : 's'));
+                statusEl.textContent = bits.length
+                    ? ('Found ' + bits.join(', ') + '. Tick what to watch, then Apply.')
+                    : 'Tick suggestions below, then Apply.';
+            }
+            render(data);
+        } catch (e) {
+            if (statusEl) statusEl.textContent = e.message || 'Scan failed';
+            if (applyBtn) applyBtn.disabled = true;
+        }
+    }
+
+    async function applySelected() {
+        const ids = [...(listEl?.querySelectorAll('.setup-modal-check:checked:not(:disabled)') || [])]
+            .map((el) => el.getAttribute('data-id'))
+            .filter(Boolean);
+        if (!ids.length || !applyUrl) return;
+        if (statusEl) statusEl.textContent = 'Applying…';
+        if (applyBtn) {
+            applyBtn.disabled = true;
+            applyBtn.textContent = 'Applying…';
+        }
+        try {
+            const res = await fetch(applyUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': CSRF,
+                },
+                body: JSON.stringify({ ids }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.message || 'Could not apply');
+            const applied = (data.applied || []).length;
+            const skipped = (data.skipped || []).length;
+            if (statusEl) statusEl.textContent = `Applied ${applied}. Skipped ${skipped}.`;
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Applied ${applied} watch${applied === 1 ? '' : 'es'}.`, 'success');
+            }
+            // Refresh list in-place, then soft-reload table counts
+            await scan();
+            setTimeout(() => window.location.reload(), 600);
+        } catch (e) {
+            if (statusEl) statusEl.textContent = e.message || 'Apply failed';
+            if (applyBtn) {
+                applyBtn.textContent = 'Apply';
+                syncApplyEnabled();
+            }
+        }
+    }
+
+    document.querySelectorAll('[data-setup-open]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            openModal(btn);
+        });
+    });
+
+    document.querySelectorAll('[data-setup-close]').forEach((el) => {
+        el.addEventListener('click', closeModal);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) closeModal();
+    });
+
+    applyBtn?.addEventListener('click', applySelected);
+
+    // Bulk selection helpers
     const checks = () => [...document.querySelectorAll('.monitoring-server-check')];
     const selectedIds = () => checks().filter((el) => el.checked).map((el) => el.value);
 

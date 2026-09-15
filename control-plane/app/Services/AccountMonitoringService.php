@@ -71,7 +71,9 @@ class AccountMonitoringService
                 'projects_missing_uptime' => count($missingUptime),
                 'has_metrics' => $latest !== null,
                 'metrics_age_seconds' => $latest?->recorded_at?->diffInSeconds(now()),
-                'setup_href' => route('servers.show', $server).'#monitoring-setup',
+                'suggestions_url' => route('servers.monitoring.suggestions', $server),
+                'apply_url' => route('servers.monitoring.apply', $server),
+                'server_href' => route('servers.show', $server),
             ];
         }
 

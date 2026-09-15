@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
+      class="h-full"
+      @auth data-user-theme="{{ auth()->user()->uiTheme() }}" @endauth>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,8 +12,12 @@
     @endphp
     <title>{{ $pageTitle }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @auth
+    <meta name="theme-save-url" content="{{ route('profile.theme') }}">
+    @endauth
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
+    @include('partials.theme-boot')
     @vite('resources/js/app.js')
 </head>
 <body class="h-dvh min-h-0 bg-slate-950 text-slate-50 antialiased flex flex-col overflow-hidden">

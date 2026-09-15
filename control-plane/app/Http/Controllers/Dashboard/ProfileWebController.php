@@ -31,6 +31,7 @@ class ProfileWebController extends Controller
             'infra_email_digest_minutes' => ['sometimes', 'integer', 'min:1', 'max:1440'],
             'weekly_report_email_enabled' => ['sometimes', 'boolean'],
             'login_alert_email_enabled' => ['sometimes', 'boolean'],
+            'ui_theme' => ['sometimes', 'in:light,dark,system'],
         ]);
 
         $data['alert_email'] = filled($data['alert_email'] ?? null)
@@ -39,10 +40,29 @@ class ProfileWebController extends Controller
         $data['infra_email_enabled'] = $request->boolean('infra_email_enabled');
         $data['weekly_report_email_enabled'] = $request->boolean('weekly_report_email_enabled');
         $data['login_alert_email_enabled'] = $request->boolean('login_alert_email_enabled');
+        if (! array_key_exists('ui_theme', $data)) {
+            unset($data['ui_theme']);
+        }
 
         $user->fill($data)->save();
 
         return back()->with('status', 'Profile updated.');
+    }
+
+    public function updateTheme(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'ui_theme' => ['required', 'in:light,dark,system'],
+        ]);
+
+        $user->forceFill(['ui_theme' => $data['ui_theme']])->save();
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'ui_theme' => $user->ui_theme]);
+        }
+
+        return back()->with('status', 'Theme updated.');
     }
 
     public function updatePassword(Request $request)

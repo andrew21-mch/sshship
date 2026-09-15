@@ -29,6 +29,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'infra_email_digest_minutes',
         'weekly_report_email_enabled',
         'login_alert_email_enabled',
+        'ui_theme',
         'plan',
         'plan_expires_at',
         'deployments_this_month',
@@ -71,6 +72,14 @@ class User extends Authenticatable implements MustVerifyEmail
         $account = is_string($this->email) ? trim($this->email) : '';
 
         return $account !== '' ? $account : null;
+    }
+
+    /** @return 'light'|'dark'|'system' */
+    public function uiTheme(): string
+    {
+        $theme = strtolower(trim((string) ($this->ui_theme ?? 'system')));
+
+        return in_array($theme, ['light', 'dark', 'system'], true) ? $theme : 'system';
     }
 
     public function planLimits(): PlanLimits

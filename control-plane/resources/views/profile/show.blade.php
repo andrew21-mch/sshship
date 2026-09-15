@@ -112,6 +112,17 @@
                         </p>
                         @error('alert_email')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                     </div>
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-300" for="ui_theme">Appearance</label>
+                        <select id="ui_theme" name="ui_theme" class="{{ $inputClass }}">
+                            @php $theme = old('ui_theme', $user->uiTheme()); @endphp
+                            <option value="system" @selected($theme === 'system')>System</option>
+                            <option value="light" @selected($theme === 'light')>Light</option>
+                            <option value="dark" @selected($theme === 'dark')>Dark</option>
+                        </select>
+                        <p class="text-[11px] text-slate-500">Also available from the sun/moon control in the top bar.</p>
+                        @error('ui_theme')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                    </div>
                 </div>
 
                 <div class="border-t border-slate-800 pt-5 space-y-4">

@@ -1,5 +1,6 @@
 import '../css/app.css';
 import './bootstrap';
+import { initThemeControls } from './theme';
 
 const TOAST_DEFAULT_DURATION = 4200;
 
@@ -372,6 +373,7 @@ setTimeout(hideGlobalLoader, 12000);
 
 document.addEventListener('DOMContentLoaded', () => {
     const axios = window.axios;
+    initThemeControls();
 
     document.addEventListener(
         'submit',
