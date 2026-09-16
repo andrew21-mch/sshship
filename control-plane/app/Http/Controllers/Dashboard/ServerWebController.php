@@ -18,6 +18,7 @@ use App\Services\PlanLimits;
 use App\Services\Executor\ExecutorClient;
 use App\Services\ProjectService;
 use App\Services\ServerAppDiscoveryService;
+use App\Services\ServerGroupService;
 use App\Services\ServerNginxDiscoveryService;
 use App\Services\ServerQuickCommandService;
 use App\Services\ServerResetService;
@@ -41,18 +42,32 @@ class ServerWebController extends Controller
         private readonly ServerAppDiscoveryService $appDiscovery,
         private readonly ServerNginxDiscoveryService $nginxDiscovery,
         private readonly ProjectService $projects,
+        private readonly ServerGroupService $serverGroups,
     ) {}
 
     public function index(Request $request)
     {
-        $items = $this->teamAccess($request)
+        $groupFilter = $request->query('group');
+        $query = $this->teamAccess($request)
             ->serversQuery()
-            ->orderBy('name')
-            ->paginate(15);
+            ->with('group')
+            ->orderBy('name');
+
+        if ($groupFilter === 'none') {
+            $query->whereNull('server_group_id');
+        } elseif (is_string($groupFilter) && ctype_digit($groupFilter)) {
+            $query->where('server_group_id', (int) $groupFilter);
+        }
+
+        $items = $query->paginate(15)->withQueryString();
+        $groups = $this->serverGroups->queryForUser($request->user())->withCount('servers')->get();
 
         return view('servers.index', [
             'title' => 'Servers',
             'servers' => $items,
+            'serverGroups' => $groups,
+            'groupFilter' => is_string($groupFilter) ? $groupFilter : null,
+            'canManageGroups' => $this->teamAccess($request)->canManageActiveWorkspace(),
         ]);
     }
 
@@ -1292,6 +1307,7 @@ BASH;
 
         return view('servers.create', [
             'title' => 'Add server',
+            'serverGroups' => $this->serverGroups->queryForUser($request->user())->get(),
         ]);
     }
 
@@ -1320,6 +1336,7 @@ BASH;
         return view('servers.edit', [
             'title' => 'Edit server',
             'server' => $server,
+            'serverGroups' => $this->serverGroups->queryForUser($request->user())->get(),
         ]);
     }
 

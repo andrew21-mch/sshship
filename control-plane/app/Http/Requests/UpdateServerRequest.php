@@ -26,6 +26,8 @@ class UpdateServerRequest extends FormRequest
             'ssh_known_hosts' => ['sometimes', 'nullable', 'string', 'max:65535'],
             'infra_ignore_docker' => ['sometimes', 'nullable', 'string', 'max:65535'],
             'infra_ignore_systemd' => ['sometimes', 'nullable', 'string', 'max:65535'],
+            'server_group_id' => ['sometimes', 'nullable'],
+            'server_group_name' => ['sometimes', 'nullable', 'string', 'max:80'],
         ];
     }
 }

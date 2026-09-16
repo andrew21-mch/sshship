@@ -57,6 +57,10 @@ class AlertEmailDigest
         string $body,
         ?string $link = null,
     ): void {
+        if (! app(AlertChannels::class)->wantsEmail($user)) {
+            return;
+        }
+
         $to = $user->alertEmail();
         if (! $to) {
             return;
@@ -97,7 +101,7 @@ class AlertEmailDigest
                 $this->clearUserPending($userId);
                 continue;
             }
-            if (! ($user->infra_email_enabled ?? true)) {
+            if (! app(AlertChannels::class)->wantsEmail($user)) {
                 $this->clearUserPending($userId);
                 continue;
             }

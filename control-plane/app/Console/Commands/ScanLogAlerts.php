@@ -64,20 +64,22 @@ class ScanLogAlerts extends Command
 
             InAppNotification::notify($user->id, 'alert', $title, $plain, $link);
 
-            if ($rule->notify_email && $user->alertEmail()) {
+            $channels = app(\App\Services\AlertChannels::class);
+            if ($rule->notify_email && $channels->wantsEmail($user)) {
                 $digest->queue($user->id, $user->alertEmail(), $server->name, 'log', [$plain]);
             }
+            $channels->notifyChat($user, "⚠ {$title}\n{$plain}\n{$link}", $server, "log_alert.{$rule->id}");
 
-            if ($rule->notify_slack) {
+            if ($rule->notify_slack && ! $channels->wantsSlack($user)) {
                 $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
                 if ($slackUrl) {
-                    try { Http::timeout(5)->post($slackUrl, ['text' => "⚠ {$title}\n{$body}\n{$link}"]); } catch (\Throwable) {}
+                    $channels->postSlack($slackUrl, "⚠ {$title}\n{$body}\n{$link}", "log_alert.{$rule->id}");
                 }
             }
-            if ($rule->notify_discord) {
+            if ($rule->notify_discord && ! $channels->wantsDiscord($user)) {
                 $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
                 if ($discordUrl) {
-                    try { Http::timeout(5)->post($discordUrl, ['content' => "⚠ {$title}\n{$body}\n{$link}"]); } catch (\Throwable) {}
+                    $channels->postDiscord($discordUrl, "⚠ {$title}\n{$body}\n{$link}", "log_alert.{$rule->id}");
                 }
             }
 

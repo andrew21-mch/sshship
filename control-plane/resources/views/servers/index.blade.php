@@ -28,15 +28,84 @@
         </p>
     </div>
 
+    @if(($serverGroups ?? collect())->isNotEmpty() || ($canManageGroups ?? false))
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('servers.index') }}"
+               class="rounded-lg border px-2.5 py-1 text-[11px] transition-colors {{ empty($groupFilter) ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200' }}">
+                All
+            </a>
+            <a href="{{ route('servers.index', ['group' => 'none']) }}"
+               class="rounded-lg border px-2.5 py-1 text-[11px] transition-colors {{ ($groupFilter ?? null) === 'none' ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200' }}">
+                Ungrouped
+            </a>
+            @foreach($serverGroups as $group)
+                <a href="{{ route('servers.index', ['group' => $group->id]) }}"
+                   class="rounded-lg border px-2.5 py-1 text-[11px] transition-colors {{ (string) ($groupFilter ?? '') === (string) $group->id ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200' }}">
+                    {{ $group->name }}
+                    <span class="text-slate-600">{{ $group->servers_count }}</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
+
+    @if($canManageGroups ?? false)
+        <details class="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+            <summary class="cursor-pointer text-xs font-medium text-slate-300 select-none">Manage groups</summary>
+            <div class="mt-3 space-y-3">
+                <form method="POST" action="{{ route('server-groups.store') }}" class="flex flex-wrap items-end gap-2">
+                    @csrf
+                    <div class="min-w-[12rem] flex-1 space-y-1">
+                        <label for="new_group_name" class="block text-[11px] text-slate-500">New group</label>
+                        <input id="new_group_name" name="name" type="text" required maxlength="80"
+                               placeholder="e.g. Production"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                    </div>
+                    <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                        Create
+                    </button>
+                </form>
+                @error('name')
+                    <p class="text-xs text-red-400">{{ $message }}</p>
+                @enderror
+
+                @forelse($serverGroups as $group)
+                    <div class="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+                        <form method="POST" action="{{ route('server-groups.update', $group) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[14rem]">
+                            @csrf
+                            @method('PUT')
+                            <input name="name" type="text" value="{{ $group->name }}" required maxlength="80"
+                                   class="min-w-[10rem] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                            <button type="submit" class="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-400 hover:text-slate-200 transition-colors">
+                                Rename
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('server-groups.destroy', $group) }}"
+                              onsubmit="return confirm('Delete group {{ $group->name }}? Servers stay; they become ungrouped.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="rounded-lg border border-red-500/30 px-2.5 py-1 text-[11px] text-red-400 hover:border-red-500/60 transition-colors">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="text-[11px] text-slate-600">No groups yet. Create one above, or type a name when adding a server.</p>
+                @endforelse
+            </div>
+        </details>
+    @endif
+
     @if ($servers->isEmpty())
         @include('partials.empty-state', [
-            'title' => 'No servers yet',
-            'description' => 'Connect a Linux VPS over SSH. Keys stay encrypted at rest.',
+            'title' => empty($groupFilter) ? 'No servers yet' : 'No servers in this group',
+            'description' => empty($groupFilter)
+                ? 'Connect a Linux VPS over SSH. Keys stay encrypted at rest.'
+                : 'Try another group filter, or assign servers from Edit.',
             'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01',
-            'ctaHref' => route('servers.create'),
-            'ctaLabel' => 'Connect your first VPS',
-            'secondaryHref' => route('vps'),
-            'secondaryLabel' => 'Compare VPS providers →',
+            'ctaHref' => empty($groupFilter) ? route('servers.create') : route('servers.index'),
+            'ctaLabel' => empty($groupFilter) ? 'Connect your first VPS' : 'Show all servers',
+            'secondaryHref' => empty($groupFilter) ? route('vps') : null,
+            'secondaryLabel' => empty($groupFilter) ? 'Compare VPS providers →' : null,
         ])
     @else
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
@@ -44,6 +113,7 @@
                 <thead>
                     <tr class="border-b border-slate-800 text-xs text-slate-500">
                         <th class="px-5 py-3 text-left font-medium">Name</th>
+                        <th class="px-5 py-3 text-left font-medium">Group</th>
                         <th class="px-5 py-3 text-left font-medium">Host</th>
                         <th class="px-5 py-3 text-left font-medium">User</th>
                         <th class="px-5 py-3 text-left font-medium">Port</th>
@@ -57,6 +127,9 @@
                             <a href="{{ route('servers.show', $server) }}" class="text-slate-100 hover:text-emerald-300 transition-colors">
                                 {{ $server->name }}
                             </a>
+                        </td>
+                        <td class="px-5 py-3 text-xs text-slate-400">
+                            {{ $server->group?->name ?? '—' }}
                         </td>
                         <td class="px-5 py-3 font-mono text-xs text-slate-300">{{ $server->host }}</td>
                         <td class="px-5 py-3 font-mono text-xs text-slate-400">{{ $server->ssh_user }}</td>

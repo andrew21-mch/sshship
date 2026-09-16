@@ -16,11 +16,14 @@ class ServerUnreachableAlertThrottleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_unreachable_requires_three_failures_then_cools_down_for_an_hour(): void
+    public function test_unreachable_requires_three_failures_then_cools_down(): void
     {
         Mail::fake();
 
-        $user = User::factory()->create(['email' => 'ops@example.com']);
+        $user = User::factory()->create([
+            'email' => 'ops@example.com',
+            'unreachable_alert_cooldown_minutes' => 360,
+        ]);
         $server = Server::query()->create([
             'user_id' => $user->id,
             'team_id' => null,
@@ -58,8 +61,15 @@ class ServerUnreachableAlertThrottleTest extends TestCase
         Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
         Mail::assertSent(SimpleAlertMail::class, 1);
 
+        // Still inside 6h cooldown
         $server->forceFill([
             'unreachable_notified_at' => now()->subMinutes(61),
+        ])->save();
+        Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
+        Mail::assertSent(SimpleAlertMail::class, 1);
+
+        $server->forceFill([
+            'unreachable_notified_at' => now()->subMinutes(361),
         ])->save();
 
         Artisan::call('servers:collect-metrics', ['--server' => $server->id]);

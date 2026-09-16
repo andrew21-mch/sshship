@@ -20,9 +20,15 @@ class ServerService
             $knownHosts = $t !== '' ? $t : null;
         }
 
+        $groupId = null;
+        if (array_key_exists('server_group_id', $data) || array_key_exists('server_group_name', $data)) {
+            $groupId = app(ServerGroupService::class)->resolveGroupId($user, $data);
+        }
+
         return Server::query()->create([
             'user_id' => $user->id,
             'team_id' => $user->current_team_id,
+            'server_group_id' => $groupId,
             'name' => $data['name'],
             'host' => $data['host'],
             'port' => $data['port'] ?? 22,
@@ -46,6 +52,16 @@ class ServerService
         if (array_key_exists('ssh_known_hosts', $data)) {
             $kh = $data['ssh_known_hosts'];
             $server->ssh_known_hosts = is_string($kh) && trim($kh) !== '' ? trim($kh) : null;
+        }
+        if (array_key_exists('server_group_id', $data) || array_key_exists('server_group_name', $data)) {
+            $owner = $server->user ?? User::query()->find($server->user_id);
+            if ($owner) {
+                $server->server_group_id = app(ServerGroupService::class)->resolveGroupId(
+                    $owner,
+                    $data,
+                    $server->team_id,
+                );
+            }
         }
         if (array_key_exists('infra_ignore_docker', $data) || array_key_exists('infra_ignore_systemd', $data)) {
             $ignore = is_array($server->infra_health_ignore) ? $server->infra_health_ignore : [];

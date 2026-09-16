@@ -62,6 +62,8 @@
                 @enderror
             </div>
 
+            @include('partials.server-group-fields', ['serverGroups' => $serverGroups ?? collect()])
+
             <div class="grid md:grid-cols-3 gap-4">
                 <div class="md:col-span-2 space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="host">Host / IP</label>

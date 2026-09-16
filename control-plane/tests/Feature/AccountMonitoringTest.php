@@ -117,24 +117,33 @@ class AccountMonitoringTest extends TestCase
             'email' => 'account@example.com',
             'infra_email_digest_minutes' => 30,
             'infra_email_enabled' => true,
+            'alert_channel_email' => true,
         ]);
 
         $this->actingAs($user)
             ->put(route('monitoring.alert-email'), [
                 'alert_email' => 'ops@example.com',
                 'infra_email_digest_minutes' => 120,
-                'infra_email_enabled' => '1',
-                'infra_email_enabled_present' => '1',
+                'unreachable_alert_cooldown_minutes' => 720,
+                'alert_channel_email' => '0',
+                'alert_channel_slack' => '1',
+                'alert_channel_discord' => '0',
+                'alert_channels_present' => '1',
+                'alert_slack_webhook' => 'https://hooks.slack.com/services/T00/B00/XXXXXXXX',
             ])
             ->assertRedirect();
 
         $user->refresh();
         $this->assertSame('ops@example.com', $user->alert_email);
         $this->assertSame(120, $user->infra_email_digest_minutes);
-        $this->assertTrue((bool) $user->infra_email_enabled);
+        $this->assertSame(720, $user->unreachable_alert_cooldown_minutes);
+        $this->assertFalse((bool) $user->alert_channel_email);
+        $this->assertFalse((bool) $user->infra_email_enabled);
+        $this->assertTrue((bool) $user->alert_channel_slack);
+        $this->assertSame('https://hooks.slack.com/services/T00/B00/XXXXXXXX', $user->alert_slack_webhook);
     }
 
-    public function test_monitoring_page_shows_digest_interval_control(): void
+    public function test_monitoring_page_shows_alert_delivery_setup(): void
     {
         $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
         $this->makeServer($user, 'Alpha');
@@ -142,8 +151,10 @@ class AccountMonitoringTest extends TestCase
         $this->actingAs($user)
             ->get(route('monitoring.index'))
             ->assertOk()
-            ->assertSee('Summary every')
-            ->assertSee('infra_email_digest_minutes', false);
+            ->assertSee('Alert delivery')
+            ->assertSee('Unreachable reminder every')
+            ->assertSee('Slack webhook URL')
+            ->assertSee('Discord webhook URL');
     }
 
     private function makeServer(User $user, string $name): Server

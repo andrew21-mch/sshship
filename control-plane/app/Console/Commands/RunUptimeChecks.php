@@ -204,7 +204,8 @@ class RunUptimeChecks extends Command
 
         InAppNotification::notify($owner->id, $type, $title, $plain, $link);
 
-        if ($owner->alertEmail()) {
+        $channels = app(\App\Services\AlertChannels::class);
+        if ($channels->wantsEmail($owner)) {
             if ($down) {
                 $digest->sendCritical($owner, $prefix.$title, $title, $plain, $link);
             } else {
@@ -212,23 +213,22 @@ class RunUptimeChecks extends Command
             }
         }
 
-        $slackUrl = $check->project?->notify_slack_url
-            ?: $check->server?->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
-        if (is_string($slackUrl) && $slackUrl !== '') {
-            try {
-                Http::timeout(5)->post($slackUrl, ['text' => "{$prefix}{$title}\n{$plain}"]);
-            } catch (\Throwable $e) {
-                Log::warning("Uptime Slack notify failed for check #{$check->id}: {$e->getMessage()}");
+        $server = $check->server;
+        $channels->notifyChat($owner, "{$prefix}{$title}\n{$plain}", $server, "uptime.{$check->id}");
+
+        // Legacy project webhooks when account chat channels are off
+        if (! $channels->wantsSlack($owner, $server)) {
+            $slackUrl = $check->project?->notify_slack_url
+                ?: $check->server?->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
+            if (is_string($slackUrl) && $slackUrl !== '') {
+                $channels->postSlack($slackUrl, "{$prefix}{$title}\n{$plain}", "uptime.{$check->id}");
             }
         }
-
-        $discordUrl = $check->project?->notify_discord_url
-            ?: $check->server?->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
-        if (is_string($discordUrl) && $discordUrl !== '') {
-            try {
-                Http::timeout(5)->post($discordUrl, ['content' => "{$prefix}{$title}\n{$plain}"]);
-            } catch (\Throwable $e) {
-                Log::warning("Uptime Discord notify failed for check #{$check->id}: {$e->getMessage()}");
+        if (! $channels->wantsDiscord($owner, $server)) {
+            $discordUrl = $check->project?->notify_discord_url
+                ?: $check->server?->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
+            if (is_string($discordUrl) && $discordUrl !== '') {
+                $channels->postDiscord($discordUrl, "{$prefix}{$title}\n{$plain}", "uptime.{$check->id}");
             }
         }
 

@@ -105,7 +105,7 @@ class CheckProjectHealth extends Command
             $link
         );
 
-        if ($owner->alertEmail()) {
+        if (app(\App\Services\AlertChannels::class)->wantsEmail($owner)) {
             if ($down) {
                 $digest->sendCritical($owner, '🚨 '.$title, $title, $plain, $link);
             } else {
@@ -113,17 +113,14 @@ class CheckProjectHealth extends Command
             }
         }
 
-        if ($project->notify_slack_url) {
-            try {
-                Http::timeout(5)->post($project->notify_slack_url, ['text' => ($down ? '🚨 ' : '✅ ').$title."\n".$plain]);
-            } catch (\Throwable) {
-            }
+        $channels = app(\App\Services\AlertChannels::class);
+        $channels->notifyChat($owner, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, $project->server, "health.{$project->id}");
+
+        if (! $channels->wantsSlack($owner) && $project->notify_slack_url) {
+            $channels->postSlack($project->notify_slack_url, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, "health.{$project->id}");
         }
-        if ($project->notify_discord_url) {
-            try {
-                Http::timeout(5)->post($project->notify_discord_url, ['content' => ($down ? '🚨 ' : '✅ ').$title."\n".$plain]);
-            } catch (\Throwable) {
-            }
+        if (! $channels->wantsDiscord($owner) && $project->notify_discord_url) {
+            $channels->postDiscord($project->notify_discord_url, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, "health.{$project->id}");
         }
     }
 }

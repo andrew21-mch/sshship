@@ -38,59 +38,132 @@
         </div>
     @endif
 
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-            <h1 class="text-xl font-semibold text-slate-50">Monitoring</h1>
-            <p class="mt-1 text-sm text-slate-400">
-                Defaults for every server. Use Setup for per-server watches without leaving this page.
-            </p>
+    <div>
+        <h1 class="text-xl font-semibold text-slate-50">Monitoring</h1>
+        <p class="mt-1 text-sm text-slate-400">
+            Account-wide alert delivery for every server. Use Setup on a row for watches — not for how you get notified.
+        </p>
+    </div>
+
+    <form method="POST" action="{{ route('monitoring.alert-email') }}"
+          class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5 space-y-4">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="alert_channels_present" value="1">
+
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-100">Alert delivery</h2>
+                <p class="mt-0.5 text-[11px] text-slate-500">One setup for all servers — email, Slack, Discord. In-app bell is always on.</p>
+            </div>
+            <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors shrink-0">
+                Save delivery settings
+            </button>
         </div>
 
-        <form method="POST" action="{{ route('monitoring.alert-email') }}"
-              class="w-full max-w-xl rounded-xl border border-slate-800 bg-slate-900/50 p-3 sm:p-4 space-y-3 shrink-0">
-            @csrf
-            @method('PUT')
-            <input type="hidden" name="infra_email_enabled_present" value="1">
-            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-                <div class="flex-1 min-w-0 space-y-1">
-                    <label for="alert_email" class="block text-[11px] font-medium text-slate-400">Alert email</label>
-                    <input id="alert_email" name="alert_email" type="email"
-                           value="{{ old('alert_email', $user->alert_email) }}"
-                           placeholder="{{ $user->email }}"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
-                </div>
-                <div class="w-full sm:w-40 space-y-1">
-                    <label for="infra_email_digest_minutes" class="block text-[11px] font-medium text-slate-400">Summary every</label>
-                    <select id="infra_email_digest_minutes" name="infra_email_digest_minutes"
-                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
-                        @php
-                            $digestMins = (int) old('infra_email_digest_minutes', $user->infra_email_digest_minutes ?? 30);
-                            $digestOptions = [15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour', 120 => '2 hours', 240 => '4 hours', 720 => '12 hours'];
-                            if (! array_key_exists($digestMins, $digestOptions) && $digestMins >= 5) {
-                                $digestOptions[$digestMins] = $digestMins.' minutes';
-                                ksort($digestOptions);
-                            }
-                        @endphp
-                        @foreach($digestOptions as $mins => $label)
-                            <option value="{{ $mins }}" @selected($digestMins === $mins)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors shrink-0">
-                    Save
-                </button>
-            </div>
-            <label class="flex items-start gap-2 cursor-pointer">
-                <input type="checkbox" name="infra_email_enabled" value="1"
-                       @checked(old('infra_email_enabled', $user->infra_email_enabled ?? true))
+        <div class="grid gap-3 sm:grid-cols-3">
+            <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="alert_channel_email" value="1"
+                       @checked(old('alert_channel_email', $user->alert_channel_email ?? $user->infra_email_enabled ?? true))
                        class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
-                <span class="text-[11px] text-slate-500 leading-snug">
-                    Batch host / Docker / PM2 / recovery alerts into one email for the whole account.
-                    Unreachable servers and downtime still email immediately.
+                <span>
+                    <span class="block text-xs font-medium text-slate-200">Email</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">Summaries + downtime mail</span>
                 </span>
             </label>
-        </form>
-    </div>
+            <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="alert_channel_slack" value="1"
+                       @checked(old('alert_channel_slack', $user->alert_channel_slack ?? false))
+                       class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                <span>
+                    <span class="block text-xs font-medium text-slate-200">Slack</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">Incoming webhook for all servers</span>
+                </span>
+            </label>
+            <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="alert_channel_discord" value="1"
+                       @checked(old('alert_channel_discord', $user->alert_channel_discord ?? false))
+                       class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                <span>
+                    <span class="block text-xs font-medium text-slate-200">Discord</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">Webhook for all servers</span>
+                </span>
+            </label>
+        </div>
+
+        <div class="grid gap-3 lg:grid-cols-2">
+            <div class="space-y-1">
+                <label for="alert_email" class="block text-[11px] font-medium text-slate-400">Alert email</label>
+                <input id="alert_email" name="alert_email" type="email"
+                       value="{{ old('alert_email', $user->alert_email) }}"
+                       placeholder="{{ $user->email }}"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+            </div>
+            <div class="space-y-1">
+                <label for="infra_email_digest_minutes" class="block text-[11px] font-medium text-slate-400">Email summary every</label>
+                <select id="infra_email_digest_minutes" name="infra_email_digest_minutes"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                    @php
+                        $digestMins = (int) old('infra_email_digest_minutes', $user->infra_email_digest_minutes ?? 30);
+                        $digestOptions = [15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour', 120 => '2 hours', 240 => '4 hours', 720 => '12 hours'];
+                        if (! array_key_exists($digestMins, $digestOptions) && $digestMins >= 5) {
+                            $digestOptions[$digestMins] = $digestMins.' minutes';
+                            ksort($digestOptions);
+                        }
+                    @endphp
+                    @foreach($digestOptions as $mins => $label)
+                        <option value="{{ $mins }}" @selected($digestMins === $mins)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="space-y-1 lg:col-span-2">
+                <label for="unreachable_alert_cooldown_minutes" class="block text-[11px] font-medium text-slate-400">Unreachable reminder every</label>
+                <select id="unreachable_alert_cooldown_minutes" name="unreachable_alert_cooldown_minutes"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                    @php
+                        $unreachableMins = (int) old('unreachable_alert_cooldown_minutes', $user->unreachable_alert_cooldown_minutes ?? 360);
+                        $unreachableOptions = [
+                            60 => '1 hour',
+                            120 => '2 hours',
+                            240 => '4 hours',
+                            360 => '6 hours',
+                            720 => '12 hours',
+                            1440 => '24 hours',
+                        ];
+                        if (! array_key_exists($unreachableMins, $unreachableOptions) && $unreachableMins >= 60) {
+                            $unreachableOptions[$unreachableMins] = $unreachableMins.' minutes';
+                            ksort($unreachableOptions);
+                        }
+                    @endphp
+                    @foreach($unreachableOptions as $mins => $label)
+                        <option value="{{ $mins }}" @selected($unreachableMins === $mins)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <p class="text-[11px] text-slate-600">First alert still fires after a few failed collects. This only spaces follow-up reminders while the host stays down.</p>
+            </div>
+            <div class="space-y-1">
+                <label for="alert_slack_webhook" class="block text-[11px] font-medium text-slate-400">Slack webhook URL</label>
+                <input id="alert_slack_webhook" name="alert_slack_webhook" type="url"
+                       value="{{ old('alert_slack_webhook', $user->alert_slack_webhook) }}"
+                       placeholder="https://hooks.slack.com/services/…"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
+                @error('alert_slack_webhook')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
+            </div>
+            <div class="space-y-1">
+                <label for="alert_discord_webhook" class="block text-[11px] font-medium text-slate-400">Discord webhook URL</label>
+                <input id="alert_discord_webhook" name="alert_discord_webhook" type="url"
+                       value="{{ old('alert_discord_webhook', $user->alert_discord_webhook) }}"
+                       placeholder="https://discord.com/api/webhooks/…"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
+                @error('alert_discord_webhook')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
+            </div>
+        </div>
+
+        <p class="text-[11px] text-slate-600">
+            Tip: turn <span class="text-slate-400">Email</span> off and use Slack/Discord to stay under mail limits.
+            Unreachable / downtime still use your enabled channels for the first alert, then follow the reminder interval above.
+        </p>
+    </form>
 
     @if(! $canAlerts)
         @include('partials.plan-gate', [
@@ -100,13 +173,33 @@
         ])
     @elseif($servers->isEmpty())
         @include('partials.empty-state', [
-            'title' => 'No servers yet',
-            'description' => 'Connect a server, then turn on monitoring from here.',
+            'title' => empty($groupFilter) ? 'No servers yet' : 'No servers in this group',
+            'description' => empty($groupFilter)
+                ? 'Connect a server, then turn on monitoring from here.'
+                : 'Try another group filter from Servers, or clear the filter.',
             'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2',
-            'ctaHref' => route('servers.index'),
-            'ctaLabel' => 'Servers',
+            'ctaHref' => empty($groupFilter) ? route('servers.index') : route('monitoring.index'),
+            'ctaLabel' => empty($groupFilter) ? 'Servers' : 'Show all',
         ])
     @else
+        @if(($serverGroups ?? collect())->isNotEmpty())
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('monitoring.index') }}"
+                   class="rounded-lg border px-2.5 py-1 text-[11px] transition-colors {{ empty($groupFilter) ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200' }}">
+                    All
+                </a>
+                <a href="{{ route('monitoring.index', ['group' => 'none']) }}"
+                   class="rounded-lg border px-2.5 py-1 text-[11px] transition-colors {{ ($groupFilter ?? null) === 'none' ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200' }}">
+                    Ungrouped
+                </a>
+                @foreach($serverGroups as $group)
+                    <a href="{{ route('monitoring.index', ['group' => $group->id]) }}"
+                       class="rounded-lg border px-2.5 py-1 text-[11px] transition-colors {{ (string) ($groupFilter ?? '') === (string) $group->id ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200' }}">
+                        {{ $group->name }}
+                    </a>
+                @endforeach
+            </div>
+        @endif
         <form method="POST" action="{{ route('monitoring.apply') }}" id="monitoring-bulk-form">
             @csrf
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
@@ -121,6 +214,7 @@
                             </th>
                             @endif
                             <th class="px-5 py-3 text-left font-medium">Server</th>
+                            <th class="px-5 py-3 text-left font-medium">Group</th>
                             <th class="px-5 py-3 text-left font-medium min-w-[14rem]">Metrics</th>
                             <th class="px-5 py-3 text-left font-medium">Host alerts</th>
                             <th class="px-5 py-3 text-left font-medium">Uptime</th>
@@ -143,6 +237,9 @@
                                         {{ $server->name }}
                                     </a>
                                     <div class="font-mono text-[11px] text-slate-500 mt-0.5">{{ $server->host }}</div>
+                                </td>
+                                <td class="px-5 py-3 text-xs text-slate-400">
+                                    {{ $server->group?->name ?? '—' }}
                                 </td>
                                 <td class="px-5 py-3">
                                     @if(! $row['has_metrics'])

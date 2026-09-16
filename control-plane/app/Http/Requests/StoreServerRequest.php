@@ -24,6 +24,8 @@ class StoreServerRequest extends FormRequest
             'ssh_user' => ['required', 'string', 'max:255'],
             'ssh_private_key' => ['required', 'string', new SshPrivateKey],
             'ssh_known_hosts' => ['sometimes', 'nullable', 'string', 'max:65535'],
+            'server_group_id' => ['sometimes', 'nullable'],
+            'server_group_name' => ['sometimes', 'nullable', 'string', 'max:80'],
         ];
     }
 }

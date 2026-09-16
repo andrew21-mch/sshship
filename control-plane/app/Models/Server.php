@@ -13,6 +13,7 @@ class Server extends Model
 {
     protected $fillable = [
         'user_id', 'team_id',
+        'server_group_id',
         'public_id',
         'name', 'host', 'port', 'ssh_user', 'ssh_private_key', 'ssh_known_hosts',
         'maintenance_until',
@@ -76,6 +77,11 @@ class Server extends Model
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(ServerGroup::class, 'server_group_id');
     }
 
     public function projects(): HasMany

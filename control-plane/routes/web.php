@@ -15,6 +15,7 @@ use App\Http\Controllers\Dashboard\ProfileWebController;
 use App\Http\Controllers\Dashboard\ProjectComplianceController;
 use App\Http\Controllers\Dashboard\ProjectWebController;
 use App\Http\Controllers\Dashboard\ServerWebController;
+use App\Http\Controllers\Dashboard\ServerGroupWebController;
 use App\Http\Controllers\Dashboard\TeamWebController;
 use App\Http\Controllers\Dashboard\CronJobController;
 use App\Http\Controllers\Dashboard\DatabaseBackupController;
@@ -179,6 +180,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('servers/{server}/collect-metrics', [ServerWebController::class, 'collectMetrics'])->name('servers.collect-metrics')->middleware('plan:metrics');
     Route::get('servers/{server}/metrics.json',     [ServerWebController::class, 'metricsJson'])->name('servers.metrics-json')->middleware('plan:metrics');
     Route::resource('servers', ServerWebController::class);
+
+    Route::post('server-groups', [ServerGroupWebController::class, 'store'])->name('server-groups.store');
+    Route::put('server-groups/{server_group}', [ServerGroupWebController::class, 'update'])->name('server-groups.update');
+    Route::delete('server-groups/{server_group}', [ServerGroupWebController::class, 'destroy'])->name('server-groups.destroy');
 
     // Status pages (monitoring)
     Route::middleware('plan:status_pages')->group(function () {
