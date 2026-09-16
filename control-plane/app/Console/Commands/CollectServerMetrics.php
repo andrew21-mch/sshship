@@ -176,8 +176,8 @@ BASH;
      * Critical alert when SSH/metrics collection fails (server unreachable / can't be reached).
      *
      * Requires several consecutive failures before the first email, then at most once per
-     * the owner's cooldown window while still down. Throttle is stored on the server row so
-     * it works even if cache is array/ephemeral across scheduler runs.
+     * the owner's cooldown window while still down. Streak + notify claim are atomic so
+     * overlapping collectors cannot spam a mail every minute.
      */
     private function alertServerUnreachable(Server $server, string $reason, AlertEmailDigest $digest): void
     {
@@ -193,8 +193,10 @@ BASH;
         $failThreshold = 3;
         $cooldownMinutes = max(60, min(10080, (int) ($owner->unreachable_alert_cooldown_minutes ?? 360)));
 
-        $streak = (int) $server->metrics_fail_streak + 1;
-        $server->forceFill(['metrics_fail_streak' => $streak])->save();
+        // Atomic streak bump (avoids stale in-memory counters across overlapping runs).
+        Server::query()->whereKey($server->id)->increment('metrics_fail_streak');
+        $server->refresh();
+        $streak = (int) $server->metrics_fail_streak;
 
         if ($streak < $failThreshold) {
             $this->line("  [skip] #{$server->id} unreachable streak {$streak}/{$failThreshold} — not notifying yet");
@@ -202,18 +204,26 @@ BASH;
             return;
         }
 
-        $lastNotified = $server->unreachable_notified_at;
-        if ($lastNotified && $lastNotified->gt(now()->subMinutes($cooldownMinutes))) {
-            $this->line('  [skip] #'.$server->id.' unreachable cooldown active (notified '.$lastNotified->diffForHumans().')');
+        // Atomic claim: only one process may send inside the cooldown window.
+        $claimed = Server::query()
+            ->whereKey($server->id)
+            ->where(function ($q) use ($cooldownMinutes) {
+                $q->whereNull('unreachable_notified_at')
+                    ->orWhere('unreachable_notified_at', '<=', now()->subMinutes($cooldownMinutes));
+            })
+            ->update(['unreachable_notified_at' => now()]);
+
+        if ($claimed === 0) {
+            $this->line('  [skip] #'.$server->id.' unreachable cooldown active — not notifying again yet');
 
             return;
         }
 
+        $server->unreachable_notified_at = now();
+
         // Keep legacy cache keys in sync for any UI that still reads them.
         Cache::put("server:unreachable:notify:{$server->id}", true, now()->addMinutes($cooldownMinutes));
         Cache::put("server:unreachable:{$server->id}", true, now()->addHours(6));
-
-        $server->forceFill(['unreachable_notified_at' => now()])->save();
 
         $reminderLabel = $this->unreachableCooldownLabel($cooldownMinutes);
         $title = "Critical: {$server->name} unreachable";

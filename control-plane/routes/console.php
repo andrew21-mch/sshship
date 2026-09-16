@@ -8,10 +8,10 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('projects:health-check')->everyFiveMinutes();
-Schedule::command('uptime:check')->everyMinute();
-Schedule::command('servers:collect-metrics')->everyMinute();
-Schedule::command('logs:scan-alerts')->everyFiveMinutes();
+Schedule::command('projects:health-check')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('uptime:check')->everyMinute()->withoutOverlapping(5);
+Schedule::command('servers:collect-metrics')->everyMinute()->withoutOverlapping(10);
+Schedule::command('logs:scan-alerts')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('servers:metrics-rollup')->hourly();
 Schedule::command('reports:weekly')->weeklyOn(1, '08:00');
 Schedule::command('cron-jobs:run')->everyMinute();

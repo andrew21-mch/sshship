@@ -76,6 +76,46 @@ class ServerUnreachableAlertThrottleTest extends TestCase
         Mail::assertSent(SimpleAlertMail::class, 2);
     }
 
+    public function test_overlapping_unreachable_claims_only_send_one_email(): void
+    {
+        Mail::fake();
+
+        $user = User::factory()->create([
+            'email' => 'ops@example.com',
+            'unreachable_alert_cooldown_minutes' => 360,
+        ]);
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'prod',
+            'host' => '192.0.2.50',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'FAKEKEY',
+            'metrics_fail_streak' => 5,
+            'unreachable_notified_at' => null,
+        ]);
+
+        App::bind(ExecutorClient::class, function () {
+            return new class extends ExecutorClient {
+                public function __construct() {}
+
+                public function exec(array $sshPayload, string $script, int $timeoutSeconds = 60): array
+                {
+                    return ['ok' => false, 'message' => 'i/o timeout', 'output' => ''];
+                }
+            };
+        });
+
+        // Two back-to-back collects simulate overlapping schedulers racing the same down host.
+        Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
+        Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
+
+        Mail::assertSent(SimpleAlertMail::class, 1);
+        $server->refresh();
+        $this->assertNotNull($server->unreachable_notified_at);
+    }
+
     public function test_successful_collect_resets_unreachable_streak(): void
     {
         Mail::fake();
