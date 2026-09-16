@@ -44,6 +44,7 @@ class AlertEmailDigest
         }
 
         $this->pending[$userId]['items'][] = [
+            'email' => $email,
             'server' => $serverName,
             'kind' => $kind,
             'lines' => $lines,
@@ -56,12 +57,14 @@ class AlertEmailDigest
         string $title,
         string $body,
         ?string $link = null,
+        ?\App\Models\Server $server = null,
     ): void {
-        if (! app(AlertChannels::class)->wantsEmail($user)) {
+        $channels = app(AlertChannels::class);
+        if (! $channels->wantsEmail($user, $server)) {
             return;
         }
 
-        $to = $user->alertEmail();
+        $to = $channels->alertEmail($user, $server);
         if (! $to) {
             return;
         }
@@ -101,14 +104,31 @@ class AlertEmailDigest
                 $this->clearUserPending($userId);
                 continue;
             }
-            if (! app(AlertChannels::class)->wantsEmail($user)) {
+
+            $items = $merged['items'] ?? [];
+            if ($items === []) {
                 $this->clearUserPending($userId);
                 continue;
             }
 
-            $email = $user->alertEmail() ?: (string) ($merged['email'] ?? '');
-            $items = $merged['items'] ?? [];
-            if ($email === '' || $items === []) {
+            // Group digest lines by destination email (account default and/or per-group overrides).
+            $byEmail = [];
+            foreach ($items as $item) {
+                $email = trim((string) ($item['email'] ?? ''));
+                if ($email === '') {
+                    $email = (string) ($merged['email'] ?? '');
+                }
+                if ($email === '') {
+                    $email = (string) ($user->alertEmail() ?? '');
+                }
+                if ($email === '') {
+                    continue;
+                }
+                unset($item['email']);
+                $byEmail[$email][] = $item;
+            }
+
+            if ($byEmail === []) {
                 $this->clearUserPending($userId);
                 continue;
             }
@@ -119,8 +139,7 @@ class AlertEmailDigest
             if (is_string($last) && $last !== '') {
                 try {
                     if (Carbon::parse($last)->diffInMinutes(now()) < $minMinutes) {
-                        // Keep pending for the next flush window.
-                        $this->writeCachePending($userId, $email, $items);
+                        $this->writeCachePending($userId, (string) ($merged['email'] ?? ''), $items);
                         unset($this->pending[$userId]);
                         continue;
                     }
@@ -129,21 +148,37 @@ class AlertEmailDigest
                 }
             }
 
-            try {
-                Mail::to($email)->send(new InfraDigestMail(
-                    now()->toDateTimeString(),
-                    $this->collapseItems($items),
-                    $user->name ?? null,
-                ));
+            $sentAny = false;
+            $failed = [];
+            foreach ($byEmail as $email => $emailItems) {
+                try {
+                    Mail::to($email)->send(new InfraDigestMail(
+                        now()->toDateTimeString(),
+                        $this->collapseItems($emailItems),
+                        $user->name ?? null,
+                    ));
+                    $sentAny = true;
+                } catch (\Throwable $e) {
+                    Log::warning('Alert digest email failed', [
+                        'user_id' => $userId,
+                        'email' => $email,
+                        'error' => $e->getMessage(),
+                    ]);
+                    foreach ($emailItems as $item) {
+                        $item['email'] = $email;
+                        $failed[] = $item;
+                    }
+                }
+            }
+
+            if ($sentAny) {
                 Cache::forever($throttleKey, now()->toIso8601String());
+            }
+
+            if ($failed !== []) {
+                $this->writeCachePending($userId, (string) array_key_first($byEmail), $failed);
+            } else {
                 $this->clearUserPending($userId);
-            } catch (\Throwable $e) {
-                Log::warning('Alert digest email failed', [
-                    'user_id' => $userId,
-                    'email' => $email,
-                    'error' => $e->getMessage(),
-                ]);
-                $this->writeCachePending($userId, $email, $items);
             }
         }
 
@@ -183,7 +218,7 @@ class AlertEmailDigest
     }
 
     /**
-     * @return array{email: string, items: list<array{server: string, kind: string, lines: list<string>}>}|null
+     * @return array{email: string, items: list<array{email?: string, server: string, kind: string, lines: list<string>}>}|null
      */
     private function mergePendingForUser(int $userId): ?array
     {
@@ -204,7 +239,7 @@ class AlertEmailDigest
             }
         }
 
-        if ($email === '' || $items === []) {
+        if ($items === []) {
             return null;
         }
 

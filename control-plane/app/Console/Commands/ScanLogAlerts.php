@@ -21,7 +21,7 @@ class ScanLogAlerts extends Command
         /** @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\LogAlertRule> $rules */
         $rules = LogAlertRule::query()
             ->where('enabled', true)
-            ->with(['server', 'user'])
+            ->with(['server.group', 'user'])
             ->get();
 
         foreach ($rules as $rule) {
@@ -65,18 +65,18 @@ class ScanLogAlerts extends Command
             InAppNotification::notify($user->id, 'alert', $title, $plain, $link);
 
             $channels = app(\App\Services\AlertChannels::class);
-            if ($rule->notify_email && $channels->wantsEmail($user)) {
-                $digest->queue($user->id, $user->alertEmail(), $server->name, 'log', [$plain]);
+            if ($rule->notify_email && $channels->wantsEmail($user, $server)) {
+                $digest->queue($user->id, (string) $channels->alertEmail($user, $server), $server->name, 'log', [$plain]);
             }
             $channels->notifyChat($user, "⚠ {$title}\n{$plain}\n{$link}", $server, "log_alert.{$rule->id}");
 
-            if ($rule->notify_slack && ! $channels->wantsSlack($user)) {
+            if ($rule->notify_slack && ! $channels->wantsSlack($user, $server)) {
                 $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
                 if ($slackUrl) {
                     $channels->postSlack($slackUrl, "⚠ {$title}\n{$body}\n{$link}", "log_alert.{$rule->id}");
                 }
             }
-            if ($rule->notify_discord && ! $channels->wantsDiscord($user)) {
+            if ($rule->notify_discord && ! $channels->wantsDiscord($user, $server)) {
                 $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
                 if ($discordUrl) {
                     $channels->postDiscord($discordUrl, "⚠ {$title}\n{$body}\n{$link}", "log_alert.{$rule->id}");

@@ -85,7 +85,7 @@ BASH;
 
     public function handle(ExecutorClient $client, NotificationService $notifications, AlertEmailDigest $digest): int
     {
-        $query = Server::query()->with('alertRules');
+        $query = Server::query()->with(['alertRules', 'group', 'user']);
         if ($id = $this->option('server')) {
             $query->where('id', $id);
         }
@@ -245,6 +245,7 @@ BASH;
             $title,
             $plain,
             url("/servers/{$server->id}"),
+            $server,
         );
 
         app(AlertChannels::class)->notifyChat(
@@ -323,10 +324,10 @@ BASH;
                         );
                     }
 
-                    if ($rule->notify_email && $owner && app(AlertChannels::class)->wantsEmail($owner)) {
+                    if ($rule->notify_email && $owner && app(AlertChannels::class)->wantsEmail($owner, $server)) {
                         $digest->queue(
                             $owner->id,
-                            $owner->alertEmail(),
+                            (string) app(AlertChannels::class)->alertEmail($owner, $server),
                             $server->name,
                             'recovery',
                             [$plain],
@@ -342,7 +343,7 @@ BASH;
                     }
                     if ($rule->notify_slack) {
                         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
-                        if ($slackUrl && ! app(AlertChannels::class)->wantsSlack($owner)) {
+                        if ($slackUrl && ! app(AlertChannels::class)->wantsSlack($owner, $server)) {
                             try {
                                 Http::timeout(5)->post($slackUrl, ['text' => $subject."\n".$plain]);
                             } catch (\Throwable $e) {
@@ -352,7 +353,7 @@ BASH;
                     }
                     if ($rule->notify_discord) {
                         $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
-                        if ($discordUrl && ! app(AlertChannels::class)->wantsDiscord($owner)) {
+                        if ($discordUrl && ! app(AlertChannels::class)->wantsDiscord($owner, $server)) {
                             try {
                                 Http::timeout(5)->post($discordUrl, ['content' => $subject."\n".$plain]);
                             } catch (\Throwable $e) {
@@ -400,14 +401,14 @@ BASH;
                 );
             }
 
-            if ($rule->notify_email && $owner && app(AlertChannels::class)->wantsEmail($owner)) {
+            if ($rule->notify_email && $owner && app(AlertChannels::class)->wantsEmail($owner, $server)) {
                 $plain = trim(str_replace(['**', '`'], '', $body));
                 // Host CPU/RAM/disk join the account digest so multi-server
                 // accounts are not flooded with one email per server.
                 // Unreachable / uptime / health downs stay immediate via sendCritical elsewhere.
                 $digest->queue(
                     $owner->id,
-                    $owner->alertEmail(),
+                    (string) app(AlertChannels::class)->alertEmail($owner, $server),
                     $server->name,
                     $isCritical ? 'critical_metric' : 'metric',
                     [$plain],
@@ -424,7 +425,7 @@ BASH;
             }
             if ($rule->notify_slack) {
                 $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
-                if ($slackUrl && $owner && ! app(AlertChannels::class)->wantsSlack($owner)) {
+                if ($slackUrl && $owner && ! app(AlertChannels::class)->wantsSlack($owner, $server)) {
                     try {
                         \Illuminate\Support\Facades\Http::post($slackUrl, ['text' => $subject."\n".$body]);
                     } catch (\Throwable) {}
@@ -432,7 +433,7 @@ BASH;
             }
             if ($rule->notify_discord) {
                 $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
-                if ($discordUrl && $owner && ! app(AlertChannels::class)->wantsDiscord($owner)) {
+                if ($discordUrl && $owner && ! app(AlertChannels::class)->wantsDiscord($owner, $server)) {
                     try {
                         \Illuminate\Support\Facades\Http::post($discordUrl, ['content' => $subject."\n".$body]);
                     } catch (\Throwable) {}
@@ -451,7 +452,9 @@ BASH;
     {
         $owner = $server->user;
         $channels = app(AlertChannels::class);
-        $ownerEmail = ($owner && $channels->wantsEmail($owner)) ? $owner->alertEmail() : null;
+        $ownerEmail = ($owner && $channels->wantsEmail($owner, $server))
+            ? $channels->alertEmail($owner, $server)
+            : null;
 
         if (! $owner || PlanLimits::for($owner)->cannot('docker_monitoring')) {
             return;
@@ -686,8 +689,8 @@ BASH;
         InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
 
         $channels = app(AlertChannels::class);
-        if ($channels->wantsEmail($owner) && $lines !== []) {
-            $digest->queue($owner->id, $owner->alertEmail(), $server->name, 'downtime_risk', $lines);
+        if ($channels->wantsEmail($owner, $server) && $lines !== []) {
+            $digest->queue($owner->id, (string) $channels->alertEmail($owner, $server), $server->name, 'downtime_risk', $lines);
         }
         $channels->notifyChat($owner, "⚠ {$title}\n{$body}", $server, "downtime_risk.{$server->id}");
 

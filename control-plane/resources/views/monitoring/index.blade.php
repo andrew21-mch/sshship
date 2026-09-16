@@ -162,6 +162,7 @@
         <p class="text-[11px] text-slate-600">
             Tip: turn <span class="text-slate-400">Email</span> off and use Slack/Discord to stay under mail limits.
             Unreachable / downtime still use your enabled channels for the first alert, then follow the reminder interval above.
+            Per-group channels (Servers → Manage groups) override these defaults for servers in that group.
         </p>
     </form>
 

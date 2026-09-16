@@ -33,7 +33,7 @@ class RunUptimeChecks extends Command
             $query->where('id', $id);
         }
 
-        $checks = $query->with(['server', 'user', 'project'])->get();
+        $checks = $query->with(['server.group', 'user', 'project'])->get();
         if ($checks->isEmpty()) {
             $this->line('No enabled uptime checks.');
 
@@ -205,18 +205,18 @@ class RunUptimeChecks extends Command
         InAppNotification::notify($owner->id, $type, $title, $plain, $link);
 
         $channels = app(\App\Services\AlertChannels::class);
-        if ($channels->wantsEmail($owner)) {
+        $server = $check->server;
+        if ($channels->wantsEmail($owner, $server)) {
             if ($down) {
-                $digest->sendCritical($owner, $prefix.$title, $title, $plain, $link);
+                $digest->sendCritical($owner, $prefix.$title, $title, $plain, $link, $server);
             } else {
-                $digest->queue($owner->id, $owner->alertEmail(), $serverLabel, 'uptime', [$plain]);
+                $digest->queue($owner->id, (string) $channels->alertEmail($owner, $server), $serverLabel, 'uptime', [$plain]);
             }
         }
 
-        $server = $check->server;
         $channels->notifyChat($owner, "{$prefix}{$title}\n{$plain}", $server, "uptime.{$check->id}");
 
-        // Legacy project webhooks when account chat channels are off
+        // Legacy project webhooks when chat channels are off for this server/group
         if (! $channels->wantsSlack($owner, $server)) {
             $slackUrl = $check->project?->notify_slack_url
                 ?: $check->server?->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');

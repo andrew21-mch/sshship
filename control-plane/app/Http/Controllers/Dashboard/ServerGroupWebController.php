@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\ServerGroup;
+use App\Rules\WebhookUrl;
 use App\Services\ServerGroupService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,11 +34,35 @@ class ServerGroupWebController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
+            'alerts_override' => ['sometimes', 'boolean'],
+            'alert_channel_email' => ['sometimes', 'boolean'],
+            'alert_channel_slack' => ['sometimes', 'boolean'],
+            'alert_channel_discord' => ['sometimes', 'boolean'],
+            'alert_email' => ['nullable', 'email', 'max:255'],
+            'alert_slack_webhook' => ['nullable', 'string', 'max:2048', new WebhookUrl('slack')],
+            'alert_discord_webhook' => ['nullable', 'string', 'max:2048', new WebhookUrl('discord')],
         ]);
 
         $this->groups->rename($serverGroup, $data['name']);
 
-        return back()->with('status', 'Group renamed.');
+        if ($request->has('alerts_settings_present')) {
+            $serverGroup->alerts_override = $request->boolean('alerts_override');
+            $serverGroup->alert_channel_email = $request->boolean('alert_channel_email');
+            $serverGroup->alert_channel_slack = $request->boolean('alert_channel_slack');
+            $serverGroup->alert_channel_discord = $request->boolean('alert_channel_discord');
+            $serverGroup->alert_email = filled($data['alert_email'] ?? null)
+                ? strtolower(trim((string) $data['alert_email']))
+                : null;
+            $serverGroup->alert_slack_webhook = filled($data['alert_slack_webhook'] ?? null)
+                ? trim((string) $data['alert_slack_webhook'])
+                : null;
+            $serverGroup->alert_discord_webhook = filled($data['alert_discord_webhook'] ?? null)
+                ? trim((string) $data['alert_discord_webhook'])
+                : null;
+            $serverGroup->save();
+        }
+
+        return back()->with('status', 'Group "'.$serverGroup->name.'" updated.');
     }
 
     public function destroy(Request $request, ServerGroup $serverGroup): RedirectResponse

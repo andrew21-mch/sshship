@@ -69,24 +69,104 @@
                 @enderror
 
                 @forelse($serverGroups as $group)
-                    <div class="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
-                        <form method="POST" action="{{ route('server-groups.update', $group) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[14rem]">
-                            @csrf
-                            @method('PUT')
-                            <input name="name" type="text" value="{{ $group->name }}" required maxlength="80"
-                                   class="min-w-[10rem] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
-                            <button type="submit" class="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-400 hover:text-slate-200 transition-colors">
-                                Rename
-                            </button>
-                        </form>
-                        <form method="POST" action="{{ route('server-groups.destroy', $group) }}"
-                              onsubmit="return confirm('Delete group {{ $group->name }}? Servers stay; they become ungrouped.');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="rounded-lg border border-red-500/30 px-2.5 py-1 text-[11px] text-red-400 hover:border-red-500/60 transition-colors">
-                                Delete
-                            </button>
-                        </form>
+                    <div class="space-y-3 border-t border-slate-800/80 pt-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="{{ route('server-groups.update', $group) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[14rem]">
+                                @csrf
+                                @method('PUT')
+                                <input name="name" type="text" value="{{ old('name', $group->name) }}" required maxlength="80"
+                                       class="min-w-[10rem] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                                <button type="submit" class="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-400 hover:text-slate-200 transition-colors">
+                                    Rename
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('server-groups.destroy', $group) }}"
+                                  onsubmit="return confirm('Delete group {{ $group->name }}? Servers stay; they become ungrouped.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="rounded-lg border border-red-500/30 px-2.5 py-1 text-[11px] text-red-400 hover:border-red-500/60 transition-colors">
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+
+                        <details class="rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5" @if($group->alerts_override || $errors->has('alert_email') || $errors->has('alert_slack_webhook') || $errors->has('alert_discord_webhook')) open @endif>
+                            <summary class="cursor-pointer text-[11px] font-medium text-slate-300 select-none">
+                                Notifications
+                                @if($group->alerts_override)
+                                    <span class="ml-1 text-sky-400/90">custom</span>
+                                @else
+                                    <span class="ml-1 text-slate-600">account defaults</span>
+                                @endif
+                            </summary>
+                            <form method="POST" action="{{ route('server-groups.update', $group) }}" class="mt-3 space-y-3">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="name" value="{{ $group->name }}">
+                                <input type="hidden" name="alerts_settings_present" value="1">
+
+                                <label class="flex items-start gap-2 cursor-pointer">
+                                    <input type="checkbox" name="alerts_override" value="1"
+                                           @checked(old('alerts_override', $group->alerts_override))
+                                           class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500"
+                                           onchange="this.form.querySelector('[data-group-alerts]').classList.toggle('hidden', !this.checked)">
+                                    <span>
+                                        <span class="block text-xs text-slate-200">Use custom channels for this group</span>
+                                        <span class="block text-[11px] text-slate-500 mt-0.5">When off, servers in this group use Monitoring account delivery.</span>
+                                    </span>
+                                </label>
+
+                                <div data-group-alerts class="space-y-3 {{ old('alerts_override', $group->alerts_override) ? '' : 'hidden' }}">
+                                    <div class="grid gap-2 sm:grid-cols-3">
+                                        <label class="flex items-center gap-2 text-[11px] text-slate-300">
+                                            <input type="checkbox" name="alert_channel_email" value="1"
+                                                   @checked(old('alert_channel_email', $group->alert_channel_email ?? true))
+                                                   class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                                            Email
+                                        </label>
+                                        <label class="flex items-center gap-2 text-[11px] text-slate-300">
+                                            <input type="checkbox" name="alert_channel_slack" value="1"
+                                                   @checked(old('alert_channel_slack', $group->alert_channel_slack ?? false))
+                                                   class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                                            Slack
+                                        </label>
+                                        <label class="flex items-center gap-2 text-[11px] text-slate-300">
+                                            <input type="checkbox" name="alert_channel_discord" value="1"
+                                                   @checked(old('alert_channel_discord', $group->alert_channel_discord ?? false))
+                                                   class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                                            Discord
+                                        </label>
+                                    </div>
+                                    <div class="grid gap-2 sm:grid-cols-1">
+                                        <div class="space-y-1">
+                                            <label class="block text-[11px] text-slate-500">Alert email</label>
+                                            <input name="alert_email" type="email"
+                                                   value="{{ old('alert_email', $group->alert_email) }}"
+                                                   placeholder="Leave blank to use account email"
+                                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="block text-[11px] text-slate-500">Slack webhook</label>
+                                            <input name="alert_slack_webhook" type="url"
+                                                   value="{{ old('alert_slack_webhook', $group->alert_slack_webhook) }}"
+                                                   placeholder="https://hooks.slack.com/services/…"
+                                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="block text-[11px] text-slate-500">Discord webhook</label>
+                                            <input name="alert_discord_webhook" type="url"
+                                                   value="{{ old('alert_discord_webhook', $group->alert_discord_webhook) }}"
+                                                   placeholder="https://discord.com/api/webhooks/…"
+                                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                                    Save notifications
+                                </button>
+                            </form>
+                        </details>
                     </div>
                 @empty
                     <p class="text-[11px] text-slate-600">No groups yet. Create one above, or type a name when adding a server.</p>

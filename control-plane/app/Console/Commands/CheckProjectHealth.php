@@ -18,7 +18,7 @@ class CheckProjectHealth extends Command
     public function handle(AlertEmailDigest $digest): int
     {
         $projects = Project::query()
-            ->with(['user', 'server'])
+            ->with(['user', 'server.group'])
             ->whereNotNull('health_check_url')
             ->where('health_check_url', '!=', '')
             ->get();
@@ -105,21 +105,22 @@ class CheckProjectHealth extends Command
             $link
         );
 
-        if (app(\App\Services\AlertChannels::class)->wantsEmail($owner)) {
+        $channels = app(\App\Services\AlertChannels::class);
+        $server = $project->server;
+        if ($channels->wantsEmail($owner, $server)) {
             if ($down) {
-                $digest->sendCritical($owner, '🚨 '.$title, $title, $plain, $link);
+                $digest->sendCritical($owner, '🚨 '.$title, $title, $plain, $link, $server);
             } else {
-                $digest->queue($owner->id, $owner->alertEmail(), $serverLabel, 'health', [$plain]);
+                $digest->queue($owner->id, (string) $channels->alertEmail($owner, $server), $serverLabel, 'health', [$plain]);
             }
         }
 
-        $channels = app(\App\Services\AlertChannels::class);
-        $channels->notifyChat($owner, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, $project->server, "health.{$project->id}");
+        $channels->notifyChat($owner, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, $server, "health.{$project->id}");
 
-        if (! $channels->wantsSlack($owner) && $project->notify_slack_url) {
+        if (! $channels->wantsSlack($owner, $server) && $project->notify_slack_url) {
             $channels->postSlack($project->notify_slack_url, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, "health.{$project->id}");
         }
-        if (! $channels->wantsDiscord($owner) && $project->notify_discord_url) {
+        if (! $channels->wantsDiscord($owner, $server) && $project->notify_discord_url) {
             $channels->postDiscord($project->notify_discord_url, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, "health.{$project->id}");
         }
     }
