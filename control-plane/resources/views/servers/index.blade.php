@@ -180,7 +180,7 @@
             'title' => empty($groupFilter) ? 'No servers yet' : 'No servers in this group',
             'description' => empty($groupFilter)
                 ? 'Connect a Linux VPS over SSH. Keys stay encrypted at rest.'
-                : 'Try another group filter, or assign servers from Edit.',
+                : 'Try another group filter, or pick a group in the list.',
             'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01',
             'ctaHref' => empty($groupFilter) ? route('servers.create') : route('servers.index'),
             'ctaLabel' => empty($groupFilter) ? 'Connect your first VPS' : 'Show all servers',
@@ -209,7 +209,25 @@
                             </a>
                         </td>
                         <td class="px-5 py-3 text-xs text-slate-400">
-                            {{ $server->group?->name ?? '—' }}
+                            @if($canManageGroups ?? false)
+                                <form method="POST" action="{{ route('servers.group', $server) }}" class="min-w-[8.5rem]">
+                                    @csrf
+                                    @method('PUT')
+                                    <select name="server_group_id"
+                                            onchange="this.form.submit()"
+                                            class="w-full max-w-[11rem] rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-slate-500"
+                                            title="Move to group">
+                                        <option value="" @selected(! $server->server_group_id)>Ungrouped</option>
+                                        @foreach($serverGroups as $group)
+                                            <option value="{{ $group->id }}" @selected((int) $server->server_group_id === (int) $group->id)>
+                                                {{ $group->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </form>
+                            @else
+                                {{ $server->group?->name ?? '—' }}
+                            @endif
                         </td>
                         <td class="px-5 py-3 font-mono text-xs text-slate-300">{{ $server->host }}</td>
                         <td class="px-5 py-3 font-mono text-xs text-slate-400">{{ $server->ssh_user }}</td>

@@ -171,6 +171,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Servers
     Route::post('servers/{server}/test-ssh',        [ServerWebController::class, 'testSsh'])->name('servers.test-ssh');
+    Route::put('servers/{server}/group',            [ServerWebController::class, 'updateGroup'])->name('servers.group');
     Route::get('servers/{server}/import',          [ServerWebController::class, 'import'])->name('servers.import');
     Route::post('servers/{server}/import',         [ServerWebController::class, 'importStore'])->name('servers.import.store');
     Route::get('servers/{server}/discover-apps.json', [ServerWebController::class, 'discoverApps'])->name('servers.discover-apps');

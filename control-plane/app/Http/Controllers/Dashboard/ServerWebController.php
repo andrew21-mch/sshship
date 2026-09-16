@@ -1351,6 +1351,30 @@ BASH;
             ->with('status', 'Server updated.');
     }
 
+    public function updateGroup(Request $request, Server $server)
+    {
+        $this->authorizeServerManage($request, $server);
+
+        $data = $request->validate([
+            'server_group_id' => ['nullable'],
+            'server_group_name' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $groupId = $this->serverGroups->resolveGroupId(
+            $request->user(),
+            $data,
+            $server->team_id,
+        );
+
+        $server->server_group_id = $groupId;
+        $server->save();
+        $server->load('group');
+
+        $label = $server->group?->name ?? 'Ungrouped';
+
+        return back()->with('status', $server->name.' → '.$label);
+    }
+
     public function testSsh(Request $request, Server $server): \Illuminate\Http\JsonResponse
     {
         $this->authorizeServerManage($request, $server);

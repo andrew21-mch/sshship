@@ -122,6 +122,38 @@ class ServerGroupTest extends TestCase
         $this->assertNull($server->fresh()->server_group_id);
     }
 
+    public function test_can_quick_assign_server_group_from_index(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter']);
+        $group = ServerGroup::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'Production',
+        ]);
+        $server = $this->makeServer($user, 'Quick');
+
+        $this->actingAs($user)
+            ->get(route('servers.index'))
+            ->assertOk()
+            ->assertSee('name="server_group_id"', false);
+
+        $this->actingAs($user)
+            ->put(route('servers.group', $server), [
+                'server_group_id' => $group->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame($group->id, $server->fresh()->server_group_id);
+
+        $this->actingAs($user)
+            ->put(route('servers.group', $server), [
+                'server_group_id' => '',
+            ])
+            ->assertRedirect();
+
+        $this->assertNull($server->fresh()->server_group_id);
+    }
+
     private function makeServer(User $user, string $name): Server
     {
         return Server::create([
