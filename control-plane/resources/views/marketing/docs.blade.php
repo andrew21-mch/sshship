@@ -86,7 +86,7 @@
                     ['Create an account',      'emerald', 'Sign up for an account. The Free plan gives you 1 server and 3 projects, no credit card required.'],
                     ['Add your VPS',           'sky',     'Go to Servers → Add server. Paste your SSH private key (PEM format). sshship encrypts it immediately and never logs it. Use Test SSH to verify connectivity.'],
                     ['Create a project',       'violet',  'Go to Projects → Create project. Choose a server, deploy path (e.g. /var/www/my-app), and deployment type (Git or .zip upload).'],
-                    ['Set build commands',     'amber',   'Add the shell commands that prepare your app, npm install, composer install, etc. Each command runs in order under set -euo pipefail.'],
+                    ['Set build commands',     'amber',   'Add the shell commands that prepare your app — npm install, composer install, etc. They run in order; a failure stops the deploy.'],
                     ['Deploy',                 'rose',    'Click Deploy now from the project page. Watch the live log stream as sshship clones your repo, runs your commands, and restarts your process.'],
                 ] as $i => [$step, $color, $desc])
                 <li class="flex items-start gap-4">
@@ -178,7 +178,7 @@
                     ['Host',            'IP address or hostname of the VPS.'],
                     ['Port',            'SSH port. Defaults to 22.'],
                     ['SSH user',        'The remote user (e.g. deploy, ubuntu, root). Use a dedicated deploy user for best security.'],
-                    ['SSH private key', 'Paste the full PEM-encoded private key. Encrypted with AES-256 on save. Never logged or exposed.'],
+                    ['SSH private key', 'Paste the full private key (OpenSSH / PEM). It is stored encrypted for your account and never logged.'],
                     ['Label',           'A friendly name shown in the dashboard. E.g. "Production EU", "Staging".'],
                 ] as [$field, $desc])
                 <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
@@ -349,7 +349,7 @@
                     @foreach([
                         ['Payload URL',   'Shown on your project page. Looks like: https://your-domain.com/api/v1/webhooks/github/{project-id}'],
                         ['Content type',  'application/json'],
-                        ['Secret',        'Shown once at project creation. Copy it immediately. Used to verify HMAC-SHA256 signatures from GitHub/GitLab.'],
+                        ['Secret',        'Shown once at project creation. Copy it immediately. Paste it into GitHub/GitLab so webhook deliveries can be verified.'],
                         ['Events',        'Just the Push event is needed.'],
                     ] as [$key, $val])
                     <div class="flex gap-4">

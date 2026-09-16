@@ -19,7 +19,7 @@
             Terms of Service
         </h1>
         <p class="mt-3 text-slate-400 max-w-xl leading-relaxed" data-motion-item>
-            Rules for using <strong class="text-slate-200">sshship</strong>, the control plane that deploys to servers you control.
+            Rules for using <strong class="text-slate-200">sshship</strong> to deploy to servers you control.
         </p>
         <p class="mt-3 text-xs text-slate-500" data-motion-item>
             Last updated <time datetime="{{ date('Y-m-d') }}">{{ date('F j, Y') }}</time>
@@ -83,7 +83,7 @@
                 By creating an account or using the Service, you agree to these Terms.
             </p>
             <p class="leading-relaxed text-slate-400 mt-4">
-                sshship is a control plane that helps you deploy and manage applications on servers you control.
+                sshship helps you deploy and manage applications on servers you control.
                 The Service can connect to your VPS/servers over SSH using credentials you provide and execute deployment
                 steps (for example: pulling source code, building, and restarting services) on your infrastructure.
             </p>

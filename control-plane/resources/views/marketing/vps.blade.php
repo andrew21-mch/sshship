@@ -162,7 +162,7 @@
         <ul class="list-disc list-inside space-y-2">
             <li>A <strong class="text-slate-300">64-bit Linux</strong> server (Ubuntu and Debian are common).</li>
             <li><strong class="text-slate-300">SSH key</strong> access, we do not support password-only login.</li>
-            <li>Outbound internet from the VPS for Git, package managers, and (for upload deploys) reaching sshship signed URLs.</li>
+            <li>Outbound internet from the VPS for Git, package managers, and (for upload deploys) reaching sshship securely.</li>
         </ul>
         <p>
             After you have an IP and user, add the server in sshship and paste your private key.

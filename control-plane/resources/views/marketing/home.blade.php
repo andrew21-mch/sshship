@@ -104,43 +104,43 @@
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />',
                     'title' => 'Metrics & alerts',
-                    'desc'  => 'On Starter+: scheduled checks over SSH (CPU, RAM, disk) and optional log rules. Get notified by email, Slack, or Discord before things break.',
+                    'desc'  => 'On Starter+: watch CPU, RAM, and disk, plus optional log watches. Get notified by email, Slack, or Discord before things break.',
                     'color' => 'sky',
                 ],
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />',
-                    'title' => 'SSH key-only auth',
-                    'desc'  => 'SSH private keys are encrypted at rest. No passwords stored. Keys are used only to reach your server for deploys and related actions, never logged.',
+                    'title' => 'Secure SSH access',
+                    'desc'  => 'Connect with SSH keys only — no passwords stored. Keys stay private to your account and are used only to reach your servers.',
                     'color' => 'emerald',
                 ],
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776" />',
                     'title' => 'Git + .zip deployments',
-                    'desc'  => 'Clone or pull from GitHub/GitLab using SSH deploy keys per project. Or upload a .zip artifact: it is downloaded via signed URL on your VPS and extracted.',
+                    'desc'  => 'Ship from GitHub or GitLab, or upload a .zip. Your app is prepared and released on the VPS you already run.',
                     'color' => 'blue',
                 ],
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />',
                     'title' => 'Build command pipeline',
-                    'desc'  => 'Define an ordered list of shell commands. They run sequentially under <code>set -euo pipefail</code>. Any failure stops the deploy and shows up in the logs.',
+                    'desc'  => 'List the commands your app needs. They run in order on your server; a failure stops the deploy and shows up clearly in the logs.',
                     'color' => 'violet',
                 ],
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />',
                     'title' => 'Webhook triggers',
-                    'desc'  => 'HMAC-validated GitHub webhooks kick off deploys automatically. The webhook secret is encrypted at rest and shown to you only once.',
+                    'desc'  => 'Push to your branch and sshship can start a deploy automatically — with a verified GitHub webhook you control.',
                     'color' => 'amber',
                 ],
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" />',
-                    'title' => 'Remote deploy runs',
-                    'desc'  => 'When you deploy, commands run on your VPS over SSH with live logs, timeouts, and history in the dashboard. Your runtime stays where you put it.',
+                    'title' => 'Live deploy runs',
+                    'desc'  => 'Watch deploys as they run on your VPS, with live output and history in the dashboard. Your runtime stays on your machine.',
                     'color' => 'cyan',
                 ],
                 [
                     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />',
                     'title' => 'Deployment history & logs',
-                    'desc'  => 'Every deploy is tracked with timestamps, status, and full stdout/stderr logs. Re-inspect any past run directly from the dashboard.',
+                    'desc'  => 'Every deploy keeps status, timing, and full logs so you can revisit what shipped and when.',
                     'color' => 'rose',
                 ],
             ];
@@ -165,68 +165,6 @@
             <p class="text-sm text-slate-400 leading-relaxed">{!! $feature['desc'] !!}</p>
         </article>
         @endforeach
-    </div>
-</section>
-
-{{-- Trust / data boundary --}}
-<section class="relative border-t border-slate-800 bg-slate-900/30" data-motion-section>
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24">
-        <div class="lg:grid lg:grid-cols-2 lg:gap-16 lg:items-center">
-            <div data-motion-reveal>
-                <h2 class="text-3xl font-bold text-slate-50 tracking-tight">
-                    Your apps stay on your servers
-                </h2>
-                <p class="mt-4 text-slate-400 leading-relaxed">
-                    <strong class="text-slate-200">sshship</strong> hosts the control plane: sign-in, teams, billing, metrics history, and the credentials you store with us.
-                    Workloads run <strong class="text-slate-200">on the VPS you connect</strong>. We do not host your application data or runtime.
-                </p>
-
-                <dl class="mt-8">
-                    @foreach([
-                        ['Health you can see', 'Resource metrics and optional log alerts surface issues early, with Slack, Discord, or email when something crosses the line.'],
-                        ['One pipeline for Git and uploads', 'Prepare on your server, then run your build commands in order. Same flow for Git or a .zip.'],
-                        ['Reliable runs & full logs', 'Deploys are tracked end to end. Stdout and stderr are saved so you can audit what shipped and when.'],
-                    ] as [$title, $desc])
-                    <dt class="flex gap-3 text-sm font-medium text-slate-200 {{ $loop->first ? '' : 'mt-5' }}">
-                        <span class="mt-0.5 flex-shrink-0 h-5 w-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px]" aria-hidden="true">✓</span>
-                        <span>{{ $title }}</span>
-                    </dt>
-                    <dd class="mt-0.5 pl-8 text-sm text-slate-400">{{ $desc }}</dd>
-                    @endforeach
-                </dl>
-
-                <p class="mt-8">
-                    <a href="{{ route('docs') }}" class="text-sm font-medium text-emerald-400 hover:text-emerald-300">
-                        Monitoring, alerts, and deploys in the docs →
-                    </a>
-                </p>
-            </div>
-
-            <div class="mt-12 lg:mt-0" data-motion-reveal aria-hidden="true">
-                <div class="rounded-2xl border border-slate-700/60 bg-slate-900/80 p-6 sm:p-8">
-                    <p class="text-xs font-medium uppercase tracking-wider text-slate-500 mb-6">At a glance</p>
-                    <div class="flex flex-col gap-4 sm:flex-row sm:items-stretch sm:justify-between sm:gap-3">
-                        <div class="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/50 px-4 py-4 text-center">
-                            <p class="text-xs text-slate-500 mb-1">You</p>
-                            <p class="text-sm font-medium text-slate-200">Browser or API</p>
-                        </div>
-                        <div class="hidden sm:flex flex-none items-center justify-center text-slate-600 select-none" aria-hidden="true">→</div>
-                        <div class="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/50 px-4 py-4 text-center">
-                            <p class="text-xs text-slate-500 mb-1">sshship</p>
-                            <p class="text-sm font-medium text-slate-200">Monitoring &amp; deploys</p>
-                        </div>
-                        <div class="hidden sm:flex flex-none items-center justify-center text-slate-600 select-none" aria-hidden="true">→</div>
-                        <div class="flex-1 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-4 text-center">
-                            <p class="text-xs text-emerald-500/80 mb-1">Your infrastructure</p>
-                            <p class="text-sm font-medium text-slate-200">Linux VPS</p>
-                        </div>
-                    </div>
-                    <p class="mt-6 text-xs text-slate-500 leading-relaxed">
-                        Connections to your server use the SSH keys you add in settings. Same trust model as any remote admin tool, spelled out in the docs.
-                    </p>
-                </div>
-            </div>
-        </div>
     </div>
 </section>
 

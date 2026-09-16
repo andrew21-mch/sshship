@@ -14,8 +14,8 @@
             <span class="text-emerald-400">from one product</span>
         </h1>
         <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto" data-motion-item>
-            sshship is the control plane: metrics, alerts, logs, API, billing, and deploy automation.
-            You bring the VPS; we collect health data and run pipelines over SSH, with full history in one place.
+            Metrics, alerts, logs, and deploy automation in one dashboard.
+            You bring the VPS; sshship helps you ship and keep an eye on health.
         </p>
     </div>
 </section>
@@ -28,70 +28,70 @@
                 'heading' => 'Monitoring & alerts',
                 'color'   => 'sky',
                 'items'   => [
-                    'Scheduled metrics collection over SSH (CPU, memory, disk, plan-dependent)',
-                    'Threshold and windowed alert rules; optional log-pattern alerts (Pro+)',
-                    'Notifications via email, Slack, and Discord webhook URLs',
-                    'Docker/systemd-aware views on supported plans; status pages for public uptime',
+                    'Scheduled health checks for CPU, memory, and disk (plan-dependent)',
+                    'Threshold alerts and optional log watches on higher plans',
+                    'Notifications via email, Slack, or Discord',
+                    'Docker and service views on supported plans; public status pages for uptime',
                 ],
             ],
             [
                 'heading' => 'Server management',
                 'color'   => 'emerald',
                 'items'   => [
-                    'Add any Linux VPS by hostname, port, and SSH user',
-                    'SSH private keys encrypted at rest (AES-256 via Laravel encrypted cast)',
-                    'One-click SSH connectivity test from the dashboard',
-                    'Multiple servers per account, deploy different projects to different targets',
+                    'Add any Linux VPS with hostname, port, and SSH user',
+                    'SSH keys only — stored securely for your account',
+                    'One-click connection test from the dashboard',
+                    'Multiple servers per account; send projects to the right host',
                 ],
             ],
             [
                 'heading' => 'Git deployments',
                 'color'   => 'sky',
                 'items'   => [
-                    'Clone or pull from GitHub, GitLab, or any Git remote',
-                    'Per-project SSH deploy keys, generated and stored encrypted',
-                    'Branch selection per project',
-                    'Automatic pull on re-deploy (no re-clone if repo already exists on VPS)',
+                    'Deploy from GitHub, GitLab, or any Git remote',
+                    'Per-project deploy keys for private repos',
+                    'Pick the branch per project',
+                    'Re-deploys pull updates without starting from scratch',
                 ],
             ],
             [
                 'heading' => '.zip artifact deployments',
                 'color'   => 'blue',
                 'items'   => [
-                    'Upload a .zip from the dashboard, max size configurable',
-                    'Stored securely in sshship, not publicly accessible',
-                    'Downloaded by Go executor via time-limited signed URL',
-                    'Extracted on VPS before build commands run',
+                    'Upload a .zip from the dashboard',
+                    'Kept private to your account',
+                    'Delivered securely to your VPS for release',
+                    'Unpacked on the server before your build steps run',
                 ],
             ],
             [
                 'heading' => 'Build pipeline',
                 'color'   => 'amber',
                 'items'   => [
-                    'Define an ordered list of shell commands per project',
-                    'Commands run sequentially under set -euo pipefail',
-                    'Any failing command aborts the pipeline immediately',
-                    'Full stdout/stderr captured and stored per deployment',
+                    'Ordered shell commands per project',
+                    'Commands run one after another on your server',
+                    'A failing step stops the deploy immediately',
+                    'Full logs kept for every deployment',
                 ],
             ],
             [
                 'heading' => 'Webhook triggers',
                 'color'   => 'rose',
                 'items'   => [
-                    'GitHub-compatible HMAC-SHA256 webhook signature validation',
-                    'Webhook secret stored encrypted, shown only once',
-                    'Push to your branch → automatic deploy, no manual intervention',
-                    'Webhook endpoint: POST /api/v1/projects/{id}/webhook',
+                    'Verified GitHub webhooks you configure once',
+                    'Secret shown once — keep it in your repo settings',
+                    'Push to your branch → deploy starts automatically',
+                    'No manual click required for routine releases',
                 ],
             ],
             [
                 'heading' => 'Security',
                 'color'   => 'cyan',
                 'items'   => [
-                    'SSH key-based auth only, no passwords stored or transmitted',
-                    'Server keys live encrypted in sshship and are used only for your account’s deploys and SSH features',
-                    'Outbound SSH from our platform to your VPS, you do not open a public “deploy port” on your server for us',
-                    'Signed URLs for .zip artifact download, short-lived, scoped to your project',
+                    'SSH key-based access only — no passwords stored',
+                    'Keys stay with your account and are used only for your deploys and SSH features',
+                    'We connect out to your VPS — you do not open a special public deploy port for us',
+                    'Upload deploys use short-lived, project-scoped download links',
                 ],
             ],
         ]; @endphp
