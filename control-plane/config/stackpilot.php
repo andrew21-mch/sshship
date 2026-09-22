@@ -88,6 +88,22 @@ return [
             ?: env('STACKPILOT_SUPPORT_PUBLIC_EMAIL', 'hello@sshship.cloud'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Server metrics (raw samples + retention)
+    |--------------------------------------------------------------------------
+    |
+    | Raw 1-minute samples in server_metrics are pruned after raw_retention_hours.
+    | Hourly/daily rollups (servers:metrics-rollup) keep longer history for charts/exports.
+    | Pruning runs after each collect and hourly via servers:prune-metrics — existing rows
+    | beyond the window are removed gradually in batches, not in one destructive pass.
+    |
+    */
+    'metrics' => [
+        'raw_retention_hours' => (int) env('STACKPILOT_METRICS_RAW_RETENTION_HOURS', 24),
+        'prune_batch_size' => (int) env('STACKPILOT_METRICS_PRUNE_BATCH_SIZE', 5000),
+    ],
+
     'billing' => [
         /*
         | Optional paid-plan trial in days (Stripe subscription trial).

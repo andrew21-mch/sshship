@@ -14,6 +14,7 @@ use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\PlanLimits;
 use App\Services\DowntimeRiskService;
+use App\Services\ServerMetricRetention;
 use App\Models\ServerDowntimeRisk;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -83,8 +84,12 @@ echo "FAILED_B64=$FAILED_B64"
 BASH;
     }
 
-    public function handle(ExecutorClient $client, NotificationService $notifications, AlertEmailDigest $digest): int
-    {
+    public function handle(
+        ExecutorClient $client,
+        NotificationService $notifications,
+        AlertEmailDigest $digest,
+        ServerMetricRetention $retention,
+    ): int {
         $query = Server::query()->with(['alertRules', 'group', 'user']);
         if ($id = $this->option('server')) {
             $query->where('id', $id);
@@ -104,8 +109,7 @@ BASH;
 
         $digest->flush();
 
-        // Keep only 24 h of raw 1-min samples (rollups keep longer history)
-        ServerMetric::where('recorded_at', '<', now()->subDay())->delete();
+        $retention->pruneExpiredRaw();
 
         $this->info("Done. Collected metrics for {$servers->count()} server(s).");
         return self::SUCCESS;
@@ -125,7 +129,7 @@ BASH;
 
             $data = ServerMetricsScript::parseOutput((string) ($result['output'] ?? ''));
 
-            ServerMetric::create([
+            $created = ServerMetric::create([
                 'server_id' => $server->id,
                 ...ServerMetricsScript::metricAttributes($data),
                 'net_rx_kbps'   => is_numeric($data['NET_RX_KBPS'] ?? null) ? (float) $data['NET_RX_KBPS'] : null,
@@ -137,8 +141,6 @@ BASH;
                 'failed_services' => $this->parseFailedServicesB64($data['FAILED_B64'] ?? null),
                 'recorded_at'   => now(),
             ]);
-
-            $created = ServerMetric::query()->where('server_id', $server->id)->latest('id')->first();
 
             $this->line("  [ok] #{$server->id} {$server->name}  — CPU: ".($data['CPU'] ?? '?').'%  RAM: '.($data['RAM_USED'] ?? '?').'MB');
 
@@ -164,7 +166,7 @@ BASH;
                 'disk_read' => $created?->disk_read_kbps,
                 'disk_write' => $created?->disk_write_kbps,
             ];
-            $this->checkAlerts($server, $metricValues, $notifications, $digest);
+            $this->checkAlerts($server, $metricValues, $notifications, $digest, $created);
         } catch (\Throwable $e) {
             Log::warning("Metrics collection failed for server #{$server->id}: {$e->getMessage()}");
             $this->warn("  [FAIL] #{$server->id} {$server->name}: {$e->getMessage()}");
@@ -284,15 +286,20 @@ BASH;
         return "{$minutes} minutes";
     }
 
-    private function checkAlerts(Server $server, array $values, NotificationService $notifications, AlertEmailDigest $digest): void
-    {
+    private function checkAlerts(
+        Server $server,
+        array $values,
+        NotificationService $notifications,
+        AlertEmailDigest $digest,
+        ?ServerMetric $latestMetric = null,
+    ): void {
         if ($server->maintenance_until && $server->maintenance_until->isFuture()) {
             return;
         }
 
         // Infrastructure health checks (container restarts / failed services)
         $this->checkInfraHealth($server, $digest);
-        $this->checkDowntimeRisk($server, $digest);
+        $this->checkDowntimeRisk($server, $digest, $latestMetric);
 
         foreach ($server->alertRules->where('enabled', true) as $rule) {
             if ($rule->snoozed_until && $rule->snoozed_until->isFuture()) {
@@ -652,14 +659,14 @@ BASH;
         }
     }
 
-    private function checkDowntimeRisk(Server $server, AlertEmailDigest $digest): void
+    private function checkDowntimeRisk(Server $server, AlertEmailDigest $digest, ?ServerMetric $latestMetric = null): void
     {
         $owner = $server->user;
         if (! $owner || PlanLimits::for($owner)->cannot('downtime_risk')) {
             return;
         }
 
-        $m = $server->latestMetric()->first();
+        $m = $latestMetric ?? $server->latestMetric;
         $eval = app(DowntimeRiskService::class)->evaluate($m);
 
         /** @var ServerDowntimeRisk $row */
@@ -724,7 +731,8 @@ BASH;
         // 1 sample per minute; fetch the last N rows.
         $samples = ServerMetric::query()
             ->where('server_id', $server->id)
-            ->latest('recorded_at')
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
             ->limit(max($window, (int) ($rule->roc_minutes ?: 0) * 2))
             ->get();
 

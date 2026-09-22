@@ -6,6 +6,7 @@ use App\Casts\SecretsEncrypted;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Relations\LatestServerMetric;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
@@ -106,7 +107,12 @@ class Server extends Model
 
     public function latestMetric(): HasOne
     {
-        return $this->hasOne(ServerMetric::class)->latestOfMany('recorded_at');
+        return new LatestServerMetric(
+            ServerMetric::query()->orderByDesc('recorded_at')->orderByDesc('id'),
+            $this,
+            'server_id',
+            'id',
+        );
     }
 
     public function alertRules(): HasMany

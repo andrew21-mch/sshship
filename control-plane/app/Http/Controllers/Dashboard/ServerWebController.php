@@ -80,6 +80,7 @@ class ServerWebController extends Controller
         // Last 60 metric samples (1 hour at 1/min)
         $metrics = ServerMetric::where('server_id', $server->id)
             ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
             ->limit(60)
             ->get()
             ->reverse()
@@ -676,6 +677,7 @@ class ServerWebController extends Controller
 
         $metrics = ServerMetric::where('server_id', $server->id)
             ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
             ->limit(60)
             ->get()
             ->reverse()

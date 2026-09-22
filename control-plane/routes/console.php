@@ -13,6 +13,7 @@ Schedule::command('uptime:check')->everyMinute()->withoutOverlapping(5);
 Schedule::command('servers:collect-metrics')->everyMinute()->withoutOverlapping(10);
 Schedule::command('logs:scan-alerts')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('servers:metrics-rollup')->hourly();
+Schedule::command('servers:prune-metrics')->hourly()->withoutOverlapping(30);
 Schedule::command('reports:weekly')->weeklyOn(1, '08:00');
 Schedule::command('cron-jobs:run')->everyMinute();
 Schedule::command('ssl:check')->daily();
