@@ -5,14 +5,14 @@ namespace App\Services;
 use App\Models\LogAlertRule;
 use App\Models\Server;
 use App\Models\ServerAlertRule;
+use App\Models\ServerSystemdWatch;
 use App\Models\StatusPage;
 use App\Models\StatusPageItem;
 use App\Models\UptimeCheck;
 use App\Services\Executor\ExecutorClient;
 
 /**
- * Scan a server and suggest monitoring watches (host, uptime, Docker, PM2).
- * Systemd is intentionally not a primary suggestion surface.
+ * Scan a server and suggest monitoring watches (host, uptime, Docker, PM2, systemd).
  */
 class ServerMonitoringSetupService
 {
@@ -34,11 +34,13 @@ class ServerMonitoringSetupService
         $discovered = [
             'docker' => ['installed' => false, 'items' => []],
             'pm2' => ['installed' => false, 'items' => []],
+            'systemd' => ['installed' => false, 'items' => []],
         ];
 
         if ($canDockerMonitoring) {
             $discovered['docker'] = $this->scanDocker($server);
             $discovered['pm2'] = $this->scanPm2($server);
+            $discovered['systemd'] = $this->scanSystemd($server);
         }
 
         $status = $this->statusSnapshot($server, $canAlerts, $canDockerMonitoring);
@@ -55,6 +57,7 @@ class ServerMonitoringSetupService
                 $suggestions,
                 $this->dockerSuggestions($server, $discovered['docker'], $status),
                 $this->pm2Suggestions($server, $discovered['pm2'], $status),
+                $this->systemdWatchSuggestions($server, $discovered['systemd'], $status),
             );
         }
 
@@ -125,6 +128,7 @@ class ServerMonitoringSetupService
             'ensure_host_alerts' => app(DefaultServerCriticalAlerts::class)->ensureFor($server),
             'create_uptime_http' => $this->createUptimeHttp($server, $userId, $payload),
             'create_log_alert' => $this->createLogAlert($server, $userId, $payload),
+            'create_systemd_watch' => $this->createSystemdWatch($server, $payload),
             default => throw new \InvalidArgumentException('Unknown suggestion action.'),
         };
     }
@@ -238,6 +242,30 @@ class ServerMonitoringSetupService
         ]);
     }
 
+    /** @param  array<string, mixed>  $payload */
+    private function createSystemdWatch(Server $server, array $payload): void
+    {
+        $unit = ServerSystemdWatch::normalizeUnit((string) ($payload['unit'] ?? ''));
+        if ($unit === '' || strlen($unit) > 200) {
+            throw new \InvalidArgumentException('Invalid systemd unit.');
+        }
+
+        $exists = ServerSystemdWatch::query()
+            ->where('server_id', $server->id)
+            ->where('unit', $unit)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        ServerSystemdWatch::query()->create([
+            'server_id' => $server->id,
+            'unit' => $unit,
+            'enabled' => true,
+            'is_down' => false,
+        ]);
+    }
+
     /**
      * @return array{installed: bool, items: list<array{name: string, state: ?string, status: ?string}>}
      */
@@ -343,6 +371,88 @@ BASH;
     }
 
     /**
+     * @return array{installed: bool, items: list<array{unit: string, active: ?string, sub: ?string, desc: ?string}>}
+     */
+    private function scanSystemd(Server $server): array
+    {
+        $script = <<<'BASH'
+set -euo pipefail
+if ! command -v systemctl >/dev/null 2>&1; then
+  echo "NO_SYSTEMD=1"
+  exit 0
+fi
+systemctl list-units --type=service --all --no-pager --plain --no-legend
+BASH;
+
+        try {
+            $res = $this->executor->exec($server->executorSshPayload(), $script, 15);
+        } catch (\Throwable) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        if (! ($res['ok'] ?? false)) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        $out = trim((string) ($res['output'] ?? ''));
+        if ($out === '' || str_contains($out, 'NO_SYSTEMD=1')) {
+            return ['installed' => false, 'items' => []];
+        }
+
+        $items = [];
+        foreach (preg_split("/\r?\n/", $out) ?: [] as $line) {
+            $line = trim((string) $line);
+            if ($line === '') {
+                continue;
+            }
+            $parts = preg_split('/\s+/', $line, 5);
+            if (! is_array($parts) || count($parts) < 4) {
+                continue;
+            }
+            $unit = (string) $parts[0];
+            if ($unit === '' || ! str_ends_with($unit, '.service')) {
+                continue;
+            }
+            if (! $this->isInterestingSystemdUnit($unit)) {
+                continue;
+            }
+            $items[] = [
+                'unit' => $unit,
+                'active' => $parts[2] ?? null,
+                'sub' => $parts[3] ?? null,
+                'desc' => $parts[4] ?? null,
+            ];
+        }
+
+        usort($items, function (array $a, array $b): int {
+            $aActive = (($a['active'] ?? '') === 'active') ? 0 : 1;
+            $bActive = (($b['active'] ?? '') === 'active') ? 0 : 1;
+            if ($aActive !== $bActive) {
+                return $aActive <=> $bActive;
+            }
+
+            return strcmp((string) $a['unit'], (string) $b['unit']);
+        });
+
+        return ['installed' => true, 'items' => array_slice($items, 0, 24)];
+    }
+
+    private function isInterestingSystemdUnit(string $unit): bool
+    {
+        $base = strtolower(preg_replace('/\.service$/i', '', $unit) ?? $unit);
+
+        // Skip noisy / always-on system noise
+        if (preg_match('/^(systemd-|dbus|getty@|user@|snapd|ufw|cron|rsyslog|syslog|NetworkManager|systemd|polkit|accounts-daemon|unattended|apt-|fwupd|ModemManager|bluetooth|cups|avahi)/', $base)) {
+            return false;
+        }
+
+        return (bool) preg_match(
+            '/^(nginx|apache2|httpd|caddy|traefik|mysql|mysqld|mariadb|mongod|mongodb|redis|redis-server|postgresql|postgres|php[\d.]*-fpm|docker|containerd|fail2ban|postfix|rabbitmq|rabbitmq-server|elasticsearch|opensearch|memcached|varnish|haproxy|supervisord|beanstalkd|sidekiq|puma|gunicorn|uwsgi|nodejs|pm2|crow|meilisearch|minio|vault|consul|nomad|clickhouse|kafka|zookeeper|prometheus|grafana|loki|vector|filebeat|metricbeat|telegraf)/',
+            $base
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function statusSnapshot(Server $server, bool $canAlerts, bool $canDockerMonitoring): array
@@ -364,6 +474,12 @@ BASH;
             ->where('enabled', true)
             ->get(['source', 'target', 'pattern']);
 
+        $systemdWatches = ServerSystemdWatch::query()
+            ->where('server_id', $server->id)
+            ->pluck('unit')
+            ->map(fn ($u) => strtolower((string) $u))
+            ->all();
+
         return [
             'has_metrics' => $latest !== null,
             'metrics_age_seconds' => $latest?->recorded_at?->diffInSeconds(now()),
@@ -374,6 +490,7 @@ BASH;
                 'target' => $r->target,
                 'pattern' => $r->pattern,
             ])->values()->all(),
+            'systemd_watches' => $systemdWatches,
             'can_alerts' => $canAlerts,
             'can_docker_monitoring' => $canDockerMonitoring,
         ];
@@ -636,6 +753,51 @@ BASH;
                     'source' => 'pm2',
                     'target' => $name,
                     'pattern' => $pattern,
+                ],
+            ];
+        }
+
+        return $suggestions;
+    }
+
+    /**
+     * @param  array{installed: bool, items: list<array{unit: string, active: ?string, sub: ?string, desc: ?string}>}  $systemd
+     * @param  array<string, mixed>  $status
+     * @return list<array<string, mixed>>
+     */
+    private function systemdWatchSuggestions(Server $server, array $systemd, array $status): array
+    {
+        if (! ($systemd['installed'] ?? false)) {
+            return [];
+        }
+
+        $existing = collect($status['systemd_watches'] ?? [])
+            ->map(fn ($u) => strtolower((string) $u))
+            ->all();
+        $ignore = array_map('strtolower', $server->infraIgnoreSystemdUnits());
+
+        $suggestions = [];
+        foreach (array_slice($systemd['items'] ?? [], 0, 16) as $item) {
+            $unit = ServerSystemdWatch::normalizeUnit((string) ($item['unit'] ?? ''));
+            if ($unit === '' || in_array(strtolower($unit), $ignore, true)) {
+                continue;
+            }
+            $active = strtolower((string) ($item['active'] ?? ''));
+            $desc = trim((string) ($item['desc'] ?? ''));
+            $stateLabel = $active !== '' ? $active : 'unknown';
+            $suggestions[] = [
+                'id' => 'systemd-watch-'.$unit,
+                'group' => 'systemd',
+                'title' => 'Watch: '.$unit,
+                'description' => $desc !== ''
+                    ? "Critical alert if not active (now {$stateLabel}). {$desc}"
+                    : "Critical alert when this service is not active (now {$stateLabel}).",
+                'recommended' => in_array($active, ['active', ''], true)
+                    || preg_match('/^(nginx|mysql|mariadb|mongod|postgresql|redis|php)/', preg_replace('/\.service$/', '', $unit) ?? $unit) === 1,
+                'already_configured' => in_array(strtolower($unit), $existing, true),
+                'action' => 'create_systemd_watch',
+                'payload' => [
+                    'unit' => $unit,
                 ],
             ];
         }

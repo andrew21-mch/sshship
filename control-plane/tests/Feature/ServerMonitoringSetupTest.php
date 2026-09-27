@@ -18,7 +18,7 @@ class ServerMonitoringSetupTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_suggestions_include_host_uptime_docker_and_pm2(): void
+    public function test_suggestions_include_host_uptime_docker_pm2_and_systemd(): void
     {
         $user = User::factory()->create([
             'plan' => 'pro',
@@ -41,6 +41,11 @@ OUT
             , <<<'OUT'
 [{"name":"web","pm2_env":{"status":"online","restart_time":0},"monit":{"cpu":1,"memory":1024}}]
 OUT
+            , <<<'OUT'
+nginx.service loaded active running A high performance web server
+mysql.service loaded active running MySQL Community Server
+sshd.service loaded active running OpenSSH server
+OUT
         );
 
         $result = app(ServerMonitoringSetupService::class)->suggestions($server, true, true);
@@ -48,11 +53,49 @@ OUT
         $this->assertTrue($result['ok']);
         $this->assertTrue($result['discovered']['docker']['installed']);
         $this->assertTrue($result['discovered']['pm2']['installed']);
+        $this->assertTrue($result['discovered']['systemd']['installed']);
         $ids = collect($result['suggestions'])->pluck('id')->all();
         $this->assertContains('host-critical-alerts', $ids);
         $this->assertTrue(collect($result['suggestions'])->contains(fn ($s) => str_starts_with((string) $s['id'], 'uptime-project-')));
         $this->assertContains('log-docker-web', $ids);
         $this->assertContains('log-pm2-web', $ids);
+        $this->assertContains('systemd-watch-nginx.service', $ids);
+        $this->assertContains('systemd-watch-mysql.service', $ids);
+        $this->assertNotContains('systemd-watch-sshd.service', $ids);
+    }
+
+    public function test_apply_creates_systemd_watch(): void
+    {
+        $user = User::factory()->create([
+            'plan' => 'pro',
+            'email' => 'owner@example.com',
+        ]);
+        $server = $this->makeServer($user);
+
+        $this->bindExecutor(
+            "NO_DOCKER=1\n",
+            "NO_PM2=1\n",
+            "nginx.service loaded active running nginx\nmongod.service loaded active running MongoDB\n"
+        );
+
+        $service = app(ServerMonitoringSetupService::class);
+        $result = $service->apply($server, [
+            'systemd-watch-nginx.service',
+            'systemd-watch-mongod.service',
+        ], true, true, $user->id);
+
+        $this->assertTrue($result['ok']);
+        $this->assertCount(2, $result['applied']);
+        $this->assertDatabaseHas('server_systemd_watches', [
+            'server_id' => $server->id,
+            'unit' => 'nginx.service',
+            'enabled' => true,
+        ]);
+        $this->assertDatabaseHas('server_systemd_watches', [
+            'server_id' => $server->id,
+            'unit' => 'mongod.service',
+            'enabled' => true,
+        ]);
     }
 
     public function test_apply_creates_uptime_and_log_alerts(): void
@@ -223,15 +266,22 @@ OUT
         ]);
     }
 
-    private function bindExecutor(string $dockerOut, string $pm2Out): void
+    private function bindExecutor(string $dockerOut, string $pm2Out, string $systemdOut = ''): void
     {
-        $this->app->instance(ExecutorClient::class, new class($dockerOut, $pm2Out) extends ExecutorClient {
-            public function __construct(private string $dockerOut, private string $pm2Out) {}
+        $this->app->instance(ExecutorClient::class, new class($dockerOut, $pm2Out, $systemdOut) extends ExecutorClient {
+            public function __construct(
+                private string $dockerOut,
+                private string $pm2Out,
+                private string $systemdOut,
+            ) {}
 
             public function exec(array $sshPayload, string $script, int $timeoutSeconds = 60): array
             {
                 if (str_contains($script, 'pm2 jlist')) {
                     return ['ok' => true, 'output' => $this->pm2Out, 'message' => null];
+                }
+                if (str_contains($script, 'list-units') || str_contains($script, 'systemctl list-units')) {
+                    return ['ok' => true, 'output' => $this->systemdOut !== '' ? $this->systemdOut : "NO_SYSTEMD=1\n", 'message' => null];
                 }
                 if (str_contains($script, 'docker')) {
                     return ['ok' => true, 'output' => $this->dockerOut, 'message' => null];

@@ -1108,7 +1108,7 @@ const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
 const MONITORING_SUGGESTIONS_URL = @json(route('servers.monitoring.suggestions', $server));
 const MONITORING_APPLY_URL = @json(route('servers.monitoring.apply', $server));
 let monitoringSuggestions = [];
-let monitoringDiscovered = { docker: { items: [] }, pm2: { items: [] } };
+let monitoringDiscovered = { docker: { items: [] }, pm2: { items: [] }, systemd: { items: [] } };
 
 async function monitoringSetupScan() {
     const status = document.getElementById('monitoring-setup-status');
@@ -1127,9 +1127,11 @@ async function monitoringSetupScan() {
             const d = data.discovered || {};
             const dockerN = (d.docker?.items || []).length;
             const pm2N = (d.pm2?.items || []).length;
+            const systemdN = (d.systemd?.items || []).length;
             const bits = [];
             if (d.docker?.installed) bits.push(dockerN + ' Docker container' + (dockerN === 1 ? '' : 's'));
             if (d.pm2?.installed) bits.push(pm2N + ' PM2 app' + (pm2N === 1 ? '' : 's'));
+            if (d.systemd?.installed) bits.push(systemdN + ' systemd service' + (systemdN === 1 ? '' : 's'));
             status.textContent = bits.length
                 ? ('Found ' + bits.join(', ') + '. Tick what you want watched, then Apply.')
                 : 'Scan done. Tick suggestions below (or add an uptime URL under Uptime).';
@@ -1156,6 +1158,8 @@ function monitoringSetupRender(data) {
         else bits.push('No Docker');
         if (d.pm2?.installed) bits.push('PM2 ' + (d.pm2.items || []).length);
         else bits.push('No PM2');
+        if (d.systemd?.installed) bits.push('systemd ' + (d.systemd.items || []).length);
+        else bits.push('No systemd');
         if (data.status?.has_metrics) bits.push('Metrics OK');
         if ((data.status?.uptime_checks || 0) > 0) bits.push('Uptime ' + data.status.uptime_checks);
         disc.className = 'text-[11px] text-slate-500';
