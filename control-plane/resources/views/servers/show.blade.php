@@ -609,13 +609,83 @@
                             <th class="px-3 py-2 text-left">Active</th>
                             <th class="px-3 py-2 text-left hidden lg:table-cell">Sub</th>
                             <th class="px-3 py-2 text-left hidden lg:table-cell">Description</th>
+                            @if($canManageServer ?? true)
+                            <th class="px-3 py-2 text-right">Watch</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody id="systemd-table" class="divide-y divide-slate-800/50">
-                        <tr><td class="px-3 py-3 text-slate-500" colspan="5">Click Refresh to load services over SSH.</td></tr>
+                        <tr><td class="px-3 py-3 text-slate-500" colspan="{{ ($canManageServer ?? true) ? 6 : 5 }}">Click Refresh to load services over SSH.</td></tr>
                     </tbody>
                 </table>
             </div>
+
+            @if($canManageServer ?? true)
+            <div class="rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-3">
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-200">Watch for alerts</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Get a critical alert when a watched unit is not active (nginx, mysql, mongod, …).</p>
+                </div>
+
+                @php $watches = $server->systemdWatches ?? collect(); @endphp
+                @if($watches->isNotEmpty())
+                <ul class="divide-y divide-slate-800/60 rounded-lg border border-slate-800 overflow-hidden">
+                    @foreach($watches as $watch)
+                    <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-900/40">
+                        <div class="min-w-0">
+                            <span class="font-mono text-xs text-slate-200">{{ $watch->unit }}</span>
+                            @if($watch->is_down)
+                                <span class="ml-2 text-[10px] uppercase tracking-wider text-red-300">down ({{ $watch->last_state ?? 'inactive' }})</span>
+                            @elseif(! $watch->enabled)
+                                <span class="ml-2 text-[10px] uppercase tracking-wider text-slate-500">paused</span>
+                            @else
+                                <span class="ml-2 text-[10px] uppercase tracking-wider text-emerald-400/80">watching</span>
+                            @endif
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <form method="POST" action="{{ route('servers.systemd.watches.toggle', [$server, $watch]) }}">
+                                @csrf
+                                @method('PUT')
+                                <button type="submit" class="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800">
+                                    {{ $watch->enabled ? 'Pause' : 'Enable' }}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('servers.systemd.watches.destroy', [$server, $watch]) }}"
+                                  onsubmit="return confirm('Stop watching {{ $watch->unit }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="rounded border border-slate-700 px-2 py-1 text-[11px] text-red-300 hover:bg-slate-800">
+                                    Remove
+                                </button>
+                            </form>
+                        </div>
+                    </li>
+                    @endforeach
+                </ul>
+                @else
+                <p class="text-[11px] text-slate-500">No watched units yet. Add one below or use Watch next to a listed service.</p>
+                @endif
+
+                <form method="POST" action="{{ route('servers.systemd.watches.store', $server) }}" class="flex flex-wrap items-end gap-2" id="systemd-watch-form">
+                    @csrf
+                    <div class="space-y-1 flex-1 min-w-48">
+                        <label for="systemd-watch-unit" class="text-[10px] text-slate-400 uppercase tracking-wider">Unit name</label>
+                        <input id="systemd-watch-unit" name="unit" type="text" required maxlength="180"
+                               placeholder="nginx or mysql.service"
+                               list="systemd-watch-suggestions"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:border-emerald-500 font-mono"
+                               value="{{ old('unit') }}">
+                        <datalist id="systemd-watch-suggestions"></datalist>
+                    </div>
+                    <button type="submit" class="btn-primary">
+                        Watch unit
+                    </button>
+                </form>
+                @error('unit')
+                    <p class="text-xs text-red-300">{{ $message }}</p>
+                @enderror
+            </div>
+            @endif
 
             <pre id="systemd-journal" class="hidden max-h-80 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-words"></pre>
         </div>
@@ -1551,7 +1621,12 @@ function systemdSetMsg(text, kind = 'info') {
 function systemdRender() {
     const sel = document.getElementById('systemd-unit');
     const tbody = document.getElementById('systemd-table');
+    const suggestions = document.getElementById('systemd-watch-suggestions');
     if (!sel || !tbody) return;
+
+    const watched = new Set(@json(($server->systemdWatches ?? collect())->pluck('unit')->values()));
+    const canManage = {{ ($canManageServer ?? true) ? 'true' : 'false' }};
+    const colSpan = canManage ? 6 : 5;
 
     sel.innerHTML = '';
     if (!systemdUnits.length) {
@@ -1565,9 +1640,19 @@ function systemdRender() {
         });
     }
 
+    if (suggestions) {
+        suggestions.innerHTML = '';
+        systemdUnits.forEach(u => {
+            if (!u.unit) return;
+            const opt = document.createElement('option');
+            opt.value = u.unit;
+            suggestions.appendChild(opt);
+        });
+    }
+
     tbody.innerHTML = '';
     if (!systemdUnits.length) {
-        tbody.innerHTML = '<tr><td class="px-3 py-3 text-slate-500" colspan="5">No services found.</td></tr>';
+        tbody.innerHTML = `<tr><td class="px-3 py-3 text-slate-500" colspan="${colSpan}">No services found.</td></tr>`;
         return;
     }
 
@@ -1575,15 +1660,37 @@ function systemdRender() {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-800/20';
         const activeColor = (u.active === 'active') ? 'text-emerald-300' : (u.active === 'failed' ? 'text-red-300' : 'text-slate-400');
+        const unit = u.unit || '';
+        const already = watched.has(unit);
+        let watchCell = '';
+        if (canManage) {
+            watchCell = already
+                ? `<td class="px-3 py-2 text-right text-[11px] text-emerald-400/80">Watching</td>`
+                : `<td class="px-3 py-2 text-right">
+                    <button type="button" onclick="systemdWatchUnit(${JSON.stringify(unit)})"
+                            class="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800">
+                        Watch
+                    </button>
+                   </td>`;
+        }
         tr.innerHTML = `
-            <td class="px-3 py-2 text-slate-200 font-mono">${u.unit || '—'}</td>
+            <td class="px-3 py-2 text-slate-200 font-mono">${unit || '—'}</td>
             <td class="px-3 py-2 text-slate-500 hidden md:table-cell">${u.load || '—'}</td>
             <td class="px-3 py-2 ${activeColor}">${u.active || '—'}</td>
             <td class="px-3 py-2 text-slate-500 hidden lg:table-cell">${u.sub || '—'}</td>
             <td class="px-3 py-2 text-slate-500 hidden lg:table-cell">${u.desc || '—'}</td>
+            ${watchCell}
         `;
         tbody.appendChild(tr);
     });
+}
+
+function systemdWatchUnit(unit) {
+    const input = document.getElementById('systemd-watch-unit');
+    const form = document.getElementById('systemd-watch-form');
+    if (!input || !form || !unit) return;
+    input.value = unit;
+    form.submit();
 }
 
 async function systemdRefresh() {

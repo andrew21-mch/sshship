@@ -90,7 +90,10 @@ class ServerWebController extends Controller
 
         $timeline = $this->buildServerTimeline($server, $metrics);
 
-        $server->loadMissing(['logAlertRules' => fn ($q) => $q->latest('id')]);
+        $server->loadMissing([
+            'logAlertRules' => fn ($q) => $q->latest('id'),
+            'systemdWatches' => fn ($q) => $q->orderBy('unit'),
+        ]);
 
         $access = $this->teamAccess($request);
 

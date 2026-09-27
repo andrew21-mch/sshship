@@ -125,6 +125,11 @@ class Server extends Model
         return $this->hasMany(LogAlertRule::class);
     }
 
+    public function systemdWatches(): HasMany
+    {
+        return $this->hasMany(ServerSystemdWatch::class);
+    }
+
     /**
      * Fields for executor SSH endpoints (/deploy, /exec, /ssh-test) and terminal exchange.
      *

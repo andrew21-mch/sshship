@@ -90,7 +90,7 @@ BASH;
         AlertEmailDigest $digest,
         ServerMetricRetention $retention,
     ): int {
-        $query = Server::query()->with(['alertRules', 'group', 'user']);
+        $query = Server::query()->with(['alertRules', 'group', 'user', 'systemdWatches']);
         if ($id = $this->option('server')) {
             $query->where('id', $id);
         }
@@ -299,6 +299,7 @@ BASH;
 
         // Infrastructure health checks (container restarts / failed services)
         $this->checkInfraHealth($server, $digest);
+        $this->checkSystemdWatches($server, $digest);
         $this->checkDowntimeRisk($server, $digest, $latestMetric);
 
         foreach ($server->alertRules->where('enabled', true) as $rule) {
@@ -656,6 +657,172 @@ BASH;
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'systemd', $lines);
             }
             $channels->notifyChat($owner, "⚠ {$title}\n{$body}", $server, "infra.systemd.{$server->id}");
+        }
+    }
+
+    /**
+     * Alert when a watched systemd unit is not ActiveState=active.
+     * Cooldown reuses the account unreachable reminder interval (default 6h).
+     */
+    private function checkSystemdWatches(Server $server, AlertEmailDigest $digest): void
+    {
+        $owner = $server->user;
+        if (! $owner || PlanLimits::for($owner)->cannot('docker_monitoring')) {
+            return;
+        }
+
+        $watches = $server->relationLoaded('systemdWatches')
+            ? $server->systemdWatches->where('enabled', true)->values()
+            : $server->systemdWatches()->where('enabled', true)->get();
+
+        if ($watches->isEmpty()) {
+            return;
+        }
+
+        $units = $watches->pluck('unit')->filter()->unique()->values()->all();
+        if ($units === []) {
+            return;
+        }
+
+        $escaped = array_map(static fn (string $u) => escapeshellarg($u), $units);
+        $list = implode(' ', $escaped);
+        $script = <<<BASH
+set -euo pipefail
+if ! command -v systemctl >/dev/null 2>&1; then exit 0; fi
+for u in {$list}; do
+  state=\$(systemctl is-active "\$u" 2>/dev/null || true)
+  [ -z "\$state" ] && state=unknown
+  printf '%s=%s\\n' "\$u" "\$state"
+done
+BASH;
+
+        $states = [];
+        try {
+            $res = app(\App\Services\Executor\ExecutorClient::class)->exec($server->executorSshPayload(), $script, 20);
+            if (($res['ok'] ?? false) && is_string($res['output'] ?? null)) {
+                foreach (preg_split("/\r?\n/", trim($res['output'])) as $line) {
+                    $line = trim((string) $line);
+                    if ($line === '' || ! str_contains($line, '=')) {
+                        continue;
+                    }
+                    [$unit, $state] = array_pad(explode('=', $line, 2), 2, 'unknown');
+                    $unit = trim((string) $unit);
+                    $state = strtolower(trim((string) $state));
+                    if ($unit !== '') {
+                        $states[$unit] = $state !== '' ? $state : 'unknown';
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            return;
+        }
+
+        if ($states === []) {
+            return;
+        }
+
+        $channels = app(AlertChannels::class);
+        $cooldownMinutes = max(60, (int) ($owner->unreachable_alert_cooldown_minutes ?? 360));
+        $link = url("/servers/{$server->id}");
+
+        foreach ($watches as $watch) {
+            /** @var \App\Models\ServerSystemdWatch $watch */
+            $state = $states[$watch->unit] ?? null;
+            if ($state === null) {
+                continue;
+            }
+
+            if ($state === 'active') {
+                if ($watch->is_down) {
+                    $watch->forceFill([
+                        'is_down' => false,
+                        'last_state' => 'active',
+                        'last_alerted_at' => null,
+                    ])->save();
+
+                    $title = "Recovered: {$watch->unit} on {$server->name}";
+                    $body = "`{$watch->unit}` is active again on **{$server->name}**.";
+                    $plain = trim(str_replace(['**', '`'], '', $body));
+
+                    InAppNotification::notify($owner->id, 'alert', $title, $plain, $link);
+                    $digest->sendCritical(
+                        $owner,
+                        "✅ {$title}",
+                        $title,
+                        $plain,
+                        $link,
+                        $server,
+                    );
+                    $channels->notifyChat(
+                        $owner,
+                        "✅ {$title}\n{$plain}",
+                        $server,
+                        "systemd.watch.recovery.{$server->id}.{$watch->unit}",
+                    );
+                    $this->info("  [OK] {$watch->unit} recovered on {$server->name}");
+                } elseif ($watch->last_state !== 'active') {
+                    $watch->forceFill(['last_state' => 'active', 'is_down' => false])->save();
+                }
+
+                continue;
+            }
+
+            // Not active — claim alert inside cooldown window.
+            $claimed = \App\Models\ServerSystemdWatch::query()
+                ->whereKey($watch->id)
+                ->where('enabled', true)
+                ->where(function ($q) use ($cooldownMinutes) {
+                    $q->whereNull('last_alerted_at')
+                        ->orWhere('last_alerted_at', '<=', now()->subMinutes($cooldownMinutes));
+                })
+                ->update([
+                    'is_down' => true,
+                    'last_state' => $state,
+                    'last_alerted_at' => now(),
+                ]);
+
+            if ($claimed === 0) {
+                if (! $watch->is_down || $watch->last_state !== $state) {
+                    $watch->forceFill(['is_down' => true, 'last_state' => $state])->save();
+                }
+                $this->line("  [skip] #{$server->id} watch {$watch->unit} cooldown active");
+
+                continue;
+            }
+
+            $watch->is_down = true;
+            $watch->last_state = $state;
+            $watch->last_alerted_at = now();
+
+            $reminderLabel = $this->unreachableCooldownLabel($cooldownMinutes);
+            $title = "Critical: {$watch->unit} not active on {$server->name}";
+            $body = "`{$watch->unit}` is **{$state}** on **{$server->name}** (expected active).\n\n"
+                ."You will get at most one reminder every {$reminderLabel} while it stays down.\n\n"
+                .'Check the service on the server, then confirm it is running again.';
+            $plain = trim(str_replace(['**', '`'], '', $body));
+
+            \App\Models\AuditLog::record('server.systemd_watch_down', $server, [
+                'unit' => $watch->unit,
+                'state' => $state,
+                'cooldown_minutes' => $cooldownMinutes,
+            ], $owner);
+
+            InAppNotification::notify($owner->id, 'critical', $title, $plain, $link);
+            $digest->sendCritical(
+                $owner,
+                "🚨 {$title}",
+                $title,
+                $plain,
+                $link,
+                $server,
+            );
+            $channels->notifyChat(
+                $owner,
+                "🚨 {$title}\n{$plain}",
+                $server,
+                "systemd.watch.{$server->id}.{$watch->unit}",
+            );
+            $this->warn("  [CRITICAL] {$watch->unit} is {$state} on {$server->name}");
         }
     }
 

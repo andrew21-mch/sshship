@@ -353,6 +353,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get(   'servers/{server}/systemd/journal.json',                 [ServerWebController::class, 'systemdJournalJson'])->name('servers.systemd.journal');
         Route::get(   'servers/{server}/systemd/journal.stream',               [ServerWebController::class, 'systemdJournalStream'])->name('servers.systemd.journal.stream');
         Route::get(   'servers/{server}/systemd/journal.txt',                  [ServerWebController::class, 'systemdJournalDownload'])->name('servers.systemd.journal.download');
+        Route::post(  'servers/{server}/systemd/watches',                      [\App\Http\Controllers\Dashboard\SystemdWatchController::class, 'store'])->name('servers.systemd.watches.store');
+        Route::put(   'servers/{server}/systemd/watches/{watch}/toggle',       [\App\Http\Controllers\Dashboard\SystemdWatchController::class, 'toggle'])->name('servers.systemd.watches.toggle');
+        Route::delete('servers/{server}/systemd/watches/{watch}',              [\App\Http\Controllers\Dashboard\SystemdWatchController::class, 'destroy'])->name('servers.systemd.watches.destroy');
         Route::post(  'servers/{server}/log-alerts',                           [LogAlertRuleController::class, 'store'])->name('log-alerts.store');
         Route::put(   'servers/{server}/log-alerts/{rule}/toggle',             [LogAlertRuleController::class, 'toggle'])->name('log-alerts.toggle');
         Route::delete('servers/{server}/log-alerts/{rule}',                    [LogAlertRuleController::class, 'destroy'])->name('log-alerts.destroy');
