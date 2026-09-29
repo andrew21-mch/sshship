@@ -22,11 +22,11 @@ Settings are saved under `/etc/sshship/deploy.conf`. Later full redeploys can om
 
 ```bash
 cd /path/to/your-git-checkout
-git pull origin main
 sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship
+# already pulled? add --no-pull
 ```
 
-Pulls (optional), rsyncs into the live app dir, builds, migrates, restarts. Never asks for a domain. Never deletes DB / `.env` / storage.
+Pulls `REPO_DIR` once (unless `--no-pull`), rsyncs into the live app dir (APP_DIR is not git-pulled), builds, migrates, restarts. Never asks for a domain. Never deletes DB / `.env` / storage.
 
 Full redeploy (also nginx/Docker refresh):
 
@@ -58,7 +58,6 @@ sudo bash deploy/install-one-vps.sh --domain sshship.cloud --db-password '...' -
 
 # Routine production updates (preferred)
 cd /path/to/git-checkout
-git pull origin main   # or let the script pull
 sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship --with-observatory
 ```
 

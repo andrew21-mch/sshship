@@ -18,11 +18,12 @@ set -euo pipefail
 #
 # Full redeploy (same as before — no domain prompt if /etc/sshship/deploy.conf exists):
 #   cd /path/to/git-checkout
-#   git pull
+#   git pull   # installer does not pull; update checkout first
 #   sudo bash deploy/install-one-vps.sh --repo-dir "$PWD" --app-dir /var/www/sshship
 #
 # Routine updates (lighter, same two-dir rsync — preferred day-to-day):
 #   sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship
+#   # script pulls REPO_DIR once (use --no-pull if already pulled); APP_DIR via rsync only
 #   sudo bash deploy/update-production.sh --with-observatory
 #   # later updates keep Observatory if SSHSHIP_WITH_OBSERVATORY=true in deploy.conf
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

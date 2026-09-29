@@ -40,6 +40,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return;
             }
 
+            if ($e instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
+                return;
+            }
+
             $statusCode = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
             if ($statusCode < 500) {
                 return;

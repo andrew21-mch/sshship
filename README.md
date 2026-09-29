@@ -52,18 +52,18 @@ The script provisions:
 
 Two directories (this is the intended production layout):
 
-- **repo dir** — git checkout you `git pull` into  
-- **app dir** — live runtime, usually `/var/www/sshship`
+- **repo dir** — git checkout (script pulls once here, then rsyncs)  
+- **app dir** — live runtime, usually `/var/www/sshship` (not a git pull target)
 
 ```bash
 cd /path/to/your-git-checkout
-git pull origin main
 sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship
+# already pulled? add --no-pull
 ```
 
-That rsyncs code into the app dir (keeps `.env` + `storage`), rebuilds Laravel + executor, migrates, and restarts services. It does **not** ask for a domain and does **not** wipe the database.
+That pulls `REPO_DIR` once (unless `--no-pull`), rsyncs into the app dir (keeps `.env` + `storage`), rebuilds Laravel + executor, migrates, and restarts services. It does **not** ask for a domain and does **not** wipe the database.
 
-Same two-dir flow with the full installer (heavier; also refreshes nginx/Docker services):
+Same two-dir flow with the full installer (heavier; also refreshes nginx/Docker services — pull the checkout yourself first):
 
 ```bash
 cd /path/to/your-git-checkout

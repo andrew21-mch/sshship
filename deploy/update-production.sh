@@ -3,8 +3,9 @@ set -euo pipefail
 
 # Production update for the two-directory layout (routine deploys):
 #
-#   REPO_DIR  = git checkout you pull into  (source)
-#   APP_DIR   = live app dir (/var/www/sshship)  (destination)
+#   REPO_DIR  = git checkout (source) — pulled once, then rsynced
+#   APP_DIR   = live app dir (/var/www/sshship) (destination) — NOT a git checkout;
+#               never git-pulled; updated only via rsync from REPO_DIR
 #
 # Syncs code with rsync (preserves .env + storage), builds Laravel + executor,
 # optionally builds Observatory, migrates, and restarts services.
@@ -13,7 +14,7 @@ set -euo pipefail
 # Usage (run from the git checkout, or pass paths explicitly):
 #   sudo bash deploy/update-production.sh
 #   sudo bash deploy/update-production.sh --repo-dir /root/sshship-repo --app-dir /var/www/sshship
-#   sudo bash deploy/update-production.sh --no-pull
+#   sudo bash deploy/update-production.sh --no-pull   # if you already pulled REPO_DIR
 #   sudo bash deploy/update-production.sh --branch main
 #
 # Observatory (opt-in; also honored from /etc/sshship/deploy.conf):
@@ -43,7 +44,7 @@ while [[ $# -gt 0 ]]; do
     --with-observatory) WITH_OBSERVATORY="true"; OBSERVATORY_FROM_CLI="true"; shift 1;;
     --skip-observatory) WITH_OBSERVATORY="false"; OBSERVATORY_FROM_CLI="true"; shift 1;;
     -h|--help)
-      sed -n '2,28p' "$0"
+      sed -n '2,25p' "$0"
       exit 0
       ;;
     *) echo "Unknown arg: $1" >&2; exit 2;;
@@ -119,10 +120,11 @@ echo "    repo (pull/source): $REPO_DIR"
 echo "    app  (live/dest):   $APP_DIR"
 echo "    observatory:        $WITH_OBSERVATORY"
 
+# Single pull of REPO_DIR only. APP_DIR is updated by rsync below (not git).
+# Use --no-pull if you already pulled this checkout yourself.
 if [[ "$DO_PULL" == "true" ]]; then
   if [[ -d "$REPO_DIR/.git" ]]; then
     echo "==> git pull in $REPO_DIR (origin/$BRANCH)"
-    git -C "$REPO_DIR" fetch origin
     git -C "$REPO_DIR" pull --ff-only origin "$BRANCH"
   else
     echo "==> No .git in $REPO_DIR — skipping pull"
