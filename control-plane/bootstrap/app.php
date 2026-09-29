@@ -105,8 +105,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (\Throwable $e, Request $request) {
             $statusCode = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
+            $wantsJson = $request->expectsJson() || $request->is('api/*');
 
-            if ($request->expectsJson()) {
+            if ($wantsJson) {
                 if ($statusCode < 500) {
                     return null;
                 }

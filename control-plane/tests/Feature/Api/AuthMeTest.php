@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\AuthLoginNotifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -72,6 +74,79 @@ class AuthMeTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['token', 'token_type', 'user' => ['id', 'email']])
             ->assertJsonPath('user.email', $user->email);
+    }
+
+    public function test_login_still_returns_token_when_audit_log_throws(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'audit-boom@example.com',
+            'password' => 'password',
+            'plan' => 'starter',
+        ]);
+
+        // Fires for api_token.created (token observer) and auth.login — both must be fail-open.
+        AuditLog::creating(function (): void {
+            throw new \RuntimeException('audit log unavailable');
+        });
+
+        $this->postJson('/api/v1/login', [
+            'email' => 'audit-boom@example.com',
+            'password' => 'password',
+        ])
+            ->assertOk()
+            ->assertJsonStructure(['token', 'token_type', 'user' => ['id', 'email']])
+            ->assertJsonPath('user.email', $user->email);
+
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'tokenable_id' => $user->id,
+            'name' => 'observatory',
+        ]);
+    }
+
+    public function test_login_still_returns_token_when_notifier_throws(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'notify-boom@example.com',
+            'password' => 'password',
+            'plan' => 'starter',
+        ]);
+
+        $this->mock(AuthLoginNotifier::class, function ($mock): void {
+            $mock->shouldReceive('notify')
+                ->once()
+                ->andThrow(new \RuntimeException('notifier exploded'));
+        });
+
+        $this->postJson('/api/v1/login', [
+            'email' => 'notify-boom@example.com',
+            'password' => 'password',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.email', $user->email)
+            ->assertJsonStructure(['token']);
+    }
+
+    public function test_login_throttle_returns_json_429_not_redirect(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'throttle@example.com',
+            'password' => 'password',
+            'plan' => 'starter',
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/login', [
+                'email' => 'throttle@example.com',
+                'password' => 'password',
+            ])->assertOk();
+        }
+
+        $this->postJson('/api/v1/login', [
+            'email' => 'throttle@example.com',
+            'password' => 'password',
+        ])
+            ->assertStatus(429)
+            ->assertJsonPath('message', 'Too many login attempts. Please wait a minute.');
     }
 
     public function test_monitoring_overview_forbids_token_with_null_abilities(): void

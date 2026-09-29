@@ -125,7 +125,13 @@ class AuditLog extends Model
             $teamId = $ctxTeamId;
         }
 
-        return self::create([
+        if ($teamId !== null && (! is_numeric($teamId) || (int) $teamId <= 0)) {
+            $teamId = null;
+        } else {
+            $teamId = $teamId !== null ? (int) $teamId : null;
+        }
+
+        $payload = [
             'user_id'        => $userId,
             'team_id'        => $teamId,
             'event'          => $event,
@@ -134,7 +140,20 @@ class AuditLog extends Model
             'meta'           => $meta !== [] ? $meta : null,
             'ip'             => request()?->ip(),
             'created_at'     => now(),
-        ]);
+        ];
+
+        try {
+            return self::create($payload);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Stale current_team_id (or similar FK) must not break auth / token issuance.
+            if ($payload['team_id'] !== null) {
+                $payload['team_id'] = null;
+
+                return self::create($payload);
+            }
+
+            throw $e;
+        }
     }
 
     public function user(): BelongsTo

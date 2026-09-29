@@ -168,4 +168,43 @@ class ServerUnreachableAlertThrottleTest extends TestCase
         $this->assertNull($server->unreachable_notified_at);
         Mail::assertNothingSent();
     }
+
+    public function test_metrics_fail_streak_caps_instead_of_overflowing(): void
+    {
+        Mail::fake();
+
+        $user = User::factory()->create([
+            'email' => 'ops@example.com',
+            'unreachable_alert_cooldown_minutes' => 360,
+        ]);
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'prod',
+            'host' => '192.0.2.50',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'FAKEKEY',
+            'metrics_fail_streak' => 32767,
+            'unreachable_notified_at' => now(),
+        ]);
+
+        App::bind(ExecutorClient::class, function () {
+            return new class extends ExecutorClient {
+                public function __construct() {}
+
+                public function exec(array $sshPayload, string $script, int $timeoutSeconds = 60): array
+                {
+                    return ['ok' => false, 'message' => 'ssh: handshake failed', 'output' => ''];
+                }
+            };
+        });
+
+        $exit = Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
+
+        $this->assertSame(0, $exit);
+        $server->refresh();
+        $this->assertSame(32767, (int) $server->metrics_fail_streak);
+        Mail::assertNothingSent();
+    }
 }

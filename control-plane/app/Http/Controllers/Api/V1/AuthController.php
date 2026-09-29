@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Services\AuthLoginNotifier;
 use Illuminate\Http\JsonResponse;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken as SanctumPersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -46,7 +48,7 @@ class AuthController extends Controller
 
         $user = User::query()->where('email', $data['email'])->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
+        if (! $user || ! is_string($user->password) || $user->password === '' || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Invalid credentials.'],
             ]);
@@ -57,9 +59,21 @@ class AuthController extends Controller
             ]);
         }
 
+        // Issue the token first. Audit / login-alert side effects must never 500 the response
+        // (PersonalAccessToken::created also audits; that observer is fail-open in AppServiceProvider).
         $token = $user->createToken('observatory', ['*'])->plainTextToken;
-        AuditLog::record('auth.login', $user, ['via' => 'observatory_api'], $user);
-        app(AuthLoginNotifier::class)->notify($user, $request, 'api');
+
+        try {
+            AuditLog::record('auth.login', $user, ['via' => 'observatory_api'], $user);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        try {
+            app(AuthLoginNotifier::class)->notify($user, $request, 'api');
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'token' => $token,
@@ -104,7 +118,10 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()?->currentAccessToken()?->delete();
+        $token = $request->user()?->currentAccessToken();
+        if ($token instanceof PersonalAccessToken || $token instanceof SanctumPersonalAccessToken) {
+            $token->delete();
+        }
 
         return response()->json(['ok' => true]);
     }

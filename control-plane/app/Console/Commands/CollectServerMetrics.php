@@ -23,6 +23,12 @@ use Illuminate\Support\Facades\Log;
 
 class CollectServerMetrics extends Command
 {
+    /**
+     * PostgreSQL maps Laravel unsignedSmallInteger to signed smallint (max 32767).
+     * Cap the streak so a long-down host cannot crash the collector with "smallint out of range".
+     */
+    public const METRICS_FAIL_STREAK_MAX = 32767;
+
     protected $signature   = 'servers:collect-metrics {--server= : Collect for a specific server ID only}';
     protected $description = 'SSH into every server via the executor and collect CPU, RAM, disk metrics.';
 
@@ -170,7 +176,13 @@ BASH;
         } catch (\Throwable $e) {
             Log::warning("Metrics collection failed for server #{$server->id}: {$e->getMessage()}");
             $this->warn("  [FAIL] #{$server->id} {$server->name}: {$e->getMessage()}");
-            $this->alertServerUnreachable($server, $e->getMessage(), $digest);
+            try {
+                $this->alertServerUnreachable($server, $e->getMessage(), $digest);
+            } catch (\Throwable $alertError) {
+                // Never let unreachable-alert bookkeeping abort the whole schedule run.
+                Log::error("Unreachable alert handling failed for server #{$server->id}: {$alertError->getMessage()}");
+                $this->error("  [alert-fail] #{$server->id}: {$alertError->getMessage()}");
+            }
         }
     }
 
@@ -195,10 +207,13 @@ BASH;
         $failThreshold = 3;
         $cooldownMinutes = max(60, min(10080, (int) ($owner->unreachable_alert_cooldown_minutes ?? 360)));
 
-        // Atomic streak bump (avoids stale in-memory counters across overlapping runs).
-        Server::query()->whereKey($server->id)->increment('metrics_fail_streak');
+        // Atomic capped streak bump (avoids stale counters + PostgreSQL smallint overflow).
+        Server::query()
+            ->whereKey($server->id)
+            ->where('metrics_fail_streak', '<', self::METRICS_FAIL_STREAK_MAX)
+            ->increment('metrics_fail_streak');
         $server->refresh();
-        $streak = (int) $server->metrics_fail_streak;
+        $streak = min(self::METRICS_FAIL_STREAK_MAX, (int) $server->metrics_fail_streak);
 
         if ($streak < $failThreshold) {
             $this->line("  [skip] #{$server->id} unreachable streak {$streak}/{$failThreshold} — not notifying yet");

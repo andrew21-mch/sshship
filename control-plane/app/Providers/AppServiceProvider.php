@@ -60,21 +60,29 @@ class AppServiceProvider extends ServiceProvider
             if ($token->tokenable_type !== User::class) {
                 return;
             }
-            $actor = User::query()->find($token->tokenable_id);
-            AuditLog::record('api_token.created', null, [
-                'name'      => $token->name,
-                'abilities' => $token->abilities,
-            ], $actor);
+            try {
+                $actor = User::query()->find($token->tokenable_id);
+                AuditLog::record('api_token.created', null, [
+                    'name'      => $token->name,
+                    'abilities' => $token->abilities,
+                ], $actor);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         });
 
         PersonalAccessToken::deleted(function (PersonalAccessToken $token): void {
             if ($token->tokenable_type !== User::class) {
                 return;
             }
-            $actor = User::query()->find($token->tokenable_id);
-            AuditLog::record('api_token.revoked', null, [
-                'name' => $token->name,
-            ], $actor);
+            try {
+                $actor = User::query()->find($token->tokenable_id);
+                AuditLog::record('api_token.revoked', null, [
+                    'name' => $token->name,
+                ], $actor);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         });
 
         Event::listen(Registered::class, CreatePersonalWorkspaceForNewUser::class);
