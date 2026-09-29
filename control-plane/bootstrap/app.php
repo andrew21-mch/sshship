@@ -10,6 +10,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -41,6 +42,11 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($e instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
+                return;
+            }
+
+            // Client errors (validation, etc.) are not "unhandled 500s" — skip noisy report.
+            if ($e instanceof ValidationException || $e instanceof AuthenticationException) {
                 return;
             }
 
@@ -112,6 +118,12 @@ return Application::configure(basePath: dirname(__DIR__))
             // (e.g. JSON 429). Must not be rewritten as a generic 500.
             if ($e instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
                 return $e->getResponse();
+            }
+
+            // ValidationException is NOT an HttpException — without this, API clients
+            // (Observatory login with bad password / 2FA) get a fake 500 + orphan error_reference.
+            if ($e instanceof ValidationException) {
+                return null;
             }
 
             $statusCode = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;

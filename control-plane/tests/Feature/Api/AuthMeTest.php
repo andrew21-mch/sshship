@@ -76,6 +76,23 @@ class AuthMeTest extends TestCase
             ->assertJsonPath('user.email', $user->email);
     }
 
+    public function test_login_invalid_credentials_returns_422_not_generic_500(): void
+    {
+        User::factory()->create([
+            'email' => 'obs@example.com',
+            'password' => 'password',
+            'plan' => 'starter',
+        ]);
+
+        $this->postJson('/api/v1/login', [
+            'email' => 'obs@example.com',
+            'password' => 'wrong-password',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['email'])
+            ->assertJsonMissingPath('error_reference');
+    }
+
     public function test_login_still_returns_token_when_audit_log_throws(): void
     {
         $user = User::factory()->create([
