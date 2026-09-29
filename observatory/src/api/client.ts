@@ -3,8 +3,11 @@ import { ApiError, messageFromPayload } from './errors';
 import type {
   AnnotationsResponse,
   AuthUser,
+  DashboardsResponse,
+  FilesystemsResponse,
   MeResponse,
   MetricRange,
+  ObservatoryDashboard,
   OverviewResponse,
   RecentAlertsResponse,
   RuntimeLogsResponse,
@@ -173,6 +176,30 @@ export async function fetchPm2Logs(
 ): Promise<RuntimeLogsResponse> {
   const qs = new URLSearchParams({ process, lines: String(lines) });
   return request<RuntimeLogsResponse>(`/api/v1/servers/${serverId}/runtime/pm2-logs?${qs}`);
+}
+
+export async function fetchServerFilesystems(serverId: number): Promise<FilesystemsResponse> {
+  return request<FilesystemsResponse>(`/api/v1/servers/${serverId}/filesystems`);
+}
+
+export async function fetchDashboards(): Promise<DashboardsResponse> {
+  return request<DashboardsResponse>('/api/v1/observatory/dashboards');
+}
+
+export async function createDashboard(body: {
+  name: string;
+  kind: ObservatoryDashboard['kind'];
+  config: ObservatoryDashboard['config'];
+  pinned?: boolean;
+}): Promise<ObservatoryDashboard> {
+  return request<ObservatoryDashboard>('/api/v1/observatory/dashboards', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteDashboard(id: number): Promise<void> {
+  await request<{ ok: boolean }>(`/api/v1/observatory/dashboards/${id}`, { method: 'DELETE' });
 }
 
 export async function fetchUptimeChecks(): Promise<UptimeListResponse> {

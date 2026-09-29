@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { fetchOverview, fetchServerMetrics } from '../api/client';
 import type { MetricRange } from '../api/types';
 import { DashboardPanel } from '../components/DashboardPanel';
@@ -8,17 +9,39 @@ import { TimeRangeBar } from '../components/TimeRangeBar';
 import { usePageToolbar } from '../context/ToolbarContext';
 
 const COMPARE_ZOOM_GROUP = 'observatory-compare-util';
+const RANGES: MetricRange[] = ['1h', '6h', '24h', '7d', '30d'];
+
+function parseRange(raw: string | null): MetricRange | null {
+  if (!raw) return null;
+  return RANGES.includes(raw as MetricRange) ? (raw as MetricRange) : null;
+}
 
 export function ComparePage() {
-  const [range, setRange] = useState<MetricRange>('24h');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [range, setRange] = useState<MetricRange>(parseRange(searchParams.get('range')) ?? '24h');
   const overview = useQuery({ queryKey: ['overview'], queryFn: fetchOverview });
   const servers = overview.data?.servers ?? [];
 
-  const [leftId, setLeftId] = useState<number | ''>('');
-  const [rightId, setRightId] = useState<number | ''>('');
+  const [leftId, setLeftId] = useState<number | ''>(() => {
+    const n = Number(searchParams.get('left'));
+    return Number.isFinite(n) && n > 0 ? n : '';
+  });
+  const [rightId, setRightId] = useState<number | ''>(() => {
+    const n = Number(searchParams.get('right'));
+    return Number.isFinite(n) && n > 0 ? n : '';
+  });
 
   const effectiveLeft = leftId === '' && servers[0] ? servers[0].id : leftId;
   const effectiveRight = rightId === '' && servers[1] ? servers[1].id : rightId;
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    next.set('range', range);
+    if (typeof effectiveLeft === 'number') next.set('left', String(effectiveLeft));
+    if (typeof effectiveRight === 'number') next.set('right', String(effectiveRight));
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range, effectiveLeft, effectiveRight]);
 
   const left = useQuery({
     queryKey: ['metrics', effectiveLeft, range],
@@ -41,7 +64,10 @@ export function ComparePage() {
     [servers, effectiveRight],
   );
 
-  const toolbar = useMemo(() => <TimeRangeBar value={range} onChange={setRange} compact />, [range]);
+  const toolbar = useMemo(
+    () => <TimeRangeBar value={range} onChange={setRange} compact />,
+    [range],
+  );
   usePageToolbar(toolbar);
 
   return (

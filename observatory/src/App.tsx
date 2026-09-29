@@ -5,6 +5,7 @@ import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AccountPage } from './pages/AccountPage';
 import { ComparePage } from './pages/ComparePage';
+import { DashboardsPage } from './pages/DashboardsPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ServerMetricsPage } from './pages/ServerMetricsPage';
@@ -54,6 +55,7 @@ export default function App() {
               }
             >
               <Route index element={<OverviewPage />} />
+              <Route path="dashboards" element={<DashboardsPage />} />
               <Route path="servers" element={<ServersPage />} />
               <Route path="servers/:serverId" element={<ServerMetricsPage />} />
               <Route path="compare" element={<ComparePage />} />

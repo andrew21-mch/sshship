@@ -230,3 +230,45 @@ export interface RuntimeLogsResponse {
   container?: string;
   process?: string;
 }
+
+export interface FilesystemMount {
+  fs: string | null;
+  mount: string | null;
+  size_gb: number | null;
+  used_gb: number | null;
+  avail_gb: number | null;
+  use_percent: number | null;
+}
+
+export interface FilesystemsResponse {
+  server_id: number;
+  recorded_at: string | null;
+  filesystems: FilesystemMount[];
+}
+
+export type DashboardKind = 'overview' | 'server' | 'compare';
+
+export interface DashboardConfig {
+  path?: string;
+  range?: MetricRange;
+  refresh_sec?: number;
+  server_id?: number;
+  left_id?: number;
+  right_id?: number;
+  prefer_last?: boolean;
+}
+
+export interface ObservatoryDashboard {
+  id: number | string;
+  name: string;
+  kind: DashboardKind;
+  config: DashboardConfig;
+  pinned: boolean;
+  builtin: boolean;
+  updated_at: string | null;
+}
+
+export interface DashboardsResponse {
+  presets: ObservatoryDashboard[];
+  dashboards: ObservatoryDashboard[];
+}

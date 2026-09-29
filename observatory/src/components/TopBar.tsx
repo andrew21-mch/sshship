@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { fetchOverview } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToolbarSlot } from '../context/ToolbarContext';
+import { SaveLayoutButton } from './SaveLayoutButton';
 
 function planBadgeClass(plan: string | null | undefined): string {
   switch (plan) {
@@ -78,6 +79,14 @@ export function TopBar() {
         <span className="font-medium text-slate-200">Compare</span>
       </>
     );
+  } else if (location.pathname === '/dashboards') {
+    breadcrumb = (
+      <>
+        <span className="text-slate-600">Observatory</span>
+        <span className="text-slate-700">/</span>
+        <span className="font-medium text-slate-200">Dashboards</span>
+      </>
+    );
   } else if (location.pathname === '/account') {
     breadcrumb = (
       <>
@@ -107,6 +116,7 @@ export function TopBar() {
       <div className="relative flex min-w-0 items-center gap-2 text-sm text-slate-400">{breadcrumb}</div>
       <div className="relative flex flex-wrap items-center justify-end gap-3">
         {toolbar ? <div className="flex flex-wrap items-center gap-2">{toolbar}</div> : null}
+        <SaveLayoutButton />
         <div className="flex items-center gap-2 border-l border-[#2a2d33] pl-3">
           <span className="hidden text-sm text-slate-300 sm:block">{user?.name}</span>
           <span

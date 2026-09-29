@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { fetchOverview, fetchServerAnnotations, fetchServerMetrics } from '../api/client';
 import type { MetricRange } from '../api/types';
 import { AlertsPanel } from '../components/AlertsPanel';
+import { FilesystemPanel } from '../components/FilesystemPanel';
 import { LastUpdated } from '../components/LastUpdated';
 import { MetricChart } from '../components/MetricChart';
 import { MiniSparkline } from '../components/MiniSparkline';
@@ -13,7 +14,10 @@ import { StatPanel } from '../components/StatPanel';
 import { StatRowSkeleton } from '../components/Skeleton';
 import { TimeRangeBar } from '../components/TimeRangeBar';
 import { usePageToolbar } from '../context/ToolbarContext';
-import { useRefreshInterval } from '../hooks/useRefreshInterval';
+import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
+import { rememberLastServerId } from '../lib/lastServer';
+
+const RANGES: MetricRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
 function parseLoad(load: string | null | undefined): number | null {
   if (!load) return null;
@@ -22,11 +26,40 @@ function parseLoad(load: string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function parseRange(raw: string | null): MetricRange | null {
+  if (!raw) return null;
+  return RANGES.includes(raw as MetricRange) ? (raw as MetricRange) : null;
+}
+
 export function ServerMetricsPage() {
   const { serverId } = useParams();
   const id = Number(serverId);
-  const [range, setRange] = useState<MetricRange>('1h');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialRange = parseRange(searchParams.get('range')) ?? '1h';
+  const [range, setRange] = useState<MetricRange>(initialRange);
   const { refreshMs, refreshSec, setRefreshSec } = useRefreshInterval();
+
+  useEffect(() => {
+    if (Number.isFinite(id) && id > 0) rememberLastServerId(id);
+  }, [id]);
+
+  useEffect(() => {
+    const fromUrl = parseRange(searchParams.get('range'));
+    if (fromUrl && fromUrl !== range) setRange(fromUrl);
+    const refreshRaw = searchParams.get('refresh');
+    if (refreshRaw != null && refreshRaw !== '') {
+      const n = Number(refreshRaw);
+      if ([0, 15, 30, 60].includes(n) && n !== refreshSec) setRefreshSec(n as RefreshChoice);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync from URL on mount / param change only
+  }, [searchParams]);
+
+  const onRangeChange = (next: MetricRange) => {
+    setRange(next);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('range', next);
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const overview = useQuery({
     queryKey: ['overview'],
@@ -63,7 +96,7 @@ export function ServerMetricsPage() {
     () => (
       <div className="flex flex-wrap items-center gap-2">
         {liveRange ? <RefreshControl value={refreshSec} onChange={setRefreshSec} /> : null}
-        <TimeRangeBar value={range} onChange={setRange} compact />
+        <TimeRangeBar value={range} onChange={onRangeChange} compact />
       </div>
     ),
     [liveRange, refreshSec, setRefreshSec, range],
@@ -138,6 +171,8 @@ export function ServerMetricsPage() {
       ) : null}
 
       <AlertsPanel serverId={id} compact />
+
+      <FilesystemPanel serverId={id} refreshMs={liveRange ? refreshMs : false} />
 
       <div className="space-y-4">
         <MetricChart

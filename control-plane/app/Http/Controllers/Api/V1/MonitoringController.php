@@ -97,6 +97,47 @@ class MonitoringController extends Controller
         return response()->json($this->timeseries->forServer($server, $range));
     }
 
+    public function serverFilesystems(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('metrics')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('metrics'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        $latest = LatestServerMetricQuery::firstForServer($server->id);
+        $rows = is_array($latest?->filesystems) ? $latest->filesystems : [];
+
+        $filesystems = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $filesystems[] = [
+                'fs' => $row['fs'] ?? null,
+                'mount' => $row['mount'] ?? null,
+                'size_gb' => isset($row['size_gb']) ? round((float) $row['size_gb'], 2) : null,
+                'used_gb' => isset($row['used_gb']) ? round((float) $row['used_gb'], 2) : null,
+                'avail_gb' => isset($row['avail_gb']) ? round((float) $row['avail_gb'], 2) : null,
+                'use_percent' => isset($row['use_percent']) ? round((float) $row['use_percent'], 1) : null,
+            ];
+        }
+
+        usort($filesystems, static function (array $a, array $b): int {
+            return strcmp((string) ($a['mount'] ?? ''), (string) ($b['mount'] ?? ''));
+        });
+
+        return response()->json([
+            'server_id' => $server->id,
+            'recorded_at' => $latest?->recorded_at?->toIso8601String(),
+            'filesystems' => array_values($filesystems),
+        ]);
+    }
+
     public function serverRuntime(Request $request, Server $server): JsonResponse
     {
         $this->authorizeServerView($request, $server);
