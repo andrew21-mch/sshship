@@ -6,6 +6,7 @@ import type {
   MetricRange,
   OverviewResponse,
   RecentAlertsResponse,
+  ServerRuntimeResponse,
   TimeseriesResponse,
   UptimeDetailResponse,
   UptimeListResponse,
@@ -18,6 +19,19 @@ export interface LoginResponse {
   token_type: string;
   user: AuthUser;
 }
+
+export interface TwoFactorChallengeResponse {
+  two_factor_required: true;
+  challenge_token: string;
+  message: string;
+}
+
+export type LoginResult = LoginResponse | TwoFactorChallengeResponse;
+
+export function isTwoFactorChallenge(data: LoginResult): data is TwoFactorChallengeResponse {
+  return 'two_factor_required' in data && data.two_factor_required === true;
+}
+
 
 function apiBase(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '');
@@ -82,9 +96,9 @@ async function request<T>(path: string, init: RequestInit = {}, options: Request
   return json as T;
 }
 
-export async function loginWithPassword(email: string, password: string): Promise<LoginResponse> {
+export async function loginWithPassword(email: string, password: string): Promise<LoginResult> {
   setStoredToken(null);
-  const data = await request<LoginResponse>(
+  const data = await request<LoginResult>(
     '/api/v1/login',
     {
       method: 'POST',
@@ -92,9 +106,26 @@ export async function loginWithPassword(email: string, password: string): Promis
     },
     { skipAuth: true },
   );
+  if (isTwoFactorChallenge(data)) {
+    return data;
+  }
   setStoredToken(data.token);
   return data;
 }
+
+export async function loginWithTwoFactor(challengeToken: string, code: string): Promise<LoginResponse> {
+  const data = await request<LoginResponse>(
+    '/api/v1/login/two-factor',
+    {
+      method: 'POST',
+      body: JSON.stringify({ challenge_token: challengeToken, code }),
+    },
+    { skipAuth: true },
+  );
+  setStoredToken(data.token);
+  return data;
+}
+
 
 export async function fetchMe(): Promise<MeResponse> {
   return request<MeResponse>('/api/v1/me');
@@ -110,6 +141,10 @@ export async function fetchServerMetrics(
 ): Promise<TimeseriesResponse> {
   const qs = new URLSearchParams({ range });
   return request<TimeseriesResponse>(`/api/v1/servers/${serverId}/metrics?${qs}`);
+}
+
+export async function fetchServerRuntime(serverId: number): Promise<ServerRuntimeResponse> {
+  return request<ServerRuntimeResponse>(`/api/v1/servers/${serverId}/runtime`);
 }
 
 export async function fetchUptimeChecks(): Promise<UptimeListResponse> {

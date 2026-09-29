@@ -20,7 +20,8 @@ interface AuthState {
   loading: boolean;
   error: string | null;
   isAuthenticated: boolean;
-  loginPassword: (email: string, password: string) => Promise<void>;
+  loginPassword: (email: string, password: string) => Promise<api.LoginResult>;
+  loginTwoFactor: (challengeToken: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   clearError: () => void;
@@ -104,10 +105,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       setError(null);
       try {
-        await api.loginWithPassword(email, password);
+        const result = await api.loginWithPassword(email, password);
+        if (api.isTwoFactorChallenge(result)) {
+          setLoading(false);
+          return result;
+        }
         await refresh();
+        return result;
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Login failed');
+        setLoading(false);
+        throw e;
+      }
+    },
+    [refresh],
+  );
+
+  const loginTwoFactor = useCallback(
+    async (challengeToken: string, code: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        await api.loginWithTwoFactor(challengeToken, code);
+        await refresh();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Invalid code');
         setLoading(false);
         throw e;
       }
@@ -134,11 +156,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       isAuthenticated: Boolean(user),
       loginPassword,
+      loginTwoFactor,
       logout,
       refresh,
       clearError,
     }),
-    [user, plan, metricsEnabled, session, links, loading, error, loginPassword, logout, refresh, clearError],
+    [
+      user,
+      plan,
+      metricsEnabled,
+      session,
+      links,
+      loading,
+      error,
+      loginPassword,
+      loginTwoFactor,
+      logout,
+      refresh,
+      clearError,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

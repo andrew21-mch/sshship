@@ -1,0 +1,248 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { fetchServerRuntime } from '../api/client';
+import type { ServerRuntimeResponse } from '../api/types';
+import { DashboardPanel } from './DashboardPanel';
+
+function statusTone(state: string | null | undefined): string {
+  const s = (state ?? '').toLowerCase();
+  if (['running', 'active', 'online'].includes(s)) return 'text-emerald-400';
+  if (['exited', 'dead', 'failed', 'stopped', 'errored', 'inactive'].includes(s)) return 'text-red-400';
+  if (['restarting', 'paused', 'stopping'].includes(s)) return 'text-amber-400';
+  return 'text-slate-400';
+}
+
+function Empty({ children }: { children: string }) {
+  return <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">{children}</p>;
+}
+
+function TableShell({ children }: { children: ReactNode }) {
+  return <div className="observatory-scroll overflow-x-auto">{children}</div>;
+}
+
+function RuntimeTables({ data }: { data: ServerRuntimeResponse }) {
+  const statsByName = new Map(
+    (data.docker.stats ?? []).map((s) => [(s.name ?? '').replace(/^\//, ''), s]),
+  );
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <DashboardPanel
+        title="Docker containers"
+        subtitle={
+          data.docker.installed
+            ? `${data.docker.items.length} container${data.docker.items.length === 1 ? '' : 's'}`
+            : data.live
+              ? 'Not installed'
+              : 'Live inspect off'
+        }
+        accent="io"
+      >
+        {!data.docker.installed || data.docker.items.length === 0 ? (
+          <Empty>{data.docker.installed ? 'No containers' : 'Docker not available on this host'}</Empty>
+        ) : (
+          <TableShell>
+            <table className="w-full min-w-[420px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wide text-slate-500">
+                  <th className="px-2 py-2 font-medium">Name</th>
+                  <th className="px-2 py-2 font-medium">State</th>
+                  <th className="px-2 py-2 font-medium">CPU</th>
+                  <th className="px-2 py-2 font-medium">Mem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.docker.items.map((c, i) => {
+                  const name = (c.name ?? '').replace(/^\//, '');
+                  const st = statsByName.get(name);
+                  return (
+                    <tr key={c.id ?? `${name}-${i}`} className="border-b border-slate-800/60">
+                      <td className="px-2 py-2">
+                        <div className="font-medium text-slate-200">{name || '—'}</div>
+                        <div className="font-mono text-[10px] text-slate-600">{c.image ?? ''}</div>
+                      </td>
+                      <td className={`px-2 py-2 font-medium ${statusTone(c.state)}`}>{c.state ?? c.status ?? '—'}</td>
+                      <td className="px-2 py-2 font-mono text-slate-300">{st?.cpu ?? '—'}</td>
+                      <td className="px-2 py-2 font-mono text-slate-300">{st?.mem ?? '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableShell>
+        )}
+      </DashboardPanel>
+
+      <DashboardPanel
+        title="PM2 workers"
+        subtitle={
+          data.pm2.installed
+            ? `${data.pm2.items.length} process${data.pm2.items.length === 1 ? '' : 'es'}`
+            : data.live
+              ? 'Not installed'
+              : 'Live inspect off'
+        }
+        accent="cpu"
+      >
+        {!data.pm2.installed || data.pm2.items.length === 0 ? (
+          <Empty>{data.pm2.installed ? 'No PM2 apps' : 'PM2 not available on this host'}</Empty>
+        ) : (
+          <TableShell>
+            <table className="w-full min-w-[360px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wide text-slate-500">
+                  <th className="px-2 py-2 font-medium">Name</th>
+                  <th className="px-2 py-2 font-medium">Status</th>
+                  <th className="px-2 py-2 font-medium">CPU</th>
+                  <th className="px-2 py-2 font-medium">Mem</th>
+                  <th className="px-2 py-2 font-medium">↻</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.pm2.items.map((p, i) => (
+                  <tr key={String(p.id ?? p.name ?? i)} className="border-b border-slate-800/60">
+                    <td className="px-2 py-2 font-medium text-slate-200">{p.name ?? '—'}</td>
+                    <td className={`px-2 py-2 font-medium ${statusTone(p.status)}`}>{p.status ?? '—'}</td>
+                    <td className="px-2 py-2 font-mono text-slate-300">{p.cpu != null ? `${p.cpu}%` : '—'}</td>
+                    <td className="px-2 py-2 font-mono text-slate-300">{p.memory ?? '—'}</td>
+                    <td className="px-2 py-2 font-mono text-slate-400">{p.restarts ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableShell>
+        )}
+      </DashboardPanel>
+
+      <DashboardPanel title="systemd watches" subtitle={`${data.systemd_watches.length} watched`} accent="disk">
+        {data.systemd_watches.length === 0 ? (
+          <Empty>No systemd watches configured — add them in the main dashboard</Empty>
+        ) : (
+          <TableShell>
+            <table className="w-full min-w-[320px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wide text-slate-500">
+                  <th className="px-2 py-2 font-medium">Unit</th>
+                  <th className="px-2 py-2 font-medium">State</th>
+                  <th className="px-2 py-2 font-medium">Health</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.systemd_watches.map((w) => {
+                  const state = w.live_state ?? w.last_state;
+                  const ok = w.healthy ?? !w.is_down;
+                  return (
+                    <tr key={w.id} className="border-b border-slate-800/60">
+                      <td className="px-2 py-2 font-mono text-slate-200">{w.unit}</td>
+                      <td className={`px-2 py-2 font-medium ${statusTone(state)}`}>{state ?? '—'}</td>
+                      <td className={`px-2 py-2 font-medium ${ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {ok ? 'OK' : 'Down'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableShell>
+        )}
+      </DashboardPanel>
+
+      <DashboardPanel
+        title="Top processes"
+        subtitle={data.host.recorded_at ? `as of ${new Date(data.host.recorded_at).toLocaleTimeString()}` : 'from last metric'}
+        accent="ram"
+      >
+        {data.host.top_processes.length === 0 ? (
+          <Empty>No process snapshot yet</Empty>
+        ) : (
+          <TableShell>
+            <table className="w-full min-w-[280px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wide text-slate-500">
+                  <th className="px-2 py-2 font-medium">PID</th>
+                  <th className="px-2 py-2 font-medium">Command</th>
+                  <th className="px-2 py-2 font-medium">CPU</th>
+                  <th className="px-2 py-2 font-medium">Mem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.host.top_processes.map((p, i) => (
+                  <tr key={`${p.pid}-${i}`} className="border-b border-slate-800/60">
+                    <td className="px-2 py-2 font-mono text-slate-500">{p.pid ?? '—'}</td>
+                    <td className="px-2 py-2 font-medium text-slate-200">{p.comm ?? '—'}</td>
+                    <td className="px-2 py-2 font-mono text-slate-300">{p.cpu != null ? `${p.cpu}%` : '—'}</td>
+                    <td className="px-2 py-2 font-mono text-slate-300">{p.mem != null ? `${p.mem}%` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableShell>
+        )}
+      </DashboardPanel>
+
+      {data.host.failed_services.length > 0 ? (
+        <DashboardPanel title="Failed systemd services" subtitle="from last metric sample" accent="neutral" className="lg:col-span-2">
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {data.host.failed_services.map((s) => (
+              <li key={s} className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 font-mono text-[11px] text-red-300">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </DashboardPanel>
+      ) : null}
+    </div>
+  );
+}
+
+interface Props {
+  serverId: number;
+  refreshMs: number | false;
+}
+
+export function ServerRuntimePanels({ serverId, refreshMs }: Props) {
+  const runtime = useQuery({
+    queryKey: ['runtime', serverId],
+    queryFn: () => fetchServerRuntime(serverId),
+    enabled: serverId > 0,
+    refetchInterval: refreshMs,
+  });
+
+  if (runtime.isLoading) {
+    return (
+      <div className="grid gap-4 lg:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-40 animate-pulse rounded-lg border border-slate-800 bg-slate-900/40" />
+        ))}
+      </div>
+    );
+  }
+
+  if (runtime.error) {
+    return (
+      <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        {(runtime.error as Error).message}
+      </div>
+    );
+  }
+
+  if (!runtime.data) return null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="font-display m-0 text-sm font-semibold tracking-wide text-slate-200">Runtime</h2>
+          <p className="m-0 mt-0.5 text-xs text-slate-500">
+            Containers, PM2 workers, systemd watches, and host processes
+            {runtime.data.live ? ' · live SSH inspect' : ''}
+          </p>
+        </div>
+        {runtime.data.skip_reason ? (
+          <p className="m-0 max-w-md text-right text-[11px] text-amber-400/90">{runtime.data.skip_reason}</p>
+        ) : null}
+      </div>
+      <RuntimeTables data={runtime.data} />
+    </div>
+  );
+}

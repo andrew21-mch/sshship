@@ -93,6 +93,70 @@ class AuthMeTest extends TestCase
             ->assertJsonMissingPath('error_reference');
     }
 
+    public function test_login_with_two_factor_returns_challenge_then_token(): void
+    {
+        $g2fa = new \PragmaRX\Google2FA\Google2FA();
+        $secret = $g2fa->generateSecretKey();
+
+        $user = User::factory()->create([
+            'email' => '2fa@example.com',
+            'password' => 'password',
+            'plan' => 'starter',
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => encrypt(json_encode(['ABCD-EFGH'])),
+        ]);
+
+        $challenge = $this->postJson('/api/v1/login', [
+            'email' => '2fa@example.com',
+            'password' => 'password',
+        ])
+            ->assertOk()
+            ->assertJsonPath('two_factor_required', true)
+            ->assertJsonStructure(['challenge_token', 'message']);
+
+        $token = $challenge->json('challenge_token');
+        $this->assertIsString($token);
+        $this->assertArrayNotHasKey('token', $challenge->json());
+
+        $otp = $g2fa->getCurrentOtp($secret);
+
+        $this->postJson('/api/v1/login/two-factor', [
+            'challenge_token' => $token,
+            'code' => $otp,
+        ])
+            ->assertOk()
+            ->assertJsonStructure(['token', 'token_type', 'user' => ['id', 'email']])
+            ->assertJsonPath('user.email', $user->email);
+    }
+
+    public function test_login_two_factor_accepts_recovery_code(): void
+    {
+        $g2fa = new \PragmaRX\Google2FA\Google2FA();
+        $secret = $g2fa->generateSecretKey();
+
+        User::factory()->create([
+            'email' => '2fa-rec@example.com',
+            'password' => 'password',
+            'plan' => 'starter',
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => encrypt(json_encode(['ABCD-EFGH', 'IJKL-MNOP'])),
+        ]);
+
+        $token = $this->postJson('/api/v1/login', [
+            'email' => '2fa-rec@example.com',
+            'password' => 'password',
+        ])->json('challenge_token');
+
+        $this->postJson('/api/v1/login/two-factor', [
+            'challenge_token' => $token,
+            'code' => 'ABCD-EFGH',
+        ])
+            ->assertOk()
+            ->assertJsonStructure(['token']);
+    }
+
     public function test_login_still_returns_token_when_audit_log_throws(): void
     {
         $user = User::factory()->create([

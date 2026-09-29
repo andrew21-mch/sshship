@@ -12,6 +12,7 @@ export interface MeResponse {
   features: {
     metrics: boolean;
     api_tokens: boolean;
+    docker_monitoring?: boolean;
   };
   auth: {
     two_factor_enabled: boolean;
@@ -134,4 +135,69 @@ export interface MonitoringAlert {
 
 export interface RecentAlertsResponse {
   alerts: MonitoringAlert[];
+}
+
+export interface RuntimeTopProcess {
+  pid?: number;
+  comm?: string;
+  cpu?: number;
+  mem?: number;
+}
+
+export interface RuntimeDockerItem {
+  id?: string | null;
+  name?: string | null;
+  image?: string | null;
+  status?: string | null;
+  state?: string | null;
+  ports?: string | null;
+}
+
+export interface RuntimeDockerStat {
+  name?: string | null;
+  cpu?: string | null;
+  mem?: string | null;
+  mem_usage?: string | null;
+}
+
+export interface RuntimePm2Item {
+  id?: number | null;
+  name?: string | null;
+  status?: string | null;
+  mode?: string | null;
+  cpu?: number | null;
+  memory?: string | null;
+  restarts?: number | null;
+}
+
+export interface RuntimeSystemdWatch {
+  id: number;
+  unit: string;
+  last_state: string | null;
+  is_down: boolean;
+  live_state?: string | null;
+  healthy?: boolean;
+}
+
+export interface ServerRuntimeResponse {
+  server_id: number;
+  docker_monitoring: boolean;
+  live: boolean;
+  skipped_live: boolean;
+  skip_reason: string | null;
+  host: {
+    recorded_at: string | null;
+    top_processes: RuntimeTopProcess[];
+    failed_services: string[];
+  };
+  systemd_watches: RuntimeSystemdWatch[];
+  docker: {
+    installed: boolean;
+    items: RuntimeDockerItem[];
+    stats: RuntimeDockerStat[];
+  };
+  pm2: {
+    installed: boolean;
+    items: RuntimePm2Item[];
+  };
 }

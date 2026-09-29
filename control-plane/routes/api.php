@@ -33,6 +33,7 @@ Route::post('/internal/terminal/credentials', function (Request $request) {
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('/login/two-factor', [AuthController::class, 'loginTwoFactor'])->middleware('throttle:login');
 
     Route::post('/webhooks/github/{project}', [GitHubWebhookController::class, 'handle'])
         ->middleware('throttle:webhooks');
@@ -50,6 +51,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('monitoring/uptime',                             [MonitoringUptimeController::class, 'index']);
             Route::get('monitoring/uptime/{check}',                     [MonitoringUptimeController::class, 'show']);
             Route::get('servers/{server:id}/metrics',                [MonitoringController::class, 'serverMetrics']);
+            Route::get('servers/{server:id}/runtime',                [MonitoringController::class, 'serverRuntime']);
             Route::get('servers',                                      [ServerController::class, 'index']);
             Route::get('servers/{server:id}',                          [ServerController::class, 'show']);
             Route::get('projects',                                     [ProjectController::class, 'index']);

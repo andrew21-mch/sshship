@@ -9,10 +9,13 @@ use App\Models\User;
 use App\Services\AuthLoginNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken as SanctumPersonalAccessToken;
+use PragmaRX\Google2FA\Google2FA;
 
 class AuthController extends Controller
 {
@@ -30,13 +33,7 @@ class AuthController extends Controller
             'password' => $data['password'],
         ]);
 
-        $token = $user->createToken('observatory', ['*'])->plainTextToken;
-
-        return response()->json([
-            'token' => $token,
-            'token_type' => 'Bearer',
-            'user' => $this->userPayload($user),
-        ], 201);
+        return $this->tokenResponse($user, 'api', $request, 201);
     }
 
     public function login(Request $request): JsonResponse
@@ -53,33 +50,86 @@ class AuthController extends Controller
                 'email' => ['Invalid credentials.'],
             ]);
         }
+
         if ($user->hasTwoFactorEnabled()) {
-            throw ValidationException::withMessages([
-                'email' => ['Password-based API login is disabled for accounts with two-factor authentication. Create a personal access token from the dashboard instead.'],
+            $challenge = Str::random(64);
+            Cache::put('observatory.2fa.'.$challenge, [
+                'user_id' => $user->id,
+            ], now()->addMinutes(10));
+
+            return response()->json([
+                'two_factor_required' => true,
+                'challenge_token' => $challenge,
+                'message' => 'Enter the code from your authenticator app (or a recovery code).',
             ]);
         }
 
-        // Issue the token first. Audit / login-alert side effects must never 500 the response
-        // (PersonalAccessToken::created also audits; that observer is fail-open in AppServiceProvider).
-        $token = $user->createToken('observatory', ['*'])->plainTextToken;
+        return $this->tokenResponse($user, 'observatory_api', $request);
+    }
 
-        try {
-            AuditLog::record('auth.login', $user, ['via' => 'observatory_api'], $user);
-        } catch (\Throwable $e) {
-            report($e);
-        }
-
-        try {
-            app(AuthLoginNotifier::class)->notify($user, $request, 'api');
-        } catch (\Throwable $e) {
-            report($e);
-        }
-
-        return response()->json([
-            'token' => $token,
-            'token_type' => 'Bearer',
-            'user' => $this->userPayload($user),
+    public function loginTwoFactor(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'challenge_token' => ['required', 'string', 'max:128'],
+            'code' => ['required', 'string', 'max:64'],
         ]);
+
+        $cacheKey = 'observatory.2fa.'.$data['challenge_token'];
+        $payload = Cache::get($cacheKey);
+        if (! is_array($payload) || empty($payload['user_id'])) {
+            throw ValidationException::withMessages([
+                'code' => ['This challenge has expired. Sign in again.'],
+            ]);
+        }
+
+        $user = User::query()->find($payload['user_id']);
+        if (! $user || ! $user->hasTwoFactorEnabled()) {
+            Cache::forget($cacheKey);
+            throw ValidationException::withMessages([
+                'code' => ['This challenge has expired. Sign in again.'],
+            ]);
+        }
+
+        $code = str_replace(['-', ' '], '', trim($data['code']));
+        $via = null;
+
+        try {
+            $secret = decrypt($user->two_factor_secret);
+            if (is_string($secret) && $secret !== '' && (new Google2FA)->verifyKey($secret, $code)) {
+                $via = 'totp';
+            }
+        } catch (\Throwable) {
+            // Fall through to recovery codes / invalid.
+        }
+
+        if ($via === null) {
+            $codes = $user->twoFactorRecoveryCodes();
+            $normalizedInput = strtoupper($code);
+            $match = collect($codes)->first(
+                fn ($c) => str_replace(['-', ' '], '', strtoupper((string) $c)) === $normalizedInput
+            );
+            if ($match !== null) {
+                $via = 'recovery_code';
+                $matchNorm = str_replace(['-', ' '], '', strtoupper((string) $match));
+                $remaining = array_values(array_filter(
+                    $codes,
+                    fn ($c) => str_replace(['-', ' '], '', strtoupper((string) $c)) !== $matchNorm
+                ));
+                $user->forceFill([
+                    'two_factor_recovery_codes' => encrypt(json_encode($remaining)),
+                ])->save();
+            }
+        }
+
+        if ($via === null) {
+            throw ValidationException::withMessages([
+                'code' => ['Invalid code or recovery code.'],
+            ]);
+        }
+
+        Cache::forget($cacheKey);
+
+        return $this->tokenResponse($user, $via === 'totp' ? 'observatory_totp' : 'observatory_recovery', $request);
     }
 
     public function me(Request $request): JsonResponse
@@ -102,6 +152,7 @@ class AuthController extends Controller
             'features' => [
                 'metrics' => $limits->can('metrics'),
                 'api_tokens' => $limits->can('api_tokens'),
+                'docker_monitoring' => $limits->can('docker_monitoring'),
             ],
             'auth' => [
                 'two_factor_enabled' => $user->hasTwoFactorEnabled(),
@@ -136,5 +187,33 @@ class AuthController extends Controller
             'name' => $user->name,
             'email' => $user->email,
         ];
+    }
+
+    private function tokenResponse(User $user, string $via, Request $request, int $status = 200): JsonResponse
+    {
+        $token = $user->createToken('observatory', ['*'])->plainTextToken;
+
+        try {
+            AuditLog::record('auth.login', $user, ['via' => $via], $user);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        try {
+            $notifyVia = match ($via) {
+                'observatory_totp' => 'totp',
+                'observatory_recovery' => 'recovery_code',
+                default => 'api',
+            };
+            app(AuthLoginNotifier::class)->notify($user, $request, $notifyVia);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json([
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'user' => $this->userPayload($user),
+        ], $status);
     }
 }

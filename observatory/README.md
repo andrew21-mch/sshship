@@ -107,7 +107,7 @@ Shared building blocks live under `src/components/`: `DashboardPanel`, `StatPane
 |------|-------------|-------------------------|
 | **Auth** | Email + password (`POST /api/v1/login`) | Same user account |
 | **Metrics overview** | Server cards, sparklines, live refresh | Monitoring index |
-| **Server detail** | Stat panels, utilization + I/O charts, time ranges 1h–30d, fullscreen | Server metrics in dashboard |
+| **Server detail** | Stat panels, utilization + I/O charts, time ranges 1h–30d, fullscreen, **runtime** (Docker / PM2 / systemd / top processes) | Server metrics + Docker/PM2 panels |
 | **Compare** | Side-by-side utilization, linked dataZoom | — |
 | **Uptime** | Check list + detail (24h status bar, latency chart, probe log) | `/uptime` CRUD |
 | **Alerts** | Recent `alert` / `critical` in-app notifications | Alert email + rules in dashboard |
@@ -126,6 +126,7 @@ Shared building blocks live under `src/components/`: `DashboardPanel`, `StatPane
 | GET | `/api/v1/monitoring/uptime` |
 | GET | `/api/v1/monitoring/uptime/{id}` |
 | GET | `/api/v1/servers/{id}/metrics?range=1h\|6h\|24h\|7d\|30d` |
+| GET | `/api/v1/servers/{id}/runtime` | Docker, PM2, systemd watches, top processes |
 
 ## Demo steps
 
@@ -133,7 +134,7 @@ Shared building blocks live under `src/components/`: `DashboardPanel`, `StatPane
 2. `php artisan serve` in `control-plane/`; optional: create uptime checks under **Monitoring → Uptime**.
 3. `npm run dev` in `observatory/`; sign in with the same email/password.
 4. **Overview** — confirm server cards, refresh interval, and **Recent alerts** panel.
-5. Open a **server** — stat row, charts, time range bar, refresh (1h/6h), fullscreen on a panel, server-scoped alerts.
+5. Open a **server** — stat row, charts, time range bar, refresh (1h/6h), fullscreen, **Runtime** (Docker / PM2 / systemd / top processes; live SSH on Pro+ `docker_monitoring`).
 6. **Compare** — pick two servers; zoom one chart and confirm the other follows.
 7. **Uptime** — list checks; open one for 24h bar + latency chart.
 8. **Servers** — alternate entry to server dashboards.

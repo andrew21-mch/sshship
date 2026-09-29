@@ -8,6 +8,7 @@ import { LastUpdated } from '../components/LastUpdated';
 import { MetricChart } from '../components/MetricChart';
 import { MiniSparkline } from '../components/MiniSparkline';
 import { RefreshControl } from '../components/RefreshControl';
+import { ServerRuntimePanels } from '../components/ServerRuntimePanels';
 import { StatPanel } from '../components/StatPanel';
 import { StatRowSkeleton } from '../components/Skeleton';
 import { TimeRangeBar } from '../components/TimeRangeBar';
@@ -159,6 +160,8 @@ export function ServerMetricsPage() {
           {new Date(metrics.data.to).toLocaleString()}
         </p>
       ) : null}
+
+      <ServerRuntimePanels serverId={id} refreshMs={liveRange ? refreshMs : false} />
     </div>
   );
 }

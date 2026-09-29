@@ -8,6 +8,7 @@ use App\Models\Server;
 use App\Models\ServerMetric;
 use App\Services\PlanLimits;
 use App\Services\ServerMetricsTimeseries;
+use App\Services\ServerRuntimeInspect;
 use App\Support\LatestServerMetricQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class MonitoringController extends Controller
 {
     public function __construct(
         private readonly ServerMetricsTimeseries $timeseries,
+        private readonly ServerRuntimeInspect $runtime,
     ) {}
 
     public function overview(Request $request): JsonResponse
@@ -92,6 +94,26 @@ class MonitoringController extends Controller
         $range = $data['range'] ?? '1h';
 
         return response()->json($this->timeseries->forServer($server, $range));
+    }
+
+    public function serverRuntime(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('metrics') && $limits->cannot('docker_monitoring')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('metrics'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        $live = $limits->can('docker_monitoring');
+
+        return response()->json([
+            'docker_monitoring' => $live,
+            ...$this->runtime->snapshot($server, $live),
+        ]);
     }
 
     public function recentAlerts(Request $request): JsonResponse
