@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { fetchOverview, fetchServerMetrics } from '../api/client';
+import { fetchOverview, fetchServerAnnotations, fetchServerMetrics } from '../api/client';
 import type { MetricRange } from '../api/types';
 import { AlertsPanel } from '../components/AlertsPanel';
 import { LastUpdated } from '../components/LastUpdated';
@@ -44,10 +44,20 @@ export function ServerMetricsPage() {
     refetchInterval: liveRange ? refreshMs : false,
   });
 
+  const annotations = useQuery({
+    queryKey: ['annotations', id, range],
+    queryFn: () => fetchServerAnnotations(id, range),
+    enabled: Number.isFinite(id) && id > 0,
+    staleTime: 30_000,
+    refetchInterval: liveRange ? (typeof refreshMs === 'number' ? Math.max(refreshMs, 60_000) : 60_000) : false,
+  });
+
   const latest = useMemo(() => {
     const points = metrics.data?.points ?? [];
     return points.length ? points[points.length - 1] : null;
   }, [metrics.data]);
+
+  const chartAnnotations = annotations.data?.annotations ?? [];
 
   const toolbar = useMemo(
     () => (
@@ -135,6 +145,7 @@ export function ServerMetricsPage() {
           subtitle={`${resolution} · ${range}`}
           points={metrics.data?.points ?? []}
           series="utilization"
+          annotations={chartAnnotations}
           loading={metrics.isLoading}
           enableDataZoom
           enableToolbox
@@ -146,6 +157,7 @@ export function ServerMetricsPage() {
           subtitle="KB/s"
           points={metrics.data?.points ?? []}
           series="io"
+          annotations={chartAnnotations}
           loading={metrics.isLoading}
           enableDataZoom
           enableToolbox

@@ -88,6 +88,92 @@ final class ServerRuntimeInspect
     }
 
     /**
+     * @return array{ok: bool, installed: bool, logs: string, message?: string}
+     */
+    public function dockerLogs(
+        Server $server,
+        string $container,
+        int $lines = 200,
+        int $sinceMinutes = 0,
+        string $filter = '',
+    ): array {
+        $lines = max(10, min(5000, $lines));
+        $sinceMinutes = max(0, min(1440, $sinceMinutes));
+        $filter = trim($filter);
+
+        $sinceArg = $sinceMinutes > 0 ? ' --since '.escapeshellarg("{$sinceMinutes}m") : '';
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v docker >/dev/null 2>&1; then echo 'NO_DOCKER=1'; exit 0; fi\n".
+            'docker logs'.$sinceArg.' --tail '.((int) $lines).' '.escapeshellarg($container)." 2>&1{$pipe}\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (! ($res['ok'] ?? false)) {
+            return [
+                'ok' => false,
+                'installed' => false,
+                'logs' => '',
+                'message' => (string) ($res['message'] ?? 'Executor error'),
+            ];
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        if (str_contains($out, 'NO_DOCKER=1')) {
+            return [
+                'ok' => true,
+                'installed' => false,
+                'logs' => 'Docker not installed on server.',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'installed' => true,
+            'logs' => $out,
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, installed: bool, logs: string, message?: string}
+     */
+    public function pm2Logs(Server $server, string $process, int $lines = 200, string $filter = ''): array
+    {
+        $lines = max(10, min(5000, $lines));
+        $filter = trim($filter);
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v pm2 >/dev/null 2>&1; then echo 'NO_PM2=1'; exit 0; fi\n".
+            'pm2 logs '.escapeshellarg($process).' --lines '.((int) $lines)." --nostream --raw 2>&1{$pipe}\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (! ($res['ok'] ?? false)) {
+            return [
+                'ok' => false,
+                'installed' => false,
+                'logs' => '',
+                'message' => (string) ($res['message'] ?? 'Executor error'),
+            ];
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        if (str_contains($out, 'NO_PM2=1')) {
+            return [
+                'ok' => true,
+                'installed' => false,
+                'logs' => 'PM2 is not installed on this server.',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'installed' => true,
+            'logs' => $out,
+        ];
+    }
+
+    /**
      * @return array{installed: bool, items: list<array<string, mixed>>, stats: list<array<string, mixed>>}
      */
     private function inspectDocker(Server $server): array

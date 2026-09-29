@@ -51,7 +51,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('monitoring/uptime',                             [MonitoringUptimeController::class, 'index']);
             Route::get('monitoring/uptime/{check}',                     [MonitoringUptimeController::class, 'show']);
             Route::get('servers/{server:id}/metrics',                [MonitoringController::class, 'serverMetrics']);
+            Route::get('servers/{server:id}/annotations',            [MonitoringController::class, 'serverAnnotations']);
             Route::get('servers/{server:id}/runtime',                [MonitoringController::class, 'serverRuntime']);
+            Route::get('servers/{server:id}/runtime/docker-logs',    [MonitoringController::class, 'dockerLogs']);
+            Route::get('servers/{server:id}/runtime/pm2-logs',       [MonitoringController::class, 'pm2Logs']);
             Route::get('servers',                                      [ServerController::class, 'index']);
             Route::get('servers/{server:id}',                          [ServerController::class, 'show']);
             Route::get('projects',                                     [ProjectController::class, 'index']);

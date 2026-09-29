@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Deployment;
 use App\Models\InAppNotification;
 use App\Models\Server;
 use App\Models\ServerMetric;
@@ -113,6 +114,199 @@ class MonitoringController extends Controller
         return response()->json([
             'docker_monitoring' => $live,
             ...$this->runtime->snapshot($server, $live),
+        ]);
+    }
+
+    public function serverAnnotations(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('metrics')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('metrics'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        $data = $request->validate([
+            'range' => ['nullable', 'string', 'in:'.implode(',', ServerMetricsTimeseries::RANGES)],
+        ]);
+
+        $range = $this->timeseries->normalizeRange($data['range'] ?? '1h');
+        [$from, $to] = $this->timeseries->windowForRange($range);
+
+        $annotations = [];
+
+        $deployments = Deployment::query()
+            ->where('server_id', $server->id)
+            ->whereIn('status', [Deployment::STATUS_SUCCESS, Deployment::STATUS_FAILED])
+            ->where(function ($q) use ($from, $to): void {
+                $q->whereBetween('completed_at', [$from, $to])
+                    ->orWhere(function ($q2) use ($from, $to): void {
+                        $q2->whereNull('completed_at')->whereBetween('started_at', [$from, $to]);
+                    });
+            })
+            ->with('project:id,name')
+            ->orderByRaw('COALESCE(completed_at, started_at) asc')
+            ->limit(40)
+            ->get();
+
+        foreach ($deployments as $deployment) {
+            $ts = $deployment->completed_at ?? $deployment->started_at;
+            if ($ts === null) {
+                continue;
+            }
+            $sha = $deployment->deployed_sha
+                ? substr((string) $deployment->deployed_sha, 0, 7)
+                : null;
+            $projectName = $deployment->project?->name ?? 'Deploy';
+            $ok = $deployment->status === Deployment::STATUS_SUCCESS;
+
+            $annotations[] = [
+                'id' => 'deploy-'.$deployment->id,
+                'kind' => 'deploy',
+                'ts' => $ts->toIso8601String(),
+                'label' => $ok ? 'Deploy' : 'Deploy failed',
+                'status' => $deployment->status,
+                'detail' => trim($projectName.($sha ? ' · '.$sha : '').($deployment->is_rollback ? ' · rollback' : '')),
+            ];
+        }
+
+        $linkNeedleId = '/servers/'.$server->id;
+        $linkNeedlePublic = $server->public_id ? '/servers/'.$server->public_id : null;
+
+        $alerts = InAppNotification::query()
+            ->where('user_id', $request->user()->id)
+            ->whereIn('type', ['alert', 'critical'])
+            ->whereBetween('created_at', [$from, $to])
+            ->where(function ($q) use ($linkNeedleId, $linkNeedlePublic): void {
+                $q->where('link', 'like', '%'.$linkNeedleId.'%');
+                if ($linkNeedlePublic) {
+                    $q->orWhere('link', 'like', '%'.$linkNeedlePublic.'%');
+                }
+            })
+            ->latest()
+            ->limit(40)
+            ->get();
+
+        foreach ($alerts as $alert) {
+            $annotations[] = [
+                'id' => 'alert-'.$alert->id,
+                'kind' => 'alert',
+                'ts' => $alert->created_at?->toIso8601String(),
+                'label' => $alert->type === 'critical' ? 'Critical' : 'Alert',
+                'status' => $alert->type,
+                'detail' => $alert->title,
+            ];
+        }
+
+        usort($annotations, static function (array $a, array $b): int {
+            return strcmp((string) ($a['ts'] ?? ''), (string) ($b['ts'] ?? ''));
+        });
+
+        return response()->json([
+            'server_id' => $server->id,
+            'range' => $range,
+            'from' => $from->toIso8601String(),
+            'to' => $to->toIso8601String(),
+            'annotations' => array_values($annotations),
+        ]);
+    }
+
+    public function dockerLogs(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('docker_monitoring')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('docker_monitoring'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        if ($server->isLikelyUnreachable()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Server looks unreachable; log peek skipped.',
+            ], 422);
+        }
+
+        $data = $request->validate([
+            'container' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:500'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $result = $this->runtime->dockerLogs(
+            $server,
+            $data['container'],
+            (int) ($data['lines'] ?? 150),
+            (int) ($data['since_minutes'] ?? 0),
+            (string) ($data['filter'] ?? ''),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $result['message'] ?? 'Executor error',
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'docker' => $result['installed'],
+            'logs' => $result['logs'],
+            'container' => $data['container'],
+        ]);
+    }
+
+    public function pm2Logs(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('docker_monitoring')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('docker_monitoring'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        if ($server->isLikelyUnreachable()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Server looks unreachable; log peek skipped.',
+            ], 422);
+        }
+
+        $data = $request->validate([
+            'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:500'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $result = $this->runtime->pm2Logs(
+            $server,
+            $data['process'],
+            (int) ($data['lines'] ?? 150),
+            (string) ($data['filter'] ?? ''),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $result['message'] ?? 'Executor error',
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'pm2' => $result['installed'],
+            'logs' => $result['logs'],
+            'process' => $data['process'],
         ]);
     }
 

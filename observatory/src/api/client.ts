@@ -1,11 +1,13 @@
 import { emitUnauthorized } from './authEvents';
 import { ApiError, messageFromPayload } from './errors';
 import type {
+  AnnotationsResponse,
   AuthUser,
   MeResponse,
   MetricRange,
   OverviewResponse,
   RecentAlertsResponse,
+  RuntimeLogsResponse,
   ServerRuntimeResponse,
   TimeseriesResponse,
   UptimeDetailResponse,
@@ -145,6 +147,32 @@ export async function fetchServerMetrics(
 
 export async function fetchServerRuntime(serverId: number): Promise<ServerRuntimeResponse> {
   return request<ServerRuntimeResponse>(`/api/v1/servers/${serverId}/runtime`);
+}
+
+export async function fetchServerAnnotations(
+  serverId: number,
+  range: MetricRange,
+): Promise<AnnotationsResponse> {
+  const qs = new URLSearchParams({ range });
+  return request<AnnotationsResponse>(`/api/v1/servers/${serverId}/annotations?${qs}`);
+}
+
+export async function fetchDockerLogs(
+  serverId: number,
+  container: string,
+  lines = 150,
+): Promise<RuntimeLogsResponse> {
+  const qs = new URLSearchParams({ container, lines: String(lines) });
+  return request<RuntimeLogsResponse>(`/api/v1/servers/${serverId}/runtime/docker-logs?${qs}`);
+}
+
+export async function fetchPm2Logs(
+  serverId: number,
+  process: string,
+  lines = 150,
+): Promise<RuntimeLogsResponse> {
+  const qs = new URLSearchParams({ process, lines: String(lines) });
+  return request<RuntimeLogsResponse>(`/api/v1/servers/${serverId}/runtime/pm2-logs?${qs}`);
 }
 
 export async function fetchUptimeChecks(): Promise<UptimeListResponse> {

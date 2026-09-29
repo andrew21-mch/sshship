@@ -201,3 +201,32 @@ export interface ServerRuntimeResponse {
     items: RuntimePm2Item[];
   };
 }
+
+export type ChartAnnotationKind = 'deploy' | 'alert';
+
+export interface ChartAnnotation {
+  id: string;
+  kind: ChartAnnotationKind;
+  ts: string;
+  label: string;
+  status: string;
+  detail: string | null;
+}
+
+export interface AnnotationsResponse {
+  server_id: number;
+  range: MetricRange;
+  from: string;
+  to: string;
+  annotations: ChartAnnotation[];
+}
+
+export interface RuntimeLogsResponse {
+  ok: boolean;
+  logs: string;
+  message?: string;
+  docker?: boolean;
+  pm2?: boolean;
+  container?: string;
+  process?: string;
+}

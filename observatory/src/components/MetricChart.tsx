@@ -1,7 +1,7 @@
 import type { EChartsOption } from 'echarts';
 import type { ECharts } from 'echarts';
 import { useMemo, useState } from 'react';
-import type { MetricPoint } from '../api/types';
+import type { ChartAnnotation, MetricPoint } from '../api/types';
 import { registerChartGroup } from '../lib/chartConnect';
 import { ensureObservatoryTheme } from '../lib/echartsTheme';
 import { ChartFullscreenModal } from './ChartFullscreenModal';
@@ -14,6 +14,7 @@ interface Props {
   subtitle?: string;
   points: MetricPoint[];
   series: 'utilization' | 'io';
+  annotations?: ChartAnnotation[];
   height?: number;
   loading?: boolean;
   enableDataZoom?: boolean;
@@ -32,6 +33,74 @@ function formatTs(ts: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function nearestCategoryLabel(points: MetricPoint[], labels: string[], ts: string): string | null {
+  if (!points.length || points.length !== labels.length) return null;
+  const t = new Date(ts).getTime();
+  if (Number.isNaN(t)) return null;
+  let best = 0;
+  let bestDiff = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const d = Math.abs(new Date(points[i].ts).getTime() - t);
+    if (d < bestDiff) {
+      bestDiff = d;
+      best = i;
+    }
+  }
+  return labels[best] ?? null;
+}
+
+function annotationLineColor(a: ChartAnnotation): string {
+  if (a.kind === 'deploy') {
+    return a.status === 'failed' ? '#f87171' : '#38bdf8';
+  }
+  return a.status === 'critical' ? '#f87171' : '#fbbf24';
+}
+
+function buildMarkLine(points: MetricPoint[], labels: string[], annotations: ChartAnnotation[]) {
+  if (!annotations.length || !points.length) return undefined;
+
+  const data: {
+    name: string;
+    xAxis: string;
+    label: { formatter: string; color: string };
+    lineStyle: { color: string; type: 'solid' | 'dashed'; width: number; opacity: number };
+  }[] = [];
+
+  for (const a of annotations) {
+    const x = nearestCategoryLabel(points, labels, a.ts);
+    if (!x) continue;
+    data.push({
+      name: a.detail ? `${a.label}: ${a.detail}` : a.label,
+      xAxis: x,
+      label: {
+        formatter: a.label,
+        color: annotationLineColor(a),
+      },
+      lineStyle: {
+        color: annotationLineColor(a),
+        type: a.kind === 'deploy' ? 'solid' : 'dashed',
+        width: 1.5,
+        opacity: 0.85,
+      },
+    });
+  }
+
+  if (!data.length) return undefined;
+
+  return {
+    silent: true,
+    symbol: 'none' as const,
+    animation: false,
+    label: {
+      show: true,
+      position: 'insideEndTop' as const,
+      fontSize: 10,
+      distance: 4,
+    },
+    data,
+  };
 }
 
 function axisTooltipFormatter(params: unknown): string {
@@ -123,9 +192,11 @@ function buildOption(
   series: 'utilization' | 'io',
   enableDataZoom: boolean,
   enableToolbox: boolean,
+  annotations: ChartAnnotation[],
 ): EChartsOption {
   ensureObservatoryTheme();
   const labels = points.map((p) => formatTs(p.ts));
+  const markLine = buildMarkLine(points, labels, annotations);
   const base: EChartsOption = {
     backgroundColor: 'transparent',
     animation: true,
@@ -161,6 +232,7 @@ function buildOption(
           data: points.map((p) => p.cpu),
           lineStyle: { width: 2, color: '#22c55e' },
           areaStyle: { color: 'rgba(34,197,94,0.08)' },
+          ...(markLine ? { markLine } : {}),
         },
         {
           name: 'RAM',
@@ -208,6 +280,7 @@ function buildOption(
         showSymbol: false,
         data: points.map((p) => p.net_rx_kbps ?? 0),
         lineStyle: { color: '#d946ef' },
+        ...(markLine ? { markLine } : {}),
       },
       {
         name: 'Net TX',
@@ -268,6 +341,7 @@ export function MetricChart({
   subtitle,
   points,
   series,
+  annotations = [],
   height = 280,
   loading = false,
   enableDataZoom = false,
@@ -278,9 +352,14 @@ export function MetricChart({
 }: Props) {
   const [fullscreen, setFullscreen] = useState(false);
   const option = useMemo(
-    () => buildOption(points, series, enableDataZoom, enableToolbox),
-    [points, series, enableDataZoom, enableToolbox],
+    () => buildOption(points, series, enableDataZoom, enableToolbox, annotations),
+    [points, series, enableDataZoom, enableToolbox, annotations],
   );
+
+  const annotationHint =
+    annotations.length > 0
+      ? ` · ${annotations.length} marker${annotations.length === 1 ? '' : 's'}`
+      : '';
 
   const fullscreenAction =
     enableFullscreen && points.length && !loading ? (
@@ -295,12 +374,13 @@ export function MetricChart({
     ) : null;
 
   const chartHeight = fullscreen ? Math.min(720, typeof window !== 'undefined' ? window.innerHeight - 120 : 600) : height;
+  const resolvedSubtitle = `${subtitle ?? ''}${annotationHint}`;
 
   return (
     <>
       <DashboardPanel
         title={title}
-        subtitle={subtitle}
+        subtitle={resolvedSubtitle}
         accent={accent}
         actions={fullscreenAction}
         noPadding
@@ -322,7 +402,7 @@ export function MetricChart({
       </DashboardPanel>
 
       <ChartFullscreenModal open={fullscreen} title={title} onClose={() => setFullscreen(false)}>
-        <DashboardPanel title={title} subtitle={subtitle} accent={accent} noPadding className="chart-panel-bg min-h-[480px]">
+        <DashboardPanel title={title} subtitle={resolvedSubtitle} accent={accent} noPadding className="chart-panel-bg min-h-[480px]">
           <div className="p-2" style={{ height: chartHeight }}>
             <ChartBody option={option} height={chartHeight} chartGroup={chartGroup} />
           </div>

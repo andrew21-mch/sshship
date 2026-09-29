@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { fetchServerRuntime } from '../api/client';
+import { useCallback, useState, type ReactNode } from 'react';
+import { fetchDockerLogs, fetchPm2Logs, fetchServerRuntime } from '../api/client';
 import type { ServerRuntimeResponse } from '../api/types';
 import { DashboardPanel } from './DashboardPanel';
+import { LogPeekModal } from './LogPeekModal';
 
 function statusTone(state: string | null | undefined): string {
   const s = (state ?? '').toLowerCase();
@@ -20,10 +21,24 @@ function TableShell({ children }: { children: ReactNode }) {
   return <div className="observatory-scroll overflow-x-auto">{children}</div>;
 }
 
-function RuntimeTables({ data }: { data: ServerRuntimeResponse }) {
+type PeekTarget =
+  | { kind: 'docker'; name: string }
+  | { kind: 'pm2'; name: string }
+  | null;
+
+function RuntimeTables({
+  data,
+  onPeekDocker,
+  onPeekPm2,
+}: {
+  data: ServerRuntimeResponse;
+  onPeekDocker: (name: string) => void;
+  onPeekPm2: (name: string) => void;
+}) {
   const statsByName = new Map(
     (data.docker.stats ?? []).map((s) => [(s.name ?? '').replace(/^\//, ''), s]),
   );
+  const canPeek = data.live && data.docker_monitoring;
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -49,6 +64,7 @@ function RuntimeTables({ data }: { data: ServerRuntimeResponse }) {
                   <th className="px-2 py-2 font-medium">State</th>
                   <th className="px-2 py-2 font-medium">CPU</th>
                   <th className="px-2 py-2 font-medium">Mem</th>
+                  <th className="px-2 py-2 font-medium" />
                 </tr>
               </thead>
               <tbody>
@@ -64,6 +80,17 @@ function RuntimeTables({ data }: { data: ServerRuntimeResponse }) {
                       <td className={`px-2 py-2 font-medium ${statusTone(c.state)}`}>{c.state ?? c.status ?? '—'}</td>
                       <td className="px-2 py-2 font-mono text-slate-300">{st?.cpu ?? '—'}</td>
                       <td className="px-2 py-2 font-mono text-slate-300">{st?.mem ?? '—'}</td>
+                      <td className="px-2 py-2 text-right">
+                        {canPeek && name ? (
+                          <button
+                            type="button"
+                            className="rounded px-1.5 py-0.5 text-[10px] font-medium text-sky-400/90 hover:bg-sky-500/10 hover:text-sky-300"
+                            onClick={() => onPeekDocker(name)}
+                          >
+                            Logs
+                          </button>
+                        ) : null}
+                      </td>
                     </tr>
                   );
                 })}
@@ -96,6 +123,7 @@ function RuntimeTables({ data }: { data: ServerRuntimeResponse }) {
                   <th className="px-2 py-2 font-medium">CPU</th>
                   <th className="px-2 py-2 font-medium">Mem</th>
                   <th className="px-2 py-2 font-medium">↻</th>
+                  <th className="px-2 py-2 font-medium" />
                 </tr>
               </thead>
               <tbody>
@@ -106,6 +134,17 @@ function RuntimeTables({ data }: { data: ServerRuntimeResponse }) {
                     <td className="px-2 py-2 font-mono text-slate-300">{p.cpu != null ? `${p.cpu}%` : '—'}</td>
                     <td className="px-2 py-2 font-mono text-slate-300">{p.memory ?? '—'}</td>
                     <td className="px-2 py-2 font-mono text-slate-400">{p.restarts ?? '—'}</td>
+                    <td className="px-2 py-2 text-right">
+                      {canPeek && p.name ? (
+                        <button
+                          type="button"
+                          className="rounded px-1.5 py-0.5 text-[10px] font-medium text-sky-400/90 hover:bg-sky-500/10 hover:text-sky-300"
+                          onClick={() => onPeekPm2(p.name!)}
+                        >
+                          Logs
+                        </button>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -201,12 +240,28 @@ interface Props {
 }
 
 export function ServerRuntimePanels({ serverId, refreshMs }: Props) {
+  const [peek, setPeek] = useState<PeekTarget>(null);
+
   const runtime = useQuery({
     queryKey: ['runtime', serverId],
     queryFn: () => fetchServerRuntime(serverId),
     enabled: serverId > 0,
     refetchInterval: refreshMs,
   });
+
+  const logsQuery = useQuery({
+    queryKey: ['runtime-logs', serverId, peek?.kind, peek?.name],
+    queryFn: async () => {
+      if (!peek) throw new Error('No target');
+      if (peek.kind === 'docker') return fetchDockerLogs(serverId, peek.name);
+      return fetchPm2Logs(serverId, peek.name);
+    },
+    enabled: Boolean(peek && serverId > 0),
+    staleTime: 10_000,
+    retry: false,
+  });
+
+  const closePeek = useCallback(() => setPeek(null), []);
 
   if (runtime.isLoading) {
     return (
@@ -228,6 +283,13 @@ export function ServerRuntimePanels({ serverId, refreshMs }: Props) {
 
   if (!runtime.data) return null;
 
+  const peekTitle =
+    peek?.kind === 'docker'
+      ? `Docker · ${peek.name}`
+      : peek?.kind === 'pm2'
+        ? `PM2 · ${peek.name}`
+        : 'Logs';
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -242,7 +304,21 @@ export function ServerRuntimePanels({ serverId, refreshMs }: Props) {
           <p className="m-0 max-w-md text-right text-[11px] text-amber-400/90">{runtime.data.skip_reason}</p>
         ) : null}
       </div>
-      <RuntimeTables data={runtime.data} />
+      <RuntimeTables
+        data={runtime.data}
+        onPeekDocker={(name) => setPeek({ kind: 'docker', name })}
+        onPeekPm2={(name) => setPeek({ kind: 'pm2', name })}
+      />
+
+      <LogPeekModal
+        open={peek != null}
+        title={peekTitle}
+        logs={logsQuery.data?.logs ?? null}
+        loading={logsQuery.isFetching}
+        error={logsQuery.error ? (logsQuery.error as Error).message : null}
+        onClose={closePeek}
+        onRefresh={() => void logsQuery.refetch()}
+      />
     </div>
   );
 }

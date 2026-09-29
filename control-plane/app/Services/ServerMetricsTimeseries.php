@@ -70,6 +70,14 @@ final class ServerMetricsTimeseries
     /**
      * @return array{0: CarbonInterface, 1: CarbonInterface}
      */
+    public function windowForRange(string $range): array
+    {
+        return $this->window($this->normalizeRange($range));
+    }
+
+    /**
+     * @return array{0: CarbonInterface, 1: CarbonInterface}
+     */
     private function window(string $range): array
     {
         $to = now();
