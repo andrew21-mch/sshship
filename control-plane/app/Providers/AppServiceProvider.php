@@ -6,6 +6,7 @@ use App\Listeners\CreatePersonalWorkspaceForNewUser;
 use App\Models\AuditLog;
 use App\Models\CronJob;
 use App\Models\DatabaseBackup;
+use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use App\Models\ProjectEnvironment;
 use App\Models\ProjectEnvVar;
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Cashier\Cashier;
-use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -41,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
         Cashier::useCustomerModel(Team::class);
 
         Server::observe(ServerObserver::class);

@@ -5,8 +5,10 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Temporary IP ban after repeated client errors or aggressive 404 scanning.
@@ -61,7 +63,14 @@ class SuspiciousIpShield
 
     private function isBanned(string $ip): bool
     {
-        return Cache::has(self::CACHE_BAN.$ip);
+        try {
+            return Cache::has(self::CACHE_BAN.$ip);
+        } catch (Throwable $e) {
+            // Fail open: a cache outage must not 500 every API/web request (incl. Observatory login).
+            Log::warning('SuspiciousIpShield ban check failed: '.$e->getMessage());
+
+            return false;
+        }
     }
 
     private function denied(Request $request): Response
@@ -76,21 +85,25 @@ class SuspiciousIpShield
 
     private function recordAfterResponse(Request $request, Response $response, string $ip): void
     {
-        if ($this->isBanned($ip)) {
-            return;
-        }
+        try {
+            if ($this->isBanned($ip)) {
+                return;
+            }
 
-        $status = $response->getStatusCode();
+            $status = $response->getStatusCode();
 
-        if ($status === 404) {
-            $this->bumpNotFoundFlood($ip);
+            if ($status === 404) {
+                $this->bumpNotFoundFlood($ip);
 
-            return;
-        }
+                return;
+            }
 
-        // Avoid counting 422 (validation) — too noisy on legitimate sign-up / forms.
-        if (in_array($status, [401, 403, 429], true)) {
-            $this->bumpStrike($ip);
+            // Avoid counting 422 (validation) — too noisy on legitimate sign-up / forms.
+            if (in_array($status, [401, 403, 429], true)) {
+                $this->bumpStrike($ip);
+            }
+        } catch (Throwable $e) {
+            Log::warning('SuspiciousIpShield strike recording failed: '.$e->getMessage());
         }
     }
 

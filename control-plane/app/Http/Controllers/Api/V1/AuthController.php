@@ -74,6 +74,14 @@ class AuthController extends Controller
         $limits = $user->planLimits();
         $accessToken = $user->currentAccessToken();
 
+        // PersonalAccessToken has name/abilities; TransientToken (SPA session) does not.
+        $tokenName = is_object($accessToken) && isset($accessToken->name)
+            ? (string) $accessToken->name
+            : null;
+        $tokenAbilities = is_object($accessToken) && isset($accessToken->abilities) && is_array($accessToken->abilities)
+            ? $accessToken->abilities
+            : [];
+
         return response()->json([
             'user' => $this->userPayload($user),
             'plan' => $limits->planLabel(),
@@ -83,8 +91,8 @@ class AuthController extends Controller
             ],
             'auth' => [
                 'two_factor_enabled' => $user->hasTwoFactorEnabled(),
-                'token_name' => $accessToken?->name,
-                'abilities' => $accessToken?->abilities ?? [],
+                'token_name' => $tokenName,
+                'abilities' => $tokenAbilities,
                 'can_read_metrics' => $user->tokenCan('read') || $user->tokenCan('deploy') || $user->tokenCan('admin') || $user->tokenCan('*'),
             ],
             'links' => [
