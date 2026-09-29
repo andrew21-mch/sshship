@@ -49,6 +49,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::middleware('ability:read,deploy,admin')->group(function (): void {
             Route::get('monitoring/overview',                          [MonitoringController::class, 'overview']);
             Route::get('monitoring/alerts/recent',                      [MonitoringController::class, 'recentAlerts']);
+            Route::post('monitoring/alerts/ack-all',                    [MonitoringController::class, 'acknowledgeAlerts']);
+            Route::post('monitoring/alerts/{alert}/ack',                [MonitoringController::class, 'acknowledgeAlert']);
             Route::get('monitoring/uptime',                             [MonitoringUptimeController::class, 'index']);
             Route::get('monitoring/uptime/{check}',                     [MonitoringUptimeController::class, 'show']);
             Route::get('servers/{server:id}/metrics',                [MonitoringController::class, 'serverMetrics']);

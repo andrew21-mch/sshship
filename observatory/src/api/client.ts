@@ -215,6 +215,14 @@ export async function fetchRecentAlerts(limit = 20): Promise<RecentAlertsRespons
   return request<RecentAlertsResponse>(`/api/v1/monitoring/alerts/recent?${qs}`);
 }
 
+export async function acknowledgeAlert(alertId: number): Promise<{ ok: boolean; id: number; read_at: string | null }> {
+  return request(`/api/v1/monitoring/alerts/${alertId}/ack`, { method: 'POST' });
+}
+
+export async function acknowledgeAllAlerts(): Promise<{ ok: boolean; acknowledged: number }> {
+  return request('/api/v1/monitoring/alerts/ack-all', { method: 'POST' });
+}
+
 export async function logout(): Promise<void> {
   try {
     if (getStoredToken()) {

@@ -8,13 +8,13 @@ import { FilesystemPanel } from '../components/FilesystemPanel';
 import { LastUpdated } from '../components/LastUpdated';
 import { MetricChart } from '../components/MetricChart';
 import { MiniSparkline } from '../components/MiniSparkline';
-import { RefreshControl } from '../components/RefreshControl';
 import { ServerRuntimePanels } from '../components/ServerRuntimePanels';
 import { StatPanel } from '../components/StatPanel';
 import { StatRowSkeleton } from '../components/Skeleton';
-import { TimeRangeBar } from '../components/TimeRangeBar';
+import { VariablesBar } from '../components/VariablesBar';
 import { usePageToolbar } from '../context/ToolbarContext';
 import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
+import { downloadMetricsCsv } from '../lib/export';
 import { rememberLastServerId } from '../lib/lastServer';
 
 const RANGES: MetricRange[] = ['1h', '6h', '24h', '7d', '30d'];
@@ -51,14 +51,24 @@ export function ServerMetricsPage() {
       const n = Number(refreshRaw);
       if ([0, 15, 30, 60].includes(n) && n !== refreshSec) setRefreshSec(n as RefreshChoice);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync from URL on mount / param change only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+
+  const syncParams = (nextRange: MetricRange, nextRefresh: RefreshChoice) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('range', nextRange);
+    nextParams.set('refresh', String(nextRefresh));
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const onRangeChange = (next: MetricRange) => {
     setRange(next);
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set('range', next);
-    setSearchParams(nextParams, { replace: true });
+    syncParams(next, refreshSec);
+  };
+
+  const onRefreshChange = (sec: RefreshChoice) => {
+    setRefreshSec(sec);
+    syncParams(range, sec);
   };
 
   const overview = useQuery({
@@ -94,12 +104,30 @@ export function ServerMetricsPage() {
 
   const toolbar = useMemo(
     () => (
-      <div className="flex flex-wrap items-center gap-2">
-        {liveRange ? <RefreshControl value={refreshSec} onChange={setRefreshSec} /> : null}
-        <TimeRangeBar value={range} onChange={onRangeChange} compact />
-      </div>
+      <VariablesBar
+        serverId={id}
+        showServerPicker
+        range={range}
+        onRangeChange={onRangeChange}
+        refreshSec={refreshSec}
+        onRefreshChange={onRefreshChange}
+        showRefresh={liveRange}
+        extra={
+          metrics.data?.points.length ? (
+            <button
+              type="button"
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-[#15171a] hover:text-sky-300"
+              onClick={() =>
+                downloadMetricsCsv(metrics.data!.points, { serverId: id, range })
+              }
+            >
+              CSV
+            </button>
+          ) : null
+        }
+      />
     ),
-    [liveRange, refreshSec, setRefreshSec, range],
+    [id, range, refreshSec, liveRange, metrics.data],
   );
   usePageToolbar(toolbar);
 
@@ -173,6 +201,12 @@ export function ServerMetricsPage() {
       <AlertsPanel serverId={id} compact />
 
       <FilesystemPanel serverId={id} refreshMs={liveRange ? refreshMs : false} />
+
+      {annotations.isFetched && chartAnnotations.length === 0 && (metrics.data?.points.length ?? 0) > 0 ? (
+        <p className="m-0 text-xs text-slate-600">
+          No deploy or alert markers in this {range} window — try a longer range, or trigger a deploy / threshold alert.
+        </p>
+      ) : null}
 
       <div className="space-y-4">
         <MetricChart

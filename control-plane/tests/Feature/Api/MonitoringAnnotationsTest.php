@@ -92,4 +92,47 @@ class MonitoringAnnotationsTest extends TestCase
             ->assertForbidden()
             ->assertJsonPath('upgrade_required', true);
     }
+
+    public function test_acknowledge_alert_marks_read(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter']);
+        $n = InAppNotification::notify($user->id, 'alert', 'CPU high', null, '/servers/1');
+
+        Sanctum::actingAs($user, ['read']);
+
+        $this->postJson('/api/v1/monitoring/alerts/'.$n->id.'/ack')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->assertNotNull($n->fresh()->read_at);
+    }
+
+    public function test_annotations_match_full_url_links(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter']);
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'Edge',
+            'host' => '192.0.2.10',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'dummy-private-key',
+        ]);
+
+        InAppNotification::notify(
+            $user->id,
+            'alert',
+            'Disk full on Edge',
+            null,
+            'https://sshship.cloud/servers/'.$server->id,
+        );
+
+        Sanctum::actingAs($user, ['read']);
+
+        $this->getJson('/api/v1/servers/'.$server->id.'/annotations?range=1h')
+            ->assertOk()
+            ->assertJsonCount(1, 'annotations')
+            ->assertJsonPath('annotations.0.kind', 'alert');
+    }
 }

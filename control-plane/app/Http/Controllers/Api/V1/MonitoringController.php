@@ -216,15 +216,25 @@ class MonitoringController extends Controller
 
         $linkNeedleId = '/servers/'.$server->id;
         $linkNeedlePublic = $server->public_id ? '/servers/'.$server->public_id : null;
+        $serverName = trim((string) $server->name);
 
         $alerts = InAppNotification::query()
             ->where('user_id', $request->user()->id)
             ->whereIn('type', ['alert', 'critical'])
             ->whereBetween('created_at', [$from, $to])
-            ->where(function ($q) use ($linkNeedleId, $linkNeedlePublic): void {
-                $q->where('link', 'like', '%'.$linkNeedleId.'%');
-                if ($linkNeedlePublic) {
-                    $q->orWhere('link', 'like', '%'.$linkNeedlePublic.'%');
+            ->where(function ($q) use ($linkNeedleId, $linkNeedlePublic, $serverName): void {
+                $q->where(function ($linkQ) use ($linkNeedleId, $linkNeedlePublic): void {
+                    // Match /servers/{id} without also matching /servers/{id}{extraDigit}
+                    foreach (array_filter([$linkNeedleId, $linkNeedlePublic]) as $needle) {
+                        $linkQ->orWhere('link', 'like', '%'.$needle)
+                            ->orWhere('link', 'like', '%'.$needle.'/%')
+                            ->orWhere('link', 'like', '%'.$needle.'?%')
+                            ->orWhere('link', 'like', '%'.$needle.'#%');
+                    }
+                });
+                if ($serverName !== '') {
+                    $q->orWhere('title', 'like', '%'.$serverName.'%')
+                        ->orWhere('body', 'like', '%'.$serverName.'%');
                 }
             })
             ->latest()
@@ -374,5 +384,35 @@ class MonitoringController extends Controller
             ]);
 
         return response()->json(['alerts' => $alerts]);
+    }
+
+    public function acknowledgeAlert(Request $request, int $alert): JsonResponse
+    {
+        $n = InAppNotification::query()
+            ->where('user_id', $request->user()->id)
+            ->where('id', $alert)
+            ->whereIn('type', ['alert', 'critical'])
+            ->firstOrFail();
+
+        if ($n->read_at === null) {
+            $n->forceFill(['read_at' => now()])->save();
+        }
+
+        return response()->json([
+            'ok' => true,
+            'id' => $n->id,
+            'read_at' => $n->read_at?->toIso8601String(),
+        ]);
+    }
+
+    public function acknowledgeAlerts(Request $request): JsonResponse
+    {
+        $updated = InAppNotification::query()
+            ->where('user_id', $request->user()->id)
+            ->whereIn('type', ['alert', 'critical'])
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return response()->json(['ok' => true, 'acknowledged' => $updated]);
     }
 }

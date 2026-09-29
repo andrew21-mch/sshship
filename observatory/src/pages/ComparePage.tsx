@@ -5,7 +5,7 @@ import { fetchOverview, fetchServerMetrics } from '../api/client';
 import type { MetricRange } from '../api/types';
 import { DashboardPanel } from '../components/DashboardPanel';
 import { MetricChart } from '../components/MetricChart';
-import { TimeRangeBar } from '../components/TimeRangeBar';
+import { VariablesBar } from '../components/VariablesBar';
 import { usePageToolbar } from '../context/ToolbarContext';
 
 const COMPARE_ZOOM_GROUP = 'observatory-compare-util';
@@ -65,7 +65,7 @@ export function ComparePage() {
   );
 
   const toolbar = useMemo(
-    () => <TimeRangeBar value={range} onChange={setRange} compact />,
+    () => <VariablesBar range={range} onRangeChange={setRange} showShare />,
     [range],
   );
   usePageToolbar(toolbar);

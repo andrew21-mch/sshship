@@ -35,8 +35,8 @@ function formatTs(ts: string): string {
   });
 }
 
-function nearestCategoryLabel(points: MetricPoint[], labels: string[], ts: string): string | null {
-  if (!points.length || points.length !== labels.length) return null;
+function nearestCategoryIndex(points: MetricPoint[], ts: string): number | null {
+  if (!points.length) return null;
   const t = new Date(ts).getTime();
   if (Number.isNaN(t)) return null;
   let best = 0;
@@ -48,7 +48,7 @@ function nearestCategoryLabel(points: MetricPoint[], labels: string[], ts: strin
       best = i;
     }
   }
-  return labels[best] ?? null;
+  return best;
 }
 
 function annotationLineColor(a: ChartAnnotation): string {
@@ -58,31 +58,32 @@ function annotationLineColor(a: ChartAnnotation): string {
   return a.status === 'critical' ? '#f87171' : '#fbbf24';
 }
 
-function buildMarkLine(points: MetricPoint[], labels: string[], annotations: ChartAnnotation[]) {
+function buildMarkLine(points: MetricPoint[], annotations: ChartAnnotation[]) {
   if (!annotations.length || !points.length) return undefined;
 
   const data: {
     name: string;
-    xAxis: string;
-    label: { formatter: string; color: string };
+    xAxis: number;
+    label: { formatter: string; color: string; show: boolean };
     lineStyle: { color: string; type: 'solid' | 'dashed'; width: number; opacity: number };
   }[] = [];
 
   for (const a of annotations) {
-    const x = nearestCategoryLabel(points, labels, a.ts);
-    if (!x) continue;
+    const idx = nearestCategoryIndex(points, a.ts);
+    if (idx == null) continue;
     data.push({
       name: a.detail ? `${a.label}: ${a.detail}` : a.label,
-      xAxis: x,
+      xAxis: idx,
       label: {
+        show: true,
         formatter: a.label,
         color: annotationLineColor(a),
       },
       lineStyle: {
         color: annotationLineColor(a),
         type: a.kind === 'deploy' ? 'solid' : 'dashed',
-        width: 1.5,
-        opacity: 0.85,
+        width: 2,
+        opacity: 0.95,
       },
     });
   }
@@ -90,14 +91,18 @@ function buildMarkLine(points: MetricPoint[], labels: string[], annotations: Cha
   if (!data.length) return undefined;
 
   return {
-    silent: true,
-    symbol: 'none' as const,
+    silent: false,
+    symbol: 'none',
     animation: false,
+    precision: 0,
     label: {
       show: true,
-      position: 'insideEndTop' as const,
+      position: 'insideStartTop' as const,
       fontSize: 10,
-      distance: 4,
+      distance: 6,
+      backgroundColor: 'rgba(11,12,14,0.85)',
+      padding: [2, 4] as [number, number],
+      borderRadius: 2,
     },
     data,
   };
@@ -196,7 +201,7 @@ function buildOption(
 ): EChartsOption {
   ensureObservatoryTheme();
   const labels = points.map((p) => formatTs(p.ts));
-  const markLine = buildMarkLine(points, labels, annotations);
+  const markLine = buildMarkLine(points, annotations);
   const base: EChartsOption = {
     backgroundColor: 'transparent',
     animation: true,
@@ -314,10 +319,12 @@ function ChartBody({
   option,
   height,
   chartGroup,
+  remountKey,
 }: {
   option: EChartsOption;
   height: number;
   chartGroup?: string;
+  remountKey: string;
 }) {
   const onChartReady = (instance: ECharts) => {
     if (chartGroup) registerChartGroup(instance, chartGroup);
@@ -325,14 +332,44 @@ function ChartBody({
 
   return (
     <LazyECharts
+      key={remountKey}
       option={option}
       theme="observatory-dark"
       style={{ height, width: '100%' }}
       opts={{ renderer: 'canvas' }}
-      notMerge={false}
-      lazyUpdate
+      notMerge
+      lazyUpdate={false}
       onChartReady={onChartReady}
     />
+  );
+}
+
+function AnnotationStrip({ annotations }: { annotations: ChartAnnotation[] }) {
+  if (!annotations.length) return null;
+  return (
+    <ul className="m-0 flex list-none flex-wrap gap-1.5 px-2 pb-2 pt-0">
+      {annotations.slice(0, 12).map((a) => (
+        <li
+          key={a.id}
+          className="inline-flex max-w-full items-center gap-1.5 rounded border border-[#2a2d33] bg-[#0b0c0e]/80 px-2 py-0.5 text-[10px] text-slate-400"
+          title={a.detail ?? a.label}
+        >
+          <span
+            className="h-1.5 w-1.5 shrink-0 rounded-full"
+            style={{ background: annotationLineColor(a) }}
+            aria-hidden
+          />
+          <span className="truncate font-medium" style={{ color: annotationLineColor(a) }}>
+            {a.label}
+          </span>
+          {a.detail ? <span className="truncate text-slate-500">{a.detail}</span> : null}
+          <time className="shrink-0 font-mono text-slate-600">{formatTs(a.ts)}</time>
+        </li>
+      ))}
+      {annotations.length > 12 ? (
+        <li className="px-1 text-[10px] text-slate-600">+{annotations.length - 12} more</li>
+      ) : null}
+    </ul>
   );
 }
 
@@ -355,6 +392,8 @@ export function MetricChart({
     () => buildOption(points, series, enableDataZoom, enableToolbox, annotations),
     [points, series, enableDataZoom, enableToolbox, annotations],
   );
+
+  const remountKey = `${series}-${points.length}-${annotations.map((a) => a.id).join(',')}`;
 
   const annotationHint =
     annotations.length > 0
@@ -386,7 +425,7 @@ export function MetricChart({
         noPadding
         className="fade-in chart-panel-bg"
       >
-        <div className="px-1 pb-2 pt-1 sm:px-2">
+        <div className="px-1 pb-1 pt-1 sm:px-2">
           {loading ? (
             <ChartSkeleton height={height} />
           ) : !points.length ? (
@@ -394,9 +433,12 @@ export function MetricChart({
               Waiting for metrics…
             </div>
           ) : (
-            <div className="w-full" style={{ height }}>
-              <ChartBody option={option} height={height} chartGroup={chartGroup} />
-            </div>
+            <>
+              <div className="w-full" style={{ height }}>
+                <ChartBody option={option} height={height} chartGroup={chartGroup} remountKey={remountKey} />
+              </div>
+              <AnnotationStrip annotations={annotations} />
+            </>
           )}
         </div>
       </DashboardPanel>
@@ -404,8 +446,9 @@ export function MetricChart({
       <ChartFullscreenModal open={fullscreen} title={title} onClose={() => setFullscreen(false)}>
         <DashboardPanel title={title} subtitle={resolvedSubtitle} accent={accent} noPadding className="chart-panel-bg min-h-[480px]">
           <div className="p-2" style={{ height: chartHeight }}>
-            <ChartBody option={option} height={chartHeight} chartGroup={chartGroup} />
+            <ChartBody option={option} height={chartHeight} chartGroup={chartGroup} remountKey={`fs-${remountKey}`} />
           </div>
+          <AnnotationStrip annotations={annotations} />
         </DashboardPanel>
       </ChartFullscreenModal>
     </>
