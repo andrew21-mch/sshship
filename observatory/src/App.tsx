@@ -7,6 +7,7 @@ import { DensityProvider } from './context/DensityContext';
 import { AccountPage } from './pages/AccountPage';
 import { ComparePage } from './pages/ComparePage';
 import { DashboardsPage } from './pages/DashboardsPage';
+import { HandoffPage } from './pages/HandoffPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ServerMetricsPage } from './pages/ServerMetricsPage';
@@ -50,6 +51,7 @@ export default function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/auth/handoff" element={<HandoffPage />} />
               <Route
                 element={
                   <Protected>

@@ -132,6 +132,19 @@ export async function loginWithTwoFactor(challengeToken: string, code: string): 
   return data;
 }
 
+export async function loginWithHandoff(code: string): Promise<LoginResponse> {
+  setStoredToken(null);
+  const data = await request<LoginResponse>(
+    '/api/v1/auth/handoff',
+    {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    },
+    { skipAuth: true },
+  );
+  setStoredToken(data.token);
+  return data;
+}
 
 export async function fetchMe(): Promise<MeResponse> {
   return request<MeResponse>('/api/v1/me');

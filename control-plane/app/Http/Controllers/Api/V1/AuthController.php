@@ -132,6 +132,35 @@ class AuthController extends Controller
         return $this->tokenResponse($user, $via === 'totp' ? 'observatory_totp' : 'observatory_recovery', $request);
     }
 
+    /**
+     * Exchange a one-time dashboard handoff code for an Observatory Sanctum token.
+     * Session 2FA already happened on the main app — no second challenge here.
+     */
+    public function handoff(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:128'],
+        ]);
+
+        $cacheKey = 'observatory.handoff.'.$data['code'];
+        $payload = Cache::pull($cacheKey);
+
+        if (! is_array($payload) || empty($payload['user_id'])) {
+            throw ValidationException::withMessages([
+                'code' => ['This handoff link has expired or was already used. Open Observatory again from the dashboard.'],
+            ]);
+        }
+
+        $user = User::query()->find($payload['user_id']);
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'code' => ['This handoff link is no longer valid.'],
+            ]);
+        }
+
+        return $this->tokenResponse($user, 'observatory_handoff', $request, notify: false);
+    }
+
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -163,6 +192,7 @@ class AuthController extends Controller
             'links' => [
                 'dashboard' => config('app.url'),
                 'api_tokens' => rtrim((string) config('app.url'), '/').'/tokens',
+                'observatory' => rtrim((string) config('stackpilot.observatory_url'), '/') ?: null,
             ],
         ]);
     }
@@ -189,7 +219,7 @@ class AuthController extends Controller
         ];
     }
 
-    private function tokenResponse(User $user, string $via, Request $request, int $status = 200): JsonResponse
+    private function tokenResponse(User $user, string $via, Request $request, int $status = 200, bool $notify = true): JsonResponse
     {
         $token = $user->createToken('observatory', ['*'])->plainTextToken;
 
@@ -199,15 +229,18 @@ class AuthController extends Controller
             report($e);
         }
 
-        try {
-            $notifyVia = match ($via) {
-                'observatory_totp' => 'totp',
-                'observatory_recovery' => 'recovery_code',
-                default => 'api',
-            };
-            app(AuthLoginNotifier::class)->notify($user, $request, $notifyVia);
-        } catch (\Throwable $e) {
-            report($e);
+        if ($notify) {
+            try {
+                $notifyVia = match ($via) {
+                    'observatory_totp' => 'totp',
+                    'observatory_recovery' => 'recovery_code',
+                    'observatory_handoff' => 'handoff',
+                    default => 'api',
+                };
+                app(AuthLoginNotifier::class)->notify($user, $request, $notifyVia);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return response()->json([

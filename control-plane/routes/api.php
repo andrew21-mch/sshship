@@ -35,6 +35,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/login/two-factor', [AuthController::class, 'loginTwoFactor'])->middleware('throttle:login');
+    Route::post('/auth/handoff', [AuthController::class, 'handoff'])->middleware('throttle:login');
 
     Route::post('/webhooks/github/{project}', [GitHubWebhookController::class, 'handle'])
         ->middleware('throttle:webhooks');

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Dashboard\ObservatoryHandoffController;
 use App\Http\Controllers\Dashboard\AccountMonitoringController;
 use App\Http\Controllers\Dashboard\ApiTokenWebController;
 use App\Http\Controllers\Dashboard\AuditLogWebController;
@@ -149,6 +150,10 @@ Route::post('/teams/invite/{token}', [TeamWebController::class, 'acceptInvite'])
 Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/observatory/handoff', ObservatoryHandoffController::class)
+        ->middleware('throttle:30,1')
+        ->name('observatory.handoff');
 
     // Support tickets
     Route::get('/support', [SupportTicketController::class, 'index'])->name('support.index');

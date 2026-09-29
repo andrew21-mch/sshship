@@ -109,11 +109,41 @@ return [
     | Observatory (standalone React metrics UI)
     |--------------------------------------------------------------------------
     |
-    | Optional URL shown in the dashboard (Monitoring) as “Open Observatory”.
-    | Example: http://localhost:5173 in dev, https://observatory.sshship.cloud in prod.
+    | Public Observatory origin for SSO handoff (“Open Observatory”) and UI links.
+    | When OBSERVATORY_URL is unset/empty:
+    |   - local → http://localhost:5173
+    |   - otherwise → https://observatory.<APP_URL host> (www. stripped)
     |
     */
-    'observatory_url' => env('OBSERVATORY_URL', ''),
+    'observatory_url' => (static function (): string {
+        $explicit = trim((string) env('OBSERVATORY_URL', ''));
+        if ($explicit !== '') {
+            return rtrim($explicit, '/');
+        }
+
+        if (env('APP_ENV', 'production') === 'local') {
+            return 'http://localhost:5173';
+        }
+
+        $appUrl = trim((string) env('APP_URL', ''));
+        if ($appUrl === '') {
+            return '';
+        }
+
+        $host = parse_url($appUrl, PHP_URL_HOST);
+        if (! is_string($host) || $host === '') {
+            return '';
+        }
+
+        $host = preg_replace('/^www\./i', '', $host) ?: $host;
+
+        // Hosted product default
+        if ($host === 'sshship.cloud' || str_ends_with($host, '.sshship.cloud')) {
+            return 'https://observatory.sshship.cloud';
+        }
+
+        return 'https://observatory.'.$host;
+    })(),
 
     'billing' => [
         /*

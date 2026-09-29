@@ -8,8 +8,10 @@
 @endsection
 
 @section('topbar-actions')
-    @if($url = config('stackpilot.observatory_url'))
-        <a href="{{ $url }}" target="_blank" rel="noopener noreferrer" class="btn-secondary-sm">Observatory</a>
+    @if(config('stackpilot.observatory_url'))
+        <a href="{{ route('observatory.handoff') }}" class="btn-secondary-sm" title="Open Observatory without signing in again">
+            Open Observatory
+        </a>
     @endif
     <a href="{{ route('uptime.index') }}" class="btn-secondary-sm">Uptime</a>
     @if($canAlerts && $canManage && $servers->isNotEmpty())

@@ -23,6 +23,7 @@ export interface MeResponse {
   links: {
     dashboard: string;
     api_tokens: string;
+    observatory?: string | null;
   };
 }
 
