@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Lightweight production update for the two-directory layout:
+# Production update for the two-directory layout (routine deploys):
 #
 #   REPO_DIR  = git checkout you pull into  (source)
 #   APP_DIR   = live app dir (/var/www/sshship)  (destination)
 #
-# Syncs code with rsync (preserves .env + storage), then builds and restarts.
+# Syncs code with rsync (preserves .env + storage), builds Laravel + executor,
+# optionally builds Observatory, migrates, and restarts services.
 # Does NOT ask for domain. Does NOT rotate secrets. Does NOT wipe DB.
 #
 # Usage (run from the git checkout, or pass paths explicitly):
@@ -14,23 +15,35 @@ set -euo pipefail
 #   sudo bash deploy/update-production.sh --repo-dir /root/sshship-repo --app-dir /var/www/sshship
 #   sudo bash deploy/update-production.sh --no-pull
 #   sudo bash deploy/update-production.sh --branch main
+#
+# Observatory (opt-in; also honored from /etc/sshship/deploy.conf):
+#   sudo bash deploy/update-production.sh --with-observatory
+#   sudo bash deploy/update-production.sh --skip-observatory
+#
+# Hosted defaults: sshship.cloud / observatory.sshship.cloud
+# Self-hosted: DOMAIN comes from APP_URL or SSHSHIP_DOMAIN in deploy.conf.
 
 REPO_DIR=""
+APP_DIR_CLI=""
 APP_DIR="/var/www/sshship"
 BRANCH="main"
 DO_PULL="true"
 PHP_FPM_SERVICE=""
 DEPLOY_CONF_FILE="/etc/sshship/deploy.conf"
+WITH_OBSERVATORY=""
+OBSERVATORY_FROM_CLI="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo-dir) REPO_DIR="$2"; shift 2;;
-    --app-dir) APP_DIR="$2"; shift 2;;
+    --app-dir) APP_DIR_CLI="$2"; shift 2;;
     --branch) BRANCH="$2"; shift 2;;
     --no-pull) DO_PULL="false"; shift 1;;
     --php-fpm) PHP_FPM_SERVICE="$2"; shift 2;;
+    --with-observatory) WITH_OBSERVATORY="true"; OBSERVATORY_FROM_CLI="true"; shift 1;;
+    --skip-observatory) WITH_OBSERVATORY="false"; OBSERVATORY_FROM_CLI="true"; shift 1;;
     -h|--help)
-      sed -n '2,20p' "$0"
+      sed -n '2,28p' "$0"
       exit 0
       ;;
     *) echo "Unknown arg: $1" >&2; exit 2;;
@@ -43,14 +56,22 @@ if [[ -z "$REPO_DIR" ]]; then
   REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 fi
 
-# Optional: allow /etc/sshship/deploy.conf to override app-dir if set later.
-# (We do not require domain here — that's only for the full installer.)
+# Load persisted settings (domain, observatory flag, app dir).
 if [[ -f "$DEPLOY_CONF_FILE" ]]; then
   # shellcheck disable=SC1090
   source "$DEPLOY_CONF_FILE" || true
-  if [[ -n "${SSHSHIP_APP_DIR:-}" ]]; then
-    APP_DIR="$SSHSHIP_APP_DIR"
-  fi
+fi
+
+# CLI --app-dir wins over deploy.conf; else conf; else default.
+if [[ -n "$APP_DIR_CLI" ]]; then
+  APP_DIR="$APP_DIR_CLI"
+elif [[ -n "${SSHSHIP_APP_DIR:-}" ]]; then
+  APP_DIR="$SSHSHIP_APP_DIR"
+fi
+
+# Opt-in Observatory: CLI flag wins; otherwise honor persisted deploy.conf.
+if [[ -z "$WITH_OBSERVATORY" ]]; then
+  WITH_OBSERVATORY="${SSHSHIP_WITH_OBSERVATORY:-false}"
 fi
 
 if [[ ! -d "$REPO_DIR/control-plane" || ! -d "$REPO_DIR/executor" ]]; then
@@ -61,9 +82,42 @@ fi
 CP_DIR="$APP_DIR/control-plane"
 EX_DIR="$APP_DIR/executor"
 
-echo "==> Update"
+persist_observatory_flag() {
+  local value="$1"
+  install -d "$(dirname "$DEPLOY_CONF_FILE")" 2>/dev/null || true
+  if [[ -f "$DEPLOY_CONF_FILE" ]]; then
+    if grep -qE '^SSHSHIP_WITH_OBSERVATORY=' "$DEPLOY_CONF_FILE" 2>/dev/null; then
+      sed -i "s/^SSHSHIP_WITH_OBSERVATORY=.*/SSHSHIP_WITH_OBSERVATORY=${value}/" "$DEPLOY_CONF_FILE"
+    else
+      echo "SSHSHIP_WITH_OBSERVATORY=${value}" >> "$DEPLOY_CONF_FILE"
+    fi
+  else
+    cat > "$DEPLOY_CONF_FILE" <<EOF
+SSHSHIP_WITH_OBSERVATORY=${value}
+SSHSHIP_APP_DIR=${APP_DIR}
+EOF
+    chmod 600 "$DEPLOY_CONF_FILE" 2>/dev/null || true
+  fi
+  if ! grep -qE '^SSHSHIP_APP_DIR=' "$DEPLOY_CONF_FILE" 2>/dev/null; then
+    echo "SSHSHIP_APP_DIR=${APP_DIR}" >> "$DEPLOY_CONF_FILE"
+  fi
+}
+
+resolve_domain() {
+  local domain="${SSHSHIP_DOMAIN:-}"
+  if [[ -z "$domain" && -f "$CP_DIR/.env" ]]; then
+    domain="$(grep -E '^APP_URL=' "$CP_DIR/.env" | head -n 1 | cut -d= -f2- | tr -d '\"' | sed -E 's#^https?://##; s#/.*$##' || true)"
+  fi
+  if [[ -z "$domain" ]]; then
+    domain="sshship.cloud"
+  fi
+  printf '%s' "$domain"
+}
+
+echo "==> Update (production)"
 echo "    repo (pull/source): $REPO_DIR"
 echo "    app  (live/dest):   $APP_DIR"
+echo "    observatory:        $WITH_OBSERVATORY"
 
 if [[ "$DO_PULL" == "true" ]]; then
   if [[ -d "$REPO_DIR/.git" ]]; then
@@ -84,6 +138,10 @@ rsync -a --delete \
   --exclude 'control-plane/node_modules/***' \
   --exclude 'control-plane/storage/***' \
   --exclude 'control-plane/bootstrap/cache/***' \
+  --exclude 'observatory/node_modules/***' \
+  --exclude 'observatory/dist/***' \
+  --exclude 'observatory/.env' \
+  --exclude 'observatory/.env.production' \
   --exclude 'executor/sshship-executor' \
   --exclude 'executor/stackpilot-executor' \
   --exclude 'executor/executor' \
@@ -151,6 +209,38 @@ fi
 "$GO_BIN" build -buildvcs=false -o "$EX_DIR/sshship-executor" ./cmd/executor
 chown www-data:www-data "$EX_DIR/sshship-executor" 2>/dev/null || true
 
+DOMAIN="$(resolve_domain)"
+API_BASE_URL="https://${DOMAIN}"
+
+BUILD_OBS="${APP_DIR}/deploy/scripts/build-observatory.sh"
+if [[ ! -f "$BUILD_OBS" ]]; then
+  BUILD_OBS="${REPO_DIR}/deploy/scripts/build-observatory.sh"
+fi
+
+if [[ "$WITH_OBSERVATORY" == "true" ]]; then
+  if [[ ! -f "$BUILD_OBS" ]]; then
+    echo "Observatory enabled but missing $BUILD_OBS" >&2
+    exit 1
+  fi
+  echo "==> Observatory: building (domain=${DOMAIN}, API=${API_BASE_URL})"
+  bash "$BUILD_OBS" \
+    --app-dir "$APP_DIR" \
+    --api-base-url "$API_BASE_URL" \
+    --dashboard-url "$API_BASE_URL" \
+    --domain "$DOMAIN" \
+    --write-cors \
+    --strict
+  persist_observatory_flag "true"
+  # Reload Laravel config after CORS / OBSERVATORY_URL upserts.
+  cd "$CP_DIR"
+  php artisan config:clear || true
+else
+  echo "==> Observatory: skipped (pass --with-observatory, or set SSHSHIP_WITH_OBSERVATORY=true in ${DEPLOY_CONF_FILE})"
+  if [[ "$OBSERVATORY_FROM_CLI" == "true" ]]; then
+    persist_observatory_flag "false"
+  fi
+fi
+
 echo "==> Restart services"
 systemctl restart sshship-queue sshship-scheduler sshship-executor 2>/dev/null \
   || systemctl restart stackpilot-queue stackpilot-scheduler stackpilot-executor 2>/dev/null \
@@ -161,5 +251,15 @@ echo
 echo "Done."
 echo "- Pulled/synced from: $REPO_DIR"
 echo "- Live app:           $APP_DIR"
+echo "- Domain (derived):   $DOMAIN"
 echo "- .env / DB / storage were preserved."
+if [[ "$WITH_OBSERVATORY" == "true" ]]; then
+  echo "- Observatory dist:   $APP_DIR/observatory/dist"
+  echo "- Observatory URL:    https://observatory.${DOMAIN}"
+  echo "- Tip: enable nginx — copy deploy/nginx/observatory.conf.example"
+  echo "       → /etc/nginx/sites-available/observatory.conf (server_name observatory.${DOMAIN})"
+  echo "       then: certbot --nginx -d observatory.${DOMAIN} && nginx -t && systemctl reload nginx"
+else
+  echo "- Observatory:        off (opt-in: --with-observatory)"
+fi
 echo "- Health: curl -s http://127.0.0.1:9090/health"

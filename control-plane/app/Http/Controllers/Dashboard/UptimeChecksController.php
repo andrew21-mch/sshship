@@ -10,6 +10,7 @@ use App\Models\UptimeIncident;
 use App\Models\UptimeCheckResult;
 use App\Rules\PublicEndpoint;
 use App\Services\PlanLimits;
+use App\Services\Uptime\UptimeCheckHistory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +18,10 @@ use Illuminate\View\View;
 
 class UptimeChecksController extends Controller
 {
+    public function __construct(
+        private readonly UptimeCheckHistory $history,
+    ) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -98,8 +103,8 @@ class UptimeChecksController extends Controller
             ->paginate(50)
             ->withQueryString();
 
-        $history24h = $this->historyBucketsForCheck($check->id, 24, 30);
-        $latency24h = $this->latencyBucketsForCheck($check->id, 24, 30);
+        $history24h = $this->history->historyBucketsForCheck($check->id, 24, 30);
+        $latency24h = $this->history->latencyBucketsForCheck($check->id, 24, 30);
 
         $incidents = UptimeIncident::query()
             ->where('uptime_check_id', $check->id)
@@ -249,84 +254,4 @@ class UptimeChecksController extends Controller
         ];
     }
 
-    private function historyBucketsForCheck(int $checkId, int $hours, int $bucketMinutes): array
-    {
-        $since = now()->subHours($hours);
-        $bucketCount = (int) ceil(($hours * 60) / $bucketMinutes);
-
-        $buckets = array_fill(0, $bucketCount, 'unknown');
-
-        $results = UptimeCheckResult::query()
-            ->where('uptime_check_id', $checkId)
-            ->where('checked_at', '>=', $since)
-            ->orderBy('checked_at')
-            ->get(['status', 'checked_at']);
-
-        foreach ($results as $r) {
-            $minsFromStart = $since->diffInMinutes($r->checked_at, false);
-            if ($minsFromStart < 0) {
-                continue;
-            }
-            $idx = (int) floor($minsFromStart / $bucketMinutes);
-            if ($idx < 0 || $idx >= $bucketCount) {
-                continue;
-            }
-
-            if ($r->status === 'down') {
-                $buckets[$idx] = 'down';
-            } elseif ($buckets[$idx] !== 'down') {
-                $buckets[$idx] = 'up';
-            }
-        }
-
-        return [
-            'since' => $since->toIso8601String(),
-            'bucket_minutes' => $bucketMinutes,
-            'buckets' => $buckets,
-        ];
-    }
-
-    private function latencyBucketsForCheck(int $checkId, int $hours, int $bucketMinutes): array
-    {
-        $since = now()->subHours($hours);
-        $bucketCount = (int) ceil(($hours * 60) / $bucketMinutes);
-
-        $sum = array_fill(0, $bucketCount, 0.0);
-        $cnt = array_fill(0, $bucketCount, 0);
-
-        $results = UptimeCheckResult::query()
-            ->where('uptime_check_id', $checkId)
-            ->where('checked_at', '>=', $since)
-            ->whereNotNull('latency_ms')
-            ->orderBy('checked_at')
-            ->get(['status', 'latency_ms', 'checked_at']);
-
-        foreach ($results as $r) {
-            if (($r->status ?? null) !== 'up') {
-                continue;
-            }
-            $minsFromStart = $since->diffInMinutes($r->checked_at, false);
-            if ($minsFromStart < 0) {
-                continue;
-            }
-            $idx = (int) floor($minsFromStart / $bucketMinutes);
-            if ($idx < 0 || $idx >= $bucketCount) {
-                continue;
-            }
-
-            $sum[$idx] += (float) $r->latency_ms;
-            $cnt[$idx] += 1;
-        }
-
-        $buckets = [];
-        for ($i = 0; $i < $bucketCount; $i++) {
-            $buckets[] = $cnt[$i] > 0 ? round($sum[$i] / $cnt[$i], 1) : null;
-        }
-
-        return [
-            'since' => $since->toIso8601String(),
-            'bucket_minutes' => $bucketMinutes,
-            'buckets' => $buckets,
-        ];
-    }
 }

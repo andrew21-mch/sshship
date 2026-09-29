@@ -8,6 +8,9 @@
 @endsection
 
 @section('topbar-actions')
+    @if($url = config('stackpilot.observatory_url'))
+        <a href="{{ $url }}" target="_blank" rel="noopener noreferrer" class="btn-secondary-sm">Observatory</a>
+    @endif
     <a href="{{ route('uptime.index') }}" class="btn-secondary-sm">Uptime</a>
     @if($canAlerts && $canManage && $servers->isNotEmpty())
         <form method="POST" action="{{ route('monitoring.apply') }}" id="monitoring-top-host" class="inline">

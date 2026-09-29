@@ -1,0 +1,144 @@
+@import 'tailwindcss';
+
+@source '../index.html';
+@source './**/*.{tsx,ts}';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+  --color-canvas: #0b0c0e;
+}
+
+@layer base {
+  html {
+    height: 100%;
+  }
+  body {
+    height: 100%;
+    background-color: var(--color-canvas);
+  }
+}
+
+@layer utilities {
+  .blue-sprinkle {
+    background:
+      radial-gradient(ellipse 60% 40% at 100% 0%, rgba(56, 189, 248, 0.06), transparent 55%),
+      radial-gradient(ellipse 40% 30% at 0% 100%, rgba(37, 99, 235, 0.04), transparent 50%);
+  }
+
+  .hero-atmosphere {
+    background:
+      radial-gradient(ellipse 90% 70% at 50% -10%, rgba(16, 185, 129, 0.16), transparent 55%),
+      radial-gradient(ellipse 55% 50% at 88% 28%, rgba(56, 189, 248, 0.14), transparent 52%),
+      radial-gradient(ellipse 45% 40% at 8% 70%, rgba(37, 99, 235, 0.1), transparent 48%),
+      linear-gradient(180deg, rgb(2 6 23) 0%, rgb(15 23 42) 55%, rgb(2 6 23) 100%);
+  }
+
+  /** Grafana-style dot grid behind dashboard content */
+  .dashboard-canvas {
+    background-color: var(--color-canvas);
+    background-image: radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.07) 1px, transparent 0);
+    background-size: 20px 20px;
+  }
+
+  .chart-panel-bg {
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:ring-offset-2 focus:ring-offset-[#0b0c0e] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-primary-sm {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2a2d33] bg-[#111214]/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-600 hover:bg-[#15171a] focus:outline-none focus:ring-2 focus:ring-slate-500/30;
+  }
+
+  .btn-secondary-sm {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2a2d33] bg-[#111214]/80 px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600 hover:bg-[#15171a];
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-[#15171a] hover:text-slate-100;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-[#2a2d33] bg-[#0b0c0e] px-3.5 py-2.5 text-sm text-slate-50 placeholder-slate-600 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20;
+  }
+
+  .field-label {
+    @apply mb-1 block text-xs font-medium text-slate-400;
+  }
+
+  .panel {
+    @apply rounded-lg border border-[#2a2d33] bg-[#111214]/90 p-4 lg:p-5;
+  }
+
+  .panel-title {
+    @apply mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500;
+  }
+
+  .page {
+    @apply w-full space-y-6;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .card-hover {
+    @apply transition-[transform,box-shadow,border-color] duration-[200ms] ease-out;
+  }
+  .card-hover:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 48px -12px rgba(0, 0, 0, 0.75);
+    border-color: rgba(56, 189, 248, 0.15);
+  }
+
+  .fade-in {
+    animation: fadeIn 0.35s ease;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      rgba(30, 33, 38, 0.9) 0%,
+      rgba(42, 45, 51, 0.95) 50%,
+      rgba(30, 33, 38, 0.9) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+}

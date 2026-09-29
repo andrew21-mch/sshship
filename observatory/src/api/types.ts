@@ -1,0 +1,137 @@
+export type MetricRange = '1h' | '6h' | '24h' | '7d' | '30d';
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface MeResponse {
+  user: AuthUser;
+  plan: string;
+  features: {
+    metrics: boolean;
+    api_tokens: boolean;
+  };
+  auth: {
+    two_factor_enabled: boolean;
+    token_name: string | null;
+    abilities: string[];
+    can_read_metrics: boolean;
+  };
+  links: {
+    dashboard: string;
+    api_tokens: string;
+  };
+}
+
+export interface MetricPoint {
+  ts: string;
+  cpu: number;
+  cpu_iowait?: number | null;
+  cpu_steal?: number | null;
+  ram_pct: number;
+  swap_pct?: number | null;
+  disk_pct: number;
+  net_rx_kbps?: number | null;
+  net_tx_kbps?: number | null;
+  disk_read_kbps?: number | null;
+  disk_write_kbps?: number | null;
+  load?: string | null;
+  samples?: number;
+}
+
+export interface TimeseriesResponse {
+  server_id: number;
+  range: MetricRange;
+  resolution: 'raw' | 'hour' | 'day';
+  from: string;
+  to: string;
+  points: MetricPoint[];
+}
+
+export interface OverviewServer {
+  id: number;
+  public_id: string;
+  name: string;
+  host: string;
+  port: number;
+  latest: {
+    recorded_at: string;
+    cpu: number;
+    ram_pct: number;
+    disk_pct: number;
+    load?: string | null;
+  } | null;
+  sparkline: MetricPoint[];
+}
+
+export interface OverviewResponse {
+  metrics_enabled: boolean;
+  plan: string;
+  servers: OverviewServer[];
+}
+
+export type UptimeBucketStatus = 'up' | 'down' | 'unknown';
+
+export interface UptimeBucketSeries {
+  since: string;
+  bucket_minutes: number;
+  buckets: UptimeBucketStatus[] | (number | null)[];
+}
+
+export interface UptimeCheckSummary {
+  id: number;
+  name: string;
+  type: 'http' | 'tcp';
+  enabled: boolean;
+  target: string;
+  interval_seconds: number;
+  server: { id: number; name: string; host: string; port: number } | null;
+  latest: {
+    status: string;
+    latency_ms: number | null;
+    http_status: number | null;
+    checked_at: string;
+  } | null;
+  open_incident: { started_at: string } | null;
+}
+
+export interface UptimeListResponse {
+  checks: UptimeCheckSummary[];
+}
+
+export interface UptimeDetailResponse {
+  check: UptimeCheckSummary & {
+    url: string | null;
+    host: string | null;
+    port: number | null;
+    expected_status: number | null;
+    timeout_seconds: number;
+    project: { id: number; name: string } | null;
+    open_incident: { started_at: string; last_error_message: string | null } | null;
+  };
+  history_24h: UptimeBucketSeries & { buckets: UptimeBucketStatus[] };
+  latency_24h: UptimeBucketSeries & { buckets: (number | null)[] };
+  recent_results: {
+    status: string;
+    latency_ms: number | null;
+    http_status: number | null;
+    error_message: string | null;
+    checked_at: string;
+  }[];
+}
+
+export interface MonitoringAlert {
+  id: number;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface RecentAlertsResponse {
+  alerts: MonitoringAlert[];
+}

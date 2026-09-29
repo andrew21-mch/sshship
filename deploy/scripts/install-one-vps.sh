@@ -12,7 +12,8 @@ set -euo pipefail
 #     --domain sshship.cloud \
 #     --app-dir /var/www/sshship \
 #     --repo-dir /root/sshship-repo \
-#     --db-password '...'
+#     --db-password '...' \
+#     [--with-observatory]
 
 DOMAIN=""
 APP_DIR="/var/www/sshship"
@@ -27,6 +28,7 @@ EXECUTOR_ENV_FILE="/etc/sshship/executor.env"
 FORCE_DB_PASSWORD="false"
 LETSENCRYPT_EMAIL=""
 DEPLOY_CONF_FILE="/etc/sshship/deploy.conf"
+WITH_OBSERVATORY=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -39,6 +41,8 @@ while [[ $# -gt 0 ]]; do
     --db-port) DB_PORT="$2"; shift 2;;
     --redis-port) REDIS_PORT="$2"; shift 2;;
     --go-version) GO_VERSION="$2"; shift 2;;
+    --with-observatory) WITH_OBSERVATORY="true"; shift 1;;
+    --skip-observatory) WITH_OBSERVATORY="false"; shift 1;;
     *) echo "Unknown arg: $1" >&2; exit 2;;
   esac
 done
@@ -69,14 +73,17 @@ fi
 if [[ -z "$REDIS_PORT" && -n "${SSHSHIP_REDIS_PORT:-}" ]]; then
   REDIS_PORT="$SSHSHIP_REDIS_PORT"
 fi
+if [[ -z "$WITH_OBSERVATORY" ]]; then
+  WITH_OBSERVATORY="${SSHSHIP_WITH_OBSERVATORY:-false}"
+fi
 
 # Fallback for older installs: infer domain from existing app/nginx config.
 if [[ -z "$DOMAIN" && -f "${APP_DIR}/control-plane/.env" ]]; then
-  # Prefer APP_URL's host, e.g. APP_URL=https://example.com
+  # Prefer APP_URL's host, e.g. APP_URL=https://sshship.cloud
   DOMAIN="$(grep -E '^APP_URL=' "${APP_DIR}/control-plane/.env" | head -n 1 | cut -d= -f2- | sed -E 's#^https?://##; s#/.*$##' | tr -d '\"' || true)"
 fi
 if [[ -z "$DOMAIN" && -f /etc/nginx/sites-available/sshship.conf ]]; then
-  # server_name example.com;
+  # server_name sshship.cloud;
   DOMAIN="$(grep -E '^\s*server_name\s+' /etc/nginx/sites-available/sshship.conf | head -n 1 | awk '{print $2}' | tr -d ';' || true)"
 fi
 
@@ -225,6 +232,10 @@ rsync -a --delete \
   --exclude 'control-plane/vendor/***' \
   --exclude 'control-plane/storage/***' \
   --exclude 'control-plane/bootstrap/cache/***' \
+  --exclude 'observatory/node_modules/***' \
+  --exclude 'observatory/dist/***' \
+  --exclude 'observatory/.env' \
+  --exclude 'observatory/.env.production' \
   "$REPO_DIR/" "$APP_DIR/"
 chown -R www-data:www-data "$APP_DIR"
 
@@ -272,6 +283,8 @@ SSHSHIP_DOMAIN=${DOMAIN}
 SSHSHIP_DB_PORT=${DB_PORT}
 SSHSHIP_REDIS_PORT=${REDIS_PORT}
 SSHSHIP_LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
+SSHSHIP_WITH_OBSERVATORY=${WITH_OBSERVATORY}
+SSHSHIP_APP_DIR=${APP_DIR}
 EOF
 chmod 600 "$DEPLOY_CONF_FILE"
 
@@ -418,6 +431,19 @@ chown -R www-data:www-data "$APP_DIR/control-plane/vendor" || true
 command -v npm >/dev/null 2>&1 || { echo "npm not found after installing nodejs" >&2; exit 1; }
 npm ci
 npm run build
+
+if [[ "$WITH_OBSERVATORY" == "true" ]]; then
+  bash "$REPO_DIR/deploy/scripts/build-observatory.sh" \
+    --app-dir "$APP_DIR" \
+    --api-base-url "https://${DOMAIN}" \
+    --dashboard-url "https://${DOMAIN}" \
+    --domain "$DOMAIN" \
+    --write-cors \
+    --strict
+  echo "    Tip: serve Observatory at https://observatory.${DOMAIN} (see deploy/nginx/observatory.conf.example)"
+else
+  echo "==> Observatory: skipped (pass --with-observatory to build the SPA)"
+fi
 
 echo "==> Ensuring APP_KEY is set"
 if grep -qE '^APP_KEY=$' .env || ! grep -qE '^APP_KEY=base64:' .env; then
@@ -700,4 +726,8 @@ echo "Done."
 echo "- Web: https://${DOMAIN} (if SSL enabled) / http://${DOMAIN}"
 echo "- Executor health (local): curl http://127.0.0.1:9090/health"
 echo "- Services: systemctl status sshship-queue sshship-scheduler sshship-executor"
+if [[ "$WITH_OBSERVATORY" == "true" ]]; then
+  echo "- Observatory: $APP_DIR/observatory/dist — enable nginx via deploy/nginx/observatory.conf.example"
+  echo "  CORS_ALLOWED_ORIGINS / OBSERVATORY_URL should include https://observatory.${DOMAIN}"
+fi
 

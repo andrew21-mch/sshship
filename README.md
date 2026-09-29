@@ -135,7 +135,10 @@ Base URL: `/api/v1`. Authenticated routes use `Authorization: Bearer <sanctum-to
 | Method | Path | Description |
 | --- | --- | --- |
 | POST | `/register`, `/login` | Create user / token |
+| GET | `/me` | Current user + plan features |
 | POST | `/logout` | Revoke current token |
+| GET | `/monitoring/overview` | All servers + latest metrics (Starter+ `metrics`) |
+| GET | `/servers/{id}/metrics?range=1h\|6h\|24h\|7d\|30d` | Time series for charts |
 | CRUD | `/servers` | VPS management |
 | POST | `/servers/{id}/test-ssh` | SSH handshake via executor |
 | CRUD | `/projects` | Project config |
@@ -145,6 +148,14 @@ Base URL: `/api/v1`. Authenticated routes use `Authorization: Bearer <sanctum-to
 | POST | `/webhooks/github/{project}` | GitHub `push` hook (HMAC SHA-256) |
 
 Signed artifact download for the executor: `GET /internal/artifacts/{project}` (Laravel **signed URL**, short TTL), generated when dispatching upload deploys.
+
+### Observatory (standalone metrics UI)
+
+The [`observatory/`](observatory/) package is a separate **React + Vite** app (not embedded in Laravel) for Grafana-style server metrics. It uses the monitoring API above with Sanctum bearer tokens. See [observatory/README.md](observatory/README.md).
+
+#### Observatory production
+
+Opt-in on one-VPS installs (`--with-observatory`). Builds publish to `/var/www/sshship/observatory/dist`; serve `observatory.sshship.cloud` (or your `--domain` subdomain) via [`deploy/nginx/observatory.conf.example`](deploy/nginx/observatory.conf.example). Set `CORS_ALLOWED_ORIGINS` + `OBSERVATORY_URL` (e.g. `https://observatory.sshship.cloud`) on the control plane. Self-hosted: pass your own `--domain`. Details: [observatory/README.md § Production](observatory/README.md#production) and [deploy/README.md § Observatory](deploy/README.md#observatory-optional).
 
 ## Laravel ↔ executor contract
 

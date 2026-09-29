@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\V1\DeploymentController;
 use App\Http\Controllers\Api\V1\GitHubWebhookController;
 use App\Http\Controllers\Api\V1\GitLabWebhookController;
 use App\Http\Controllers\Api\V1\ProjectArtifactController;
+use App\Http\Controllers\Api\V1\MonitoringController;
+use App\Http\Controllers\Api\V1\MonitoringUptimeController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\ServerController;
 use Illuminate\Http\Request;
@@ -39,9 +41,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/me', [AuthController::class, 'me']);
 
         // ── Read-only endpoints (require 'read', 'deploy', or 'admin' / wildcard) ──
         Route::middleware('ability:read,deploy,admin')->group(function (): void {
+            Route::get('monitoring/overview',                          [MonitoringController::class, 'overview']);
+            Route::get('monitoring/alerts/recent',                      [MonitoringController::class, 'recentAlerts']);
+            Route::get('monitoring/uptime',                             [MonitoringUptimeController::class, 'index']);
+            Route::get('monitoring/uptime/{check}',                     [MonitoringUptimeController::class, 'show']);
+            Route::get('servers/{server:id}/metrics',                [MonitoringController::class, 'serverMetrics']);
             Route::get('servers',                                      [ServerController::class, 'index']);
             Route::get('servers/{server:id}',                          [ServerController::class, 'show']);
             Route::get('projects',                                     [ProjectController::class, 'index']);

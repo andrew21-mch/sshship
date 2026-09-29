@@ -1,0 +1,59 @@
+# Optional Observatory SPA — preferred: subdomain (Vite base stays "/").
+#
+# Hosted product defaults below use sshship.cloud. Self-hosted installs: replace
+# with your --domain (e.g. observatory.yourdomain.com → your VPS).
+#
+# 1) Build with: sudo bash deploy/update-production.sh --with-observatory ...
+#    (publishes /var/www/sshship/observatory/dist)
+# 2) DNS: observatory.sshship.cloud → this VPS
+# 3) Copy / adapt this file to /etc/nginx/sites-available/observatory.conf
+# 4) certbot --nginx -d observatory.sshship.cloud
+# 5) In control-plane/.env (API origin is https://sshship.cloud):
+#      CORS_ALLOWED_ORIGINS=https://observatory.sshship.cloud
+#      OBSERVATORY_URL=https://observatory.sshship.cloud
+#    Then: php artisan config:clear
+#
+# Observatory is built with VITE_API_BASE_URL=https://sshship.cloud (control plane).
+# PHP is not required for static assets; only the control plane needs PHP.
+
+server {
+  listen 80;
+  server_name observatory.sshship.cloud;
+
+  root /var/www/sshship/observatory/dist;
+  index index.html;
+  server_tokens off;
+
+  # SPA fallback
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  location ~* \.(?:css|js|map|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+    expires 30d;
+    access_log off;
+    add_header Cache-Control "public, max-age=2592000";
+  }
+}
+
+# After certbot, typically:
+#
+# server {
+#   listen 443 ssl http2;
+#   server_name observatory.sshship.cloud;
+#   ssl_certificate     /etc/letsencrypt/live/observatory.sshship.cloud/fullchain.pem;
+#   ssl_certificate_key /etc/letsencrypt/live/observatory.sshship.cloud/privkey.pem;
+#   include /etc/letsencrypt/options-ssl-nginx.conf;
+#   root /var/www/sshship/observatory/dist;
+#   index index.html;
+#   location / { try_files $uri $uri/ /index.html; }
+# }
+
+# ── Alternative: same-host path /observatory/ ────────────────────────────────
+# Path mounts need Vite `base: '/observatory/'` at build time (not the default).
+# Prefer the subdomain above unless you intentionally rebuild with a custom base.
+#
+# location /observatory/ {
+#   alias /var/www/sshship/observatory/dist/;
+#   try_files $uri $uri/ /observatory/index.html;
+# }

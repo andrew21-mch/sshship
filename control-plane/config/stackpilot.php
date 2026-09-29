@@ -104,6 +104,17 @@ return [
         'prune_batch_size' => (int) env('STACKPILOT_METRICS_PRUNE_BATCH_SIZE', 5000),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Observatory (standalone React metrics UI)
+    |--------------------------------------------------------------------------
+    |
+    | Optional URL shown in the dashboard (Monitoring) as “Open Observatory”.
+    | Example: http://localhost:5173 in dev, https://observatory.sshship.cloud in prod.
+    |
+    */
+    'observatory_url' => env('OBSERVATORY_URL', ''),
+
     'billing' => [
         /*
         | Optional paid-plan trial in days (Stripe subscription trial).

@@ -1,0 +1,70 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AppShell } from './components/AppShell';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AccountPage } from './pages/AccountPage';
+import { ComparePage } from './pages/ComparePage';
+import { LoginPage } from './pages/LoginPage';
+import { OverviewPage } from './pages/OverviewPage';
+import { ServerMetricsPage } from './pages/ServerMetricsPage';
+import { ServersPage } from './pages/ServersPage';
+import { UptimeDetailPage } from './pages/UptimeDetailPage';
+import { UptimeListPage } from './pages/UptimeListPage';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 10_000,
+      retry: 1,
+    },
+  },
+});
+
+function Protected({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="hero-atmosphere flex min-h-full items-center justify-center">
+        <p className="text-sm text-slate-400">Checking session…</p>
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  return children;
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              element={
+                <Protected>
+                  <AppShell />
+                </Protected>
+              }
+            >
+              <Route index element={<OverviewPage />} />
+              <Route path="servers" element={<ServersPage />} />
+              <Route path="servers/:serverId" element={<ServerMetricsPage />} />
+              <Route path="compare" element={<ComparePage />} />
+              <Route path="uptime" element={<UptimeListPage />} />
+              <Route path="uptime/:checkId" element={<UptimeDetailPage />} />
+              <Route path="account" element={<AccountPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}

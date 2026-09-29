@@ -13,13 +13,17 @@ set -euo pipefail
 #     --repo-dir "$PWD" \
 #     --app-dir /var/www/sshship
 #
+# Optional Observatory SPA (metrics UI):
+#   ... --with-observatory
+#
 # Full redeploy (same as before — no domain prompt if /etc/sshship/deploy.conf exists):
 #   cd /path/to/git-checkout
 #   git pull
 #   sudo bash deploy/install-one-vps.sh --repo-dir "$PWD" --app-dir /var/www/sshship
 #
-# Routine updates (lighter, same two-dir rsync):
+# Routine updates (lighter, same two-dir rsync — preferred day-to-day):
 #   sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship
-
+#   sudo bash deploy/update-production.sh --with-observatory
+#   # later updates keep Observatory if SSHSHIP_WITH_OBSERVATORY=true in deploy.conf
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 exec bash "$ROOT/deploy/scripts/install-one-vps.sh" "$@"

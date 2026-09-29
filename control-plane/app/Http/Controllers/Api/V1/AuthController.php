@@ -28,15 +28,12 @@ class AuthController extends Controller
             'password' => $data['password'],
         ]);
 
-        $token = $user->createToken('api', ['admin'])->plainTextToken;
+        $token = $user->createToken('observatory', ['*'])->plainTextToken;
 
         return response()->json([
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ],
+            'token_type' => 'Bearer',
+            'user' => $this->userPayload($user),
         ], 201);
     }
 
@@ -60,16 +57,39 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('api', ['admin'])->plainTextToken;
-        AuditLog::record('auth.login', $user, ['via' => 'api'], $user);
+        $token = $user->createToken('observatory', ['*'])->plainTextToken;
+        AuditLog::record('auth.login', $user, ['via' => 'observatory_api'], $user);
         app(AuthLoginNotifier::class)->notify($user, $request, 'api');
 
         return response()->json([
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
+            'token_type' => 'Bearer',
+            'user' => $this->userPayload($user),
+        ]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $limits = $user->planLimits();
+        $accessToken = $user->currentAccessToken();
+
+        return response()->json([
+            'user' => $this->userPayload($user),
+            'plan' => $limits->planLabel(),
+            'features' => [
+                'metrics' => $limits->can('metrics'),
+                'api_tokens' => $limits->can('api_tokens'),
+            ],
+            'auth' => [
+                'two_factor_enabled' => $user->hasTwoFactorEnabled(),
+                'token_name' => $accessToken?->name,
+                'abilities' => $accessToken?->abilities ?? [],
+                'can_read_metrics' => $user->tokenCan('read') || $user->tokenCan('deploy') || $user->tokenCan('admin') || $user->tokenCan('*'),
+            ],
+            'links' => [
+                'dashboard' => config('app.url'),
+                'api_tokens' => rtrim((string) config('app.url'), '/').'/tokens',
             ],
         ]);
     }
@@ -79,5 +99,17 @@ class AuthController extends Controller
         $request->user()?->currentAccessToken()?->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function userPayload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+        ];
     }
 }

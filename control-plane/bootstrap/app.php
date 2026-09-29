@@ -1,6 +1,8 @@
 <?php
 
 use App\Support\UserFacingException;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -79,6 +81,26 @@ return Application::configure(basePath: dirname(__DIR__))
                     // Swallow fallback logging failures to avoid masking the original exception.
                 }
             }
+        });
+
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'message' => $e->getMessage() ?: 'Unauthenticated.',
+                ], 401);
+            }
+
+            return null;
+        });
+
+        $exceptions->render(function (AuthorizationException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'message' => $e->getMessage() ?: 'Forbidden.',
+                ], 403);
+            }
+
+            return null;
         });
 
         $exceptions->render(function (\Throwable $e, Request $request) {

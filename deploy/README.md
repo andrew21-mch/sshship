@@ -40,11 +40,42 @@ sudo bash deploy/install-one-vps.sh --repo-dir "$PWD" --app-dir /var/www/sshship
 | --- | --- |
 | [`install-one-vps.sh`](install-one-vps.sh) | Wrapper → full installer (`scripts/install-one-vps.sh`) |
 | [`scripts/install-one-vps.sh`](scripts/install-one-vps.sh) | First install + heavy redeploy (Docker DB, nginx, systemd) |
+| [`scripts/build-observatory.sh`](scripts/build-observatory.sh) | Opt-in Observatory SPA build → `observatory/dist` |
 | [`update-production.sh`](update-production.sh) | **Daily deploys** — pull, build, migrate, restart |
 | [`systemd/`](systemd/) | `sshship-executor`, `sshship-queue`, `sshship-scheduler` units and env examples |
 | [`nginx/sshship.conf`](nginx/sshship.conf) | Site config for the Laravel app |
+| [`nginx/observatory.conf.example`](nginx/observatory.conf.example) | Optional Observatory subdomain SPA |
 | [`docker/`](docker/) | Optional Postgres + Redis in Docker ([readme](docker/README.md)) |
 | [`supervisor/`](supervisor/) | Legacy supervisor configs (prefer systemd) |
+
+## Observatory (optional)
+
+Observatory is **not** required for a working one-VPS install. Pass `--with-observatory` (or set `SSHSHIP_WITH_OBSERVATORY=true` in `/etc/sshship/deploy.conf`) to build the SPA during install/update:
+
+```bash
+# First install (hosted example)
+sudo bash deploy/install-one-vps.sh --domain sshship.cloud --db-password '...' --with-observatory
+
+# Routine production updates (preferred)
+cd /path/to/git-checkout
+git pull origin main   # or let the script pull
+sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship --with-observatory
+```
+
+Once enabled, later updates keep building Observatory automatically via `SSHSHIP_WITH_OBSERVATORY=true` in deploy.conf (no flag needed). Use `--skip-observatory` to turn it off again.
+
+Self-hosted installs use their own domain via `--domain yourdomain.com` (same flag as the rest of the installer). `update-production.sh` derives the domain from `APP_URL` / `SSHSHIP_DOMAIN`, falling back to `sshship.cloud`.
+
+That writes `observatory/.env.production`, runs `npm ci && npm run build`, upserts `CORS_ALLOWED_ORIGINS` + `OBSERVATORY_URL` for `https://observatory.<domain>`, and leaves assets in `$APP_DIR/observatory/dist`. With `--with-observatory` / conf enabled, a missing Observatory tree or npm **fails** the update (clear error) instead of silently skipping.
+
+Enable nginx with [`nginx/observatory.conf.example`](nginx/observatory.conf.example) (`observatory.sshship.cloud`). Then confirm `control-plane/.env`:
+
+```env
+CORS_ALLOWED_ORIGINS=https://observatory.sshship.cloud
+OBSERVATORY_URL=https://observatory.sshship.cloud
+```
+
+Auth is Sanctum Bearer tokens — no `SANCTUM_STATEFUL_DOMAINS` change needed. See [`observatory/README.md`](../observatory/README.md#production).
 
 ## Dockerized database only
 
@@ -58,6 +89,7 @@ If you prefer Postgres and Redis in containers while running the app on the host
 - [ ] Queue worker and scheduler systemd units enabled
 - [ ] TLS terminated at nginx with a valid certificate
 - [ ] Stripe/OAuth/mail env vars configured in `control-plane/.env`
+- [ ] (Optional) Observatory: `--with-observatory`, nginx subdomain, `CORS_ALLOWED_ORIGINS` + `OBSERVATORY_URL`
 
 ## License
 

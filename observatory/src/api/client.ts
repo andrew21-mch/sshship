@@ -1,0 +1,136 @@
+import { emitUnauthorized } from './authEvents';
+import { ApiError, messageFromPayload } from './errors';
+import type {
+  AuthUser,
+  MeResponse,
+  MetricRange,
+  OverviewResponse,
+  RecentAlertsResponse,
+  TimeseriesResponse,
+  UptimeDetailResponse,
+  UptimeListResponse,
+} from './types';
+
+const TOKEN_KEY = 'observatory_token';
+
+export interface LoginResponse {
+  token: string;
+  token_type: string;
+  user: AuthUser;
+}
+
+function apiBase(): string {
+  const fromEnv = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '');
+  return fromEnv ?? '';
+}
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+export function hasStoredSession(): boolean {
+  return Boolean(getStoredToken());
+}
+
+interface RequestOptions {
+  skipAuth?: boolean;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  if (!options.skipAuth) {
+    const token = getStoredToken();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+
+  const res = await fetch(`${apiBase()}${path}`, { ...init, headers });
+  const text = await res.text();
+  let json: unknown = null;
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = { message: text };
+    }
+  }
+
+  if (!res.ok) {
+    const message = messageFromPayload(json, `Request failed (${res.status})`);
+    const err = new ApiError(message, res.status, json);
+    if (err.isUnauthorized && !options.skipAuth) {
+      setStoredToken(null);
+      emitUnauthorized();
+    }
+    throw err;
+  }
+
+  return json as T;
+}
+
+export async function loginWithPassword(email: string, password: string): Promise<LoginResponse> {
+  setStoredToken(null);
+  const data = await request<LoginResponse>(
+    '/api/v1/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    },
+    { skipAuth: true },
+  );
+  setStoredToken(data.token);
+  return data;
+}
+
+export async function fetchMe(): Promise<MeResponse> {
+  return request<MeResponse>('/api/v1/me');
+}
+
+export async function fetchOverview(): Promise<OverviewResponse> {
+  return request<OverviewResponse>('/api/v1/monitoring/overview');
+}
+
+export async function fetchServerMetrics(
+  serverId: number,
+  range: MetricRange,
+): Promise<TimeseriesResponse> {
+  const qs = new URLSearchParams({ range });
+  return request<TimeseriesResponse>(`/api/v1/servers/${serverId}/metrics?${qs}`);
+}
+
+export async function fetchUptimeChecks(): Promise<UptimeListResponse> {
+  return request<UptimeListResponse>('/api/v1/monitoring/uptime');
+}
+
+export async function fetchUptimeCheck(checkId: number): Promise<UptimeDetailResponse> {
+  return request<UptimeDetailResponse>(`/api/v1/monitoring/uptime/${checkId}`);
+}
+
+export async function fetchRecentAlerts(limit = 20): Promise<RecentAlertsResponse> {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  return request<RecentAlertsResponse>(`/api/v1/monitoring/alerts/recent?${qs}`);
+}
+
+export async function logout(): Promise<void> {
+  try {
+    if (getStoredToken()) {
+      await request<{ ok: boolean }>('/api/v1/logout', { method: 'POST' });
+    }
+  } finally {
+    setStoredToken(null);
+  }
+}
