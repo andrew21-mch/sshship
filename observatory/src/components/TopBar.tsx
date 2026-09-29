@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { fetchOverview } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useDensity } from '../context/DensityContext';
 import { useToolbarSlot } from '../context/ToolbarContext';
 import { SaveLayoutButton } from './SaveLayoutButton';
 
@@ -22,6 +23,7 @@ function planBadgeClass(plan: string | null | undefined): string {
 export function TopBar() {
   const location = useLocation();
   const { user, plan, logout } = useAuth();
+  const { density, toggleDensity } = useDensity();
   const toolbar = useToolbarSlot();
 
   const serverMatch = /^\/servers\/(\d+)/.exec(location.pathname);
@@ -58,6 +60,16 @@ export function TopBar() {
         <span className="text-slate-600">Observatory</span>
         <span className="text-slate-700">/</span>
         <span className="font-medium text-slate-200">Uptime</span>
+      </>
+    );
+  } else if (location.pathname === '/uptime/incidents') {
+    breadcrumb = (
+      <>
+        <Link to="/uptime" className="text-slate-600 transition-colors no-underline hover:text-slate-300 hover:no-underline">
+          Uptime
+        </Link>
+        <span className="text-slate-700">/</span>
+        <span className="font-medium text-slate-200">Incidents</span>
       </>
     );
   } else if (/^\/uptime\/\d+/.test(location.pathname)) {
@@ -117,6 +129,14 @@ export function TopBar() {
       <div className="relative flex flex-wrap items-center justify-end gap-3">
         {toolbar ? <div className="flex flex-wrap items-center gap-2">{toolbar}</div> : null}
         <SaveLayoutButton />
+        <button
+          type="button"
+          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-[#15171a] hover:text-sky-300"
+          onClick={toggleDensity}
+          title={density === 'compact' ? 'Switch to comfortable density' : 'Switch to compact density'}
+        >
+          {density === 'compact' ? 'Comfortable' : 'Compact'}
+        </button>
         <div className="flex items-center gap-2 border-l border-[#2a2d33] pl-3">
           <span className="hidden text-sm text-slate-300 sm:block">{user?.name}</span>
           <span

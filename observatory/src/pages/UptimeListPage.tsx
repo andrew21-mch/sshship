@@ -30,9 +30,17 @@ export function UptimeListPage() {
 
   return (
     <div className="page fade-in">
-      <div>
-        <h1 className="font-display m-0 text-xl font-semibold text-slate-50">Uptime</h1>
-        <p className="mt-1 text-sm text-slate-500">HTTP and TCP checks for this workspace</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display m-0 text-xl font-semibold text-slate-50">Uptime</h1>
+          <p className="mt-1 text-sm text-slate-500">HTTP and TCP checks for this workspace</p>
+        </div>
+        <Link
+          to="/uptime/incidents"
+          className="text-xs font-medium text-sky-400 no-underline hover:text-sky-300 hover:no-underline"
+        >
+          Incidents →
+        </Link>
       </div>
 
       {error ? (

@@ -84,4 +84,31 @@ class MonitoringMetricsTest extends TestCase
             ->assertJsonPath('servers.0.latest.cpu', 40)
             ->assertJsonCount(1, 'servers.0.sparkline');
     }
+
+    public function test_overview_includes_groups_and_server_group(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter']);
+        $group = \App\Models\ServerGroup::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'Production',
+        ]);
+        Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'server_group_id' => $group->id,
+            'name' => 'Edge',
+            'host' => '192.0.2.10',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'dummy-private-key',
+        ]);
+
+        Sanctum::actingAs($user, ['read']);
+
+        $this->getJson('/api/v1/monitoring/overview')
+            ->assertOk()
+            ->assertJsonPath('groups.0.name', 'Production')
+            ->assertJsonPath('servers.0.group.name', 'Production');
+    }
 }

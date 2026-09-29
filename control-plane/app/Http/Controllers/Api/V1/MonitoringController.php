@@ -29,8 +29,16 @@ class MonitoringController extends Controller
 
         $servers = $this->teamAccess($request)
             ->serversQuery()
+            ->with('group:id,name')
             ->orderBy('name')
-            ->get(['id', 'public_id', 'name', 'host', 'port']);
+            ->get(['id', 'public_id', 'name', 'host', 'port', 'server_group_id']);
+
+        $groups = app(\App\Services\ServerGroupService::class)
+            ->queryForUser($user)
+            ->get(['id', 'name'])
+            ->map(fn ($g) => ['id' => $g->id, 'name' => $g->name])
+            ->values()
+            ->all();
 
         $latestByServer = collect();
         if ($metricsEnabled && $servers->isNotEmpty()) {
@@ -49,6 +57,10 @@ class MonitoringController extends Controller
                 'name' => $server->name,
                 'host' => $server->host,
                 'port' => $server->port,
+                'group' => $server->group ? [
+                    'id' => $server->group->id,
+                    'name' => $server->group->name,
+                ] : null,
                 'latest' => null,
                 'sparkline' => [],
             ];
@@ -72,6 +84,7 @@ class MonitoringController extends Controller
         return response()->json([
             'metrics_enabled' => $metricsEnabled,
             'plan' => $limits->planLabel(),
+            'groups' => $groups,
             'servers' => $items,
         ]);
     }

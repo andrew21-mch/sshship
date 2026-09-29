@@ -52,6 +52,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('monitoring/alerts/ack-all',                    [MonitoringController::class, 'acknowledgeAlerts']);
             Route::post('monitoring/alerts/{alert}/ack',                [MonitoringController::class, 'acknowledgeAlert']);
             Route::get('monitoring/uptime',                             [MonitoringUptimeController::class, 'index']);
+            Route::get('monitoring/uptime/incidents',                   [MonitoringUptimeController::class, 'incidents']);
             Route::get('monitoring/uptime/{check}',                     [MonitoringUptimeController::class, 'show']);
             Route::get('servers/{server:id}/metrics',                [MonitoringController::class, 'serverMetrics']);
             Route::get('servers/{server:id}/annotations',            [MonitoringController::class, 'serverAnnotations']);

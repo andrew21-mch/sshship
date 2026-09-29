@@ -14,6 +14,7 @@ import type {
   ServerRuntimeResponse,
   TimeseriesResponse,
   UptimeDetailResponse,
+  UptimeIncidentsResponse,
   UptimeListResponse,
 } from './types';
 
@@ -204,6 +205,14 @@ export async function deleteDashboard(id: number): Promise<void> {
 
 export async function fetchUptimeChecks(): Promise<UptimeListResponse> {
   return request<UptimeListResponse>('/api/v1/monitoring/uptime');
+}
+
+export async function fetchUptimeIncidents(
+  status: 'open' | 'resolved' | 'all' = 'all',
+  limit = 40,
+): Promise<UptimeIncidentsResponse> {
+  const qs = new URLSearchParams({ status, limit: String(limit) });
+  return request<UptimeIncidentsResponse>(`/api/v1/monitoring/uptime/incidents?${qs}`);
 }
 
 export async function fetchUptimeCheck(checkId: number): Promise<UptimeDetailResponse> {

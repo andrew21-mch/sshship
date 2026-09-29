@@ -1,7 +1,9 @@
 import { useAuth } from '../context/AuthContext';
+import { useDensity } from '../context/DensityContext';
 
 export function AccountPage() {
   const { user, plan, metricsEnabled, session, links, logout } = useAuth();
+  const { density, setDensity } = useDensity();
 
   if (!user) {
     return null;
@@ -40,6 +42,23 @@ export function AccountPage() {
             </div>
           ) : null}
         </dl>
+      </div>
+
+      <div className="panel">
+        <p className="panel-title">Display</p>
+        <label className="field-label" htmlFor="density">
+          Density
+        </label>
+        <select
+          id="density"
+          className="field"
+          value={density}
+          onChange={(e) => setDensity(e.target.value === 'compact' ? 'compact' : 'comfortable')}
+        >
+          <option value="comfortable">Comfortable</option>
+          <option value="compact">Grafana compact</option>
+        </select>
+        <p className="m-0 mt-2 text-xs text-slate-500">Compact tightens spacing for denser dashboards.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">

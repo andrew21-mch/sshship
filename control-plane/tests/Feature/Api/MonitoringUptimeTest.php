@@ -87,4 +87,50 @@ class MonitoringUptimeTest extends TestCase
             ->assertJsonPath('latency_24h.bucket_minutes', 30)
             ->assertJsonCount(48, 'history_24h.buckets');
     }
+
+    public function test_uptime_incidents_lists_open_and_resolved_with_duration(): void
+    {
+        $user = User::factory()->create();
+        $check = UptimeCheck::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'API',
+            'enabled' => true,
+            'type' => UptimeCheck::TYPE_HTTP,
+            'url' => 'https://example.com/health',
+            'expected_status' => 200,
+            'interval_seconds' => 60,
+            'timeout_seconds' => 10,
+            'failure_threshold' => 3,
+            'recovery_threshold' => 1,
+        ]);
+
+        \App\Models\UptimeIncident::query()->create([
+            'uptime_check_id' => $check->id,
+            'status' => 'down',
+            'started_at' => now()->subMinutes(30),
+            'resolved_at' => now()->subMinutes(10),
+            'last_error_message' => 'timeout',
+        ]);
+
+        \App\Models\UptimeIncident::query()->create([
+            'uptime_check_id' => $check->id,
+            'status' => 'down',
+            'started_at' => now()->subMinutes(5),
+            'resolved_at' => null,
+            'last_error_message' => 'connection refused',
+        ]);
+
+        Sanctum::actingAs($user, ['read']);
+
+        $this->getJson('/api/v1/monitoring/uptime/incidents?status=all')
+            ->assertOk()
+            ->assertJsonCount(2, 'incidents');
+
+        $this->getJson('/api/v1/monitoring/uptime/incidents?status=open')
+            ->assertOk()
+            ->assertJsonCount(1, 'incidents')
+            ->assertJsonPath('incidents.0.status', 'open')
+            ->assertJsonPath('incidents.0.check.name', 'API');
+    }
 }

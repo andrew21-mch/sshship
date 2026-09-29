@@ -89,6 +89,26 @@
     @apply w-full space-y-6;
   }
 
+  html[data-density='compact'] .page {
+    @apply space-y-3;
+  }
+
+  html[data-density='compact'] .dashboard-panel {
+    font-size: 0.8125rem;
+  }
+
+  html[data-density='compact'] .dashboard-canvas {
+    background-size: 16px 16px;
+  }
+
+  html[data-density='compact'] .panel {
+    @apply p-3;
+  }
+
+  html[data-density='compact'] main.dashboard-canvas {
+    @apply px-3 py-4 lg:px-5 lg:py-5;
+  }
+
   .font-display {
     font-family: var(--font-display);
     letter-spacing: -0.02em;

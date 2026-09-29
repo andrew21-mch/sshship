@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\UptimeCheck;
 use App\Models\UptimeCheckResult;
+use App\Models\UptimeIncident;
 use App\Services\Uptime\UptimeCheckHistory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -122,6 +123,74 @@ class MonitoringUptimeController extends Controller
             'latency_24h' => $this->history->latencyBucketsForCheck($check->id, 24, 30),
             'recent_results' => $recentResults,
         ]);
+    }
+
+    public function incidents(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'status' => ['nullable', 'string', 'in:open,resolved,all'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $status = $data['status'] ?? 'all';
+        $limit = (int) ($data['limit'] ?? 40);
+
+        $checkIds = $this->teamAccess($request)
+            ->scopeWorkspace(UptimeCheck::query())
+            ->pluck('id');
+
+        if ($checkIds->isEmpty()) {
+            return response()->json(['incidents' => []]);
+        }
+
+        $q = UptimeIncident::query()
+            ->whereIn('uptime_check_id', $checkIds)
+            ->with(['check:id,name,type,url,host,port,server_id', 'check.server:id,name']);
+
+        if ($status === 'open') {
+            $q->whereNull('resolved_at');
+        } elseif ($status === 'resolved') {
+            $q->whereNotNull('resolved_at');
+        }
+
+        $incidents = $q->orderByDesc('started_at')
+            ->limit($limit)
+            ->get()
+            ->map(function (UptimeIncident $inc) {
+                $check = $inc->check;
+                $started = $inc->started_at;
+                $resolved = $inc->resolved_at;
+                $durationSeconds = null;
+                if ($started) {
+                    $end = $resolved ?? now();
+                    $durationSeconds = max(0, $started->diffInSeconds($end));
+                }
+
+                return [
+                    'id' => $inc->id,
+                    'status' => $resolved ? 'resolved' : 'open',
+                    'started_at' => $started?->toIso8601String(),
+                    'resolved_at' => $resolved?->toIso8601String(),
+                    'duration_seconds' => $durationSeconds,
+                    'last_error_message' => $inc->last_error_message,
+                    'last_latency_ms' => $inc->last_latency_ms,
+                    'last_http_status' => $inc->last_http_status,
+                    'check' => $check ? [
+                        'id' => $check->id,
+                        'name' => $check->name,
+                        'type' => $check->type,
+                        'target' => $this->targetLabel($check),
+                        'server' => $check->server ? [
+                            'id' => $check->server->id,
+                            'name' => $check->server->name,
+                        ] : null,
+                    ] : null,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json(['incidents' => $incidents]);
     }
 
     private function targetLabel(UptimeCheck $check): string

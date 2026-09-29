@@ -57,6 +57,7 @@ export interface OverviewServer {
   name: string;
   host: string;
   port: number;
+  group?: { id: number; name: string } | null;
   latest: {
     recorded_at: string;
     cpu: number;
@@ -70,6 +71,7 @@ export interface OverviewServer {
 export interface OverviewResponse {
   metrics_enabled: boolean;
   plan: string;
+  groups?: { id: number; name: string }[];
   servers: OverviewServer[];
 }
 
@@ -135,6 +137,28 @@ export interface MonitoringAlert {
 
 export interface RecentAlertsResponse {
   alerts: MonitoringAlert[];
+}
+
+export interface UptimeIncident {
+  id: number;
+  status: 'open' | 'resolved';
+  started_at: string | null;
+  resolved_at: string | null;
+  duration_seconds: number | null;
+  last_error_message: string | null;
+  last_latency_ms: number | null;
+  last_http_status: number | null;
+  check: {
+    id: number;
+    name: string;
+    type: string;
+    target: string;
+    server: { id: number; name: string } | null;
+  } | null;
+}
+
+export interface UptimeIncidentsResponse {
+  incidents: UptimeIncident[];
 }
 
 export interface RuntimeTopProcess {

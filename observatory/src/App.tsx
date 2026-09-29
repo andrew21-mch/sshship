@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { DensityProvider } from './context/DensityContext';
 import { AccountPage } from './pages/AccountPage';
 import { ComparePage } from './pages/ComparePage';
 import { DashboardsPage } from './pages/DashboardsPage';
@@ -11,6 +12,7 @@ import { OverviewPage } from './pages/OverviewPage';
 import { ServerMetricsPage } from './pages/ServerMetricsPage';
 import { ServersPage } from './pages/ServersPage';
 import { UptimeDetailPage } from './pages/UptimeDetailPage';
+import { UptimeIncidentsPage } from './pages/UptimeIncidentsPage';
 import { UptimeListPage } from './pages/UptimeListPage';
 
 const queryClient = new QueryClient({
@@ -43,30 +45,33 @@ function Protected({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              element={
-                <Protected>
-                  <AppShell />
-                </Protected>
-              }
-            >
-              <Route index element={<OverviewPage />} />
-              <Route path="dashboards" element={<DashboardsPage />} />
-              <Route path="servers" element={<ServersPage />} />
-              <Route path="servers/:serverId" element={<ServerMetricsPage />} />
-              <Route path="compare" element={<ComparePage />} />
-              <Route path="uptime" element={<UptimeListPage />} />
-              <Route path="uptime/:checkId" element={<UptimeDetailPage />} />
-              <Route path="account" element={<AccountPage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
+      <DensityProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                element={
+                  <Protected>
+                    <AppShell />
+                  </Protected>
+                }
+              >
+                <Route index element={<OverviewPage />} />
+                <Route path="dashboards" element={<DashboardsPage />} />
+                <Route path="servers" element={<ServersPage />} />
+                <Route path="servers/:serverId" element={<ServerMetricsPage />} />
+                <Route path="compare" element={<ComparePage />} />
+                <Route path="uptime" element={<UptimeListPage />} />
+                <Route path="uptime/incidents" element={<UptimeIncidentsPage />} />
+                <Route path="uptime/:checkId" element={<UptimeDetailPage />} />
+                <Route path="account" element={<AccountPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </DensityProvider>
     </QueryClientProvider>
   );
 }

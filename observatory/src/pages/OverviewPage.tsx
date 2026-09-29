@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { fetchOverview } from '../api/client';
 import { LastUpdated } from '../components/LastUpdated';
 import { RefreshControl } from '../components/RefreshControl';
@@ -13,15 +13,52 @@ import { useRefreshInterval } from '../hooks/useRefreshInterval';
 export function OverviewPage() {
   const { metricsEnabled } = useAuth();
   const { refreshMs, refreshSec, setRefreshSec } = useRefreshInterval();
+  const [groupId, setGroupId] = useState<number | 'all' | 'ungrouped'>('all');
+
   const { data, error, isLoading, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ['overview'],
     queryFn: fetchOverview,
     refetchInterval: refreshMs,
   });
 
+  const groups = data?.groups ?? [];
+  const filteredServers = useMemo(() => {
+    const servers = data?.servers ?? [];
+    if (groupId === 'all') return servers;
+    if (groupId === 'ungrouped') return servers.filter((s) => !s.group);
+    return servers.filter((s) => s.group?.id === groupId);
+  }, [data?.servers, groupId]);
+
   const toolbar = useMemo(
-    () => <RefreshControl value={refreshSec} onChange={setRefreshSec} />,
-    [refreshSec, setRefreshSec],
+    () => (
+      <div className="flex flex-wrap items-center gap-2">
+        {groups.length > 0 || (data?.servers.some((s) => s.group) ?? false) ? (
+          <label className="inline-flex items-center gap-1.5">
+            <span className="hidden text-[11px] uppercase tracking-wide text-slate-600 sm:inline">Group</span>
+            <select
+              className="field !w-auto !min-w-[8rem] !py-1 !text-xs"
+              value={String(groupId)}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === 'all' || v === 'ungrouped') setGroupId(v);
+                else setGroupId(Number(v));
+              }}
+              aria-label="Server group"
+            >
+              <option value="all">All groups</option>
+              <option value="ungrouped">Ungrouped</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <RefreshControl value={refreshSec} onChange={setRefreshSec} />
+      </div>
+    ),
+    [groups, groupId, data?.servers, refreshSec, setRefreshSec],
   );
   usePageToolbar(toolbar);
 
@@ -30,7 +67,11 @@ export function OverviewPage() {
       <div>
         <h1 className="font-display m-0 text-xl font-semibold text-slate-50">Overview</h1>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
-          All servers
+          {groupId === 'all'
+            ? 'All servers'
+            : groupId === 'ungrouped'
+              ? 'Ungrouped servers'
+              : groups.find((g) => g.id === groupId)?.name ?? 'Filtered'}
           <LastUpdated dataUpdatedAt={dataUpdatedAt} isFetching={isFetching && !isLoading} />
         </p>
       </div>
@@ -56,7 +97,7 @@ export function OverviewPage() {
       {data ? (
         <div className="grid gap-4 xl:grid-cols-3">
           <div className="grid gap-4 sm:grid-cols-2 xl:col-span-2 xl:grid-cols-2">
-            {data.servers.map((s) => (
+            {filteredServers.map((s) => (
               <ServerOverviewCard key={s.id} server={s} />
             ))}
           </div>
@@ -67,6 +108,12 @@ export function OverviewPage() {
       {data && !data.servers.length ? (
         <div className="panel">
           <p className="m-0 text-sm text-slate-400">No servers in this workspace. Add one in the main dashboard first.</p>
+        </div>
+      ) : null}
+
+      {data && data.servers.length > 0 && filteredServers.length === 0 ? (
+        <div className="panel">
+          <p className="m-0 text-sm text-slate-400">No servers in this group.</p>
         </div>
       ) : null}
     </div>
