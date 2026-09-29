@@ -104,6 +104,12 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (\Throwable $e, Request $request) {
+            // Rate limiters (and similar) throw HttpResponseException with a ready response
+            // (e.g. JSON 429). Must not be rewritten as a generic 500.
+            if ($e instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
+                return $e->getResponse();
+            }
+
             $statusCode = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
             $wantsJson = $request->expectsJson() || $request->is('api/*');
 
@@ -160,11 +166,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->booted(function (): void {
         // 5 login attempts per minute per email + IP pair
         RateLimiter::for('login', fn (Request $r) =>
-            Limit::perMinute(5)->by(strtolower(trim((string) $r->input('email', ''))).'|'.$r->ip())->response(function () use ($r) {
-                if ($r->expectsJson() || $r->is('api/*')) {
+            Limit::perMinute(5)->by(strtolower(trim((string) $r->input('email', ''))).'|'.$r->ip())->response(function (Request $request, array $headers) {
+                if ($request->expectsJson() || $request->is('api/*')) {
                     return response()->json([
                         'message' => 'Too many login attempts. Please wait a minute.',
-                    ], 429);
+                    ], 429, $headers);
                 }
 
                 return redirect()->back()
