@@ -42,6 +42,7 @@ class PlanLimits
         'migration'      => [false, false, true, true],
         'audit_log'      => [false, false, true, true],
         'audit_export'   => [false, false, false, true],
+        'sso'            => [false, false, false, true],
         'zero_downtime'  => [false, true, true, true],
         'api_tokens'     => [false, true, true, true],
         'gitlab_webhook' => [false, true, true, true],

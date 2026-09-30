@@ -56,6 +56,11 @@ class Team extends Model
         return $this->hasMany(Project::class);
     }
 
+    public function ssoConnection(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(TeamSsoConnection::class);
+    }
+
     /** Stripe customer email (team bills under the owner’s email). */
     public function stripeEmail(): ?string
     {

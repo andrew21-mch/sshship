@@ -17,44 +17,26 @@ class AccountMonitoringController extends Controller
         private readonly ServerGroupService $serverGroups,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        $obs = rtrim((string) config('stackpilot.observatory_url'), '/');
+        // Observatory is the primary monitoring UI — keep Blade only for alert delivery settings.
+        if ($obs !== '' && ! $request->boolean('settings')) {
+            return redirect()->route('observatory.handoff', [
+                'next' => '/',
+            ]);
+        }
+
         $user = $request->user();
         $limits = PlanLimits::for($user);
         $canAlerts = $limits->can('alerts') || $limits->can('metrics');
 
-        $groupFilter = $request->query('group');
-        $query = $this->teamAccess($request)
-            ->serversQuery()
-            ->with(['latestMetric', 'group'])
-            ->orderBy('name');
-
-        if ($groupFilter === 'none') {
-            $query->whereNull('server_group_id');
-        } elseif (is_string($groupFilter) && ctype_digit($groupFilter)) {
-            $query->where('server_group_id', (int) $groupFilter);
-        }
-
-        $servers = $query->get();
-
-        $rows = $canAlerts
-            ? $this->monitoring->serverRows($servers)
-            : [];
-
-        $missingHost = collect($rows)->where('host_alerts_ready', false)->count();
-        $missingUptime = collect($rows)->sum('projects_missing_uptime');
-
-        return view('monitoring.index', [
-            'title' => 'Monitoring',
+        return view('monitoring.settings', [
+            'title' => 'Alert delivery',
             'user' => $user,
             'limits' => $limits,
             'canAlerts' => $canAlerts,
-            'rows' => $rows,
-            'servers' => $servers,
-            'serverGroups' => $this->serverGroups->queryForUser($user)->get(),
-            'groupFilter' => is_string($groupFilter) ? $groupFilter : null,
-            'missingHost' => $missingHost,
-            'missingUptime' => (int) $missingUptime,
+            'observatoryUrl' => $obs !== '' ? route('observatory.handoff') : null,
             'canManage' => $this->teamAccess($request)->canManageActiveWorkspace(),
         ]);
     }

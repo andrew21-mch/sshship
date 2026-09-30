@@ -205,7 +205,7 @@
                         'Audit log export',
                         'Custom retention policies',
                         'SLA uptime guarantee',
-                        'SSO (coming soon)',
+                        'SSO (OIDC / Okta / Entra)',
                         'Dedicated support',
                     ] as $f)
                     <li class="flex items-center gap-2">
@@ -280,7 +280,7 @@
                         ['Server-to-server migration', false, false,    true,   true],
                         ['Audit log',              false,    false,     true,   true],
                         ['Audit log export',       false,    false,     false,  true],
-                        ['SSO',                    false,    false,     false,  'Soon'],
+                        ['SSO',                    false,    false,     false,  true],
                         ['Support',                'Community', 'Email', 'Priority', 'Dedicated'],
                     ];
                     @endphp

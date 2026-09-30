@@ -36,6 +36,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/login/two-factor', [AuthController::class, 'loginTwoFactor'])->middleware('throttle:login');
     Route::post('/auth/handoff', [AuthController::class, 'handoff'])->middleware('throttle:login');
+    Route::post('/sso/start', [\App\Http\Controllers\Api\V1\SsoAuthApiController::class, 'start'])->middleware('throttle:10,1');
 
     Route::post('/webhooks/github/{project}', [GitHubWebhookController::class, 'handle'])
         ->middleware('throttle:webhooks');
@@ -46,8 +47,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
 
-        // ── Read-only endpoints (require 'read', 'deploy', or 'admin' / wildcard) ──
         Route::middleware('ability:read,deploy,admin')->group(function (): void {
+            Route::get('teams/sso', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'index']);
+            Route::get('teams/{team}/sso', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'show']);
+            Route::post('teams/{team}/sso', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'store']);
+            Route::put('teams/{team}/sso', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'update']);
+            Route::put('teams/{team}/sso/policy', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'updatePolicy']);
+            Route::post('teams/{team}/sso/test', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'test']);
+            Route::delete('teams/{team}/sso', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'destroy']);
+
             Route::get('monitoring/overview',                          [MonitoringController::class, 'overview']);
             Route::get('monitoring/alerts/recent',                      [MonitoringController::class, 'recentAlerts']);
             Route::post('monitoring/alerts/ack-all',                    [MonitoringController::class, 'acknowledgeAlerts']);

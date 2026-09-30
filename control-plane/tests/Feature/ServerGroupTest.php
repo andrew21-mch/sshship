@@ -86,6 +86,9 @@ class ServerGroupTest extends TestCase
 
     public function test_monitoring_filters_by_group(): void
     {
+        // Group filtering for metrics now lives in Observatory; Blade monitoring redirects.
+        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+
         $user = User::factory()->create(['plan' => 'starter']);
         $group = ServerGroup::query()->create([
             'user_id' => $user->id,
@@ -98,9 +101,7 @@ class ServerGroupTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('monitoring.index', ['group' => $group->id]))
-            ->assertOk()
-            ->assertSee('MonIn')
-            ->assertDontSee('MonOut');
+            ->assertRedirect();
     }
 
     public function test_deleting_group_ungroups_servers(): void

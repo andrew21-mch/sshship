@@ -80,6 +80,21 @@ class AuthenticatedSessionController extends Controller
 
         $user = Auth::user();
 
+        if ($blocked = app(\App\Services\Sso\TeamSsoService::class)->passwordLoginBlocked($user)) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            AuditLog::record('sso.password_blocked', $blocked->team, [
+                'user_id' => $user->id,
+                'connection_id' => $blocked->id,
+            ], $user);
+
+            throw ValidationException::withMessages([
+                'email' => 'This workspace requires SSO. Use “Sign in with SSO” with your work email.',
+            ]);
+        }
+
         // If 2FA is enabled, log back out and redirect to the challenge
         if ($user->hasTwoFactorEnabled()) {
             Auth::logout();

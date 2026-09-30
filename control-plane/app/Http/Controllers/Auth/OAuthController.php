@@ -123,6 +123,18 @@ class OAuthController extends Controller
 
     private function finishLogin(Request $request, User $user, string $provider): RedirectResponse
     {
+        if ($blocked = app(\App\Services\Sso\TeamSsoService::class)->passwordLoginBlocked($user)) {
+            AuditLog::record('sso.oauth_blocked', $blocked->team, [
+                'user_id' => $user->id,
+                'connection_id' => $blocked->id,
+                'via' => $provider,
+            ], $user);
+
+            return redirect()
+                ->route('sso.prompt')
+                ->with('status', 'This workspace requires enterprise SSO. Continue with your work email below.');
+        }
+
         if ($user->hasTwoFactorEnabled()) {
             Auth::logout();
             $request->session()->put('2fa.user_id', $user->id);

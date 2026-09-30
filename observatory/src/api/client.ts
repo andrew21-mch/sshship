@@ -146,6 +146,74 @@ export async function loginWithHandoff(code: string): Promise<LoginResponse> {
   return data;
 }
 
+export async function startSso(body: {
+  email?: string;
+  workspace?: string;
+  next?: string;
+}): Promise<import('./types').SsoStartResponse> {
+  return request(
+    '/api/v1/sso/start',
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    { skipAuth: true },
+  );
+}
+
+export async function fetchTeamSsoIndex(): Promise<import('./types').TeamSsoIndexResponse> {
+  return request('/api/v1/teams/sso');
+}
+
+export async function fetchTeamSso(teamId: number): Promise<import('./types').TeamSsoShowResponse> {
+  return request(`/api/v1/teams/${teamId}/sso`);
+}
+
+export async function createTeamSso(
+  teamId: number,
+  body: Record<string, unknown>,
+): Promise<{ connection: import('./types').TeamSsoConnectionPayload }> {
+  return request(`/api/v1/teams/${teamId}/sso`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateTeamSso(
+  teamId: number,
+  body: Record<string, unknown>,
+): Promise<{ connection: import('./types').TeamSsoConnectionPayload }> {
+  return request(`/api/v1/teams/${teamId}/sso`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateTeamSsoPolicy(
+  teamId: number,
+  body: {
+    enabled: boolean;
+    enforce_sso: boolean;
+    enforce_2fa: boolean;
+    jit_provisioning: boolean;
+  },
+): Promise<{ connection: import('./types').TeamSsoConnectionPayload }> {
+  return request(`/api/v1/teams/${teamId}/sso/policy`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function testTeamSso(
+  teamId: number,
+): Promise<{ ok: boolean; probe?: Record<string, unknown>; error?: string; connection?: import('./types').TeamSsoConnectionPayload }> {
+  return request(`/api/v1/teams/${teamId}/sso/test`, { method: 'POST' });
+}
+
+export async function deleteTeamSso(teamId: number): Promise<{ ok: boolean }> {
+  return request(`/api/v1/teams/${teamId}/sso`, { method: 'DELETE' });
+}
+
 export async function fetchMe(): Promise<MeResponse> {
   return request<MeResponse>('/api/v1/me');
 }

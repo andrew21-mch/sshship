@@ -12,6 +12,7 @@ import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ServerMetricsPage } from './pages/ServerMetricsPage';
 import { ServersPage } from './pages/ServersPage';
+import { SsoSettingsPage } from './pages/SsoSettingsPage';
 import { UptimeDetailPage } from './pages/UptimeDetailPage';
 import { UptimeIncidentsPage } from './pages/UptimeIncidentsPage';
 import { UptimeListPage } from './pages/UptimeListPage';
@@ -68,6 +69,7 @@ export default function App() {
                 <Route path="uptime/incidents" element={<UptimeIncidentsPage />} />
                 <Route path="uptime/:checkId" element={<UptimeDetailPage />} />
                 <Route path="account" element={<AccountPage />} />
+                <Route path="settings/sso" element={<SsoSettingsPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

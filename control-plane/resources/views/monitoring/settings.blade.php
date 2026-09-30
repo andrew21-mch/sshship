@@ -1,0 +1,155 @@
+@extends('layouts.app')
+
+@section('title', 'Alert delivery')
+@section('description', 'Configure how monitoring alerts are delivered.')
+
+@section('breadcrumb')
+    <span class="text-sm text-slate-400">Alert delivery</span>
+@endsection
+
+@section('topbar-actions')
+    @if($observatoryUrl)
+        <a href="{{ $observatoryUrl }}" class="btn-primary-sm" title="Open Observatory">
+            Open Observatory
+        </a>
+    @endif
+@endsection
+
+@section('content')
+<div class="w-full max-w-3xl space-y-6">
+    @if (session('status'))
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-sm text-slate-300">
+            {{ session('status') }}
+        </div>
+    @endif
+    @if (session('error'))
+        <div class="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-300">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    <div class="rounded-xl border border-sky-500/25 bg-sky-500/5 p-5 space-y-3">
+        <h1 class="text-xl font-semibold text-slate-50">Monitoring lives in Observatory</h1>
+        <p class="text-sm text-slate-400">
+            Charts, uptime, incidents, dashboards, and SSO are in Observatory. This page is only for alert delivery channels.
+        </p>
+        @if($observatoryUrl)
+            <a href="{{ $observatoryUrl }}" class="btn-primary inline-flex">Open Observatory →</a>
+        @endif
+    </div>
+
+    <form method="POST" action="{{ route('monitoring.alert-email') }}"
+          class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5 space-y-4">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="alert_channels_present" value="1">
+
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-100">Alert delivery</h2>
+                <p class="mt-0.5 text-[11px] text-slate-500">One setup for all servers — email, Slack, Discord. In-app bell is always on.</p>
+            </div>
+            <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors shrink-0">
+                Save delivery settings
+            </button>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-3">
+            <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="alert_channel_email" value="1"
+                       @checked(old('alert_channel_email', $user->alert_channel_email ?? $user->infra_email_enabled ?? true))
+                       class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                <span>
+                    <span class="block text-xs font-medium text-slate-200">Email</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">Summaries + downtime mail</span>
+                </span>
+            </label>
+            <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="alert_channel_slack" value="1"
+                       @checked(old('alert_channel_slack', $user->alert_channel_slack ?? false))
+                       class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                <span>
+                    <span class="block text-xs font-medium text-slate-200">Slack</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">Incoming webhook for all servers</span>
+                </span>
+            </label>
+            <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
+                <input type="checkbox" name="alert_channel_discord" value="1"
+                       @checked(old('alert_channel_discord', $user->alert_channel_discord ?? false))
+                       class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
+                <span>
+                    <span class="block text-xs font-medium text-slate-200">Discord</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">Webhook for all servers</span>
+                </span>
+            </label>
+        </div>
+
+        <div class="grid gap-3 lg:grid-cols-2">
+            <div class="space-y-1">
+                <label for="alert_email" class="block text-[11px] font-medium text-slate-400">Alert email</label>
+                <input id="alert_email" name="alert_email" type="email"
+                       value="{{ old('alert_email', $user->alert_email) }}"
+                       placeholder="{{ $user->email }}"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+            </div>
+            <div class="space-y-1">
+                <label for="infra_email_digest_minutes" class="block text-[11px] font-medium text-slate-400">Email summary every</label>
+                <select id="infra_email_digest_minutes" name="infra_email_digest_minutes"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                    @php
+                        $digestMins = (int) old('infra_email_digest_minutes', $user->infra_email_digest_minutes ?? 30);
+                        $digestOptions = [15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour', 120 => '2 hours', 240 => '4 hours', 720 => '12 hours'];
+                        if (! array_key_exists($digestMins, $digestOptions) && $digestMins >= 5) {
+                            $digestOptions[$digestMins] = $digestMins.' minutes';
+                            ksort($digestOptions);
+                        }
+                    @endphp
+                    @foreach($digestOptions as $mins => $label)
+                        <option value="{{ $mins }}" @selected($digestMins === $mins)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="space-y-1 lg:col-span-2">
+                <label for="unreachable_alert_cooldown_minutes" class="block text-[11px] font-medium text-slate-400">Unreachable reminder every</label>
+                <select id="unreachable_alert_cooldown_minutes" name="unreachable_alert_cooldown_minutes"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                    @php
+                        $unreachableMins = (int) old('unreachable_alert_cooldown_minutes', $user->unreachable_alert_cooldown_minutes ?? 360);
+                        $unreachableOptions = [
+                            60 => '1 hour',
+                            120 => '2 hours',
+                            240 => '4 hours',
+                            360 => '6 hours',
+                            720 => '12 hours',
+                            1440 => '24 hours',
+                        ];
+                        if (! array_key_exists($unreachableMins, $unreachableOptions) && $unreachableMins >= 60) {
+                            $unreachableOptions[$unreachableMins] = $unreachableMins.' minutes';
+                            ksort($unreachableOptions);
+                        }
+                    @endphp
+                    @foreach($unreachableOptions as $mins => $label)
+                        <option value="{{ $mins }}" @selected($unreachableMins === $mins)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="space-y-1">
+                <label for="alert_slack_webhook" class="block text-[11px] font-medium text-slate-400">Slack webhook URL</label>
+                <input id="alert_slack_webhook" name="alert_slack_webhook" type="url"
+                       value="{{ old('alert_slack_webhook', $user->alert_slack_webhook) }}"
+                       placeholder="https://hooks.slack.com/services/…"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
+                @error('alert_slack_webhook')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
+            </div>
+            <div class="space-y-1">
+                <label for="alert_discord_webhook" class="block text-[11px] font-medium text-slate-400">Discord webhook URL</label>
+                <input id="alert_discord_webhook" name="alert_discord_webhook" type="url"
+                       value="{{ old('alert_discord_webhook', $user->alert_discord_webhook) }}"
+                       placeholder="https://discord.com/api/webhooks/…"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
+                @error('alert_discord_webhook')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
+            </div>
+        </div>
+    </form>
+</div>
+@endsection

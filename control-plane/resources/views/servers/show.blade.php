@@ -135,14 +135,45 @@
         $gaugeColor = fn (float $pct): string => $pct >= 85 ? '#ef4444' : ($pct >= 60 ? '#f59e0b' : '#22c55e');
     @endphp
 
-    {{-- Metrics section — starter+ --}}
+    {{-- Metrics section — Observatory is the primary charts UI --}}
     @if($limits->cannot('metrics'))
         @include('partials.plan-gate', [
             'feature'     => 'metrics',
             'label'       => 'Server Metrics',
             'description' => 'Monitor CPU, RAM, disk, and load average over time with live charts.',
         ])
-    @elseif ($latestMetric === null)
+    @else
+        @php $obsUrl = rtrim((string) config('stackpilot.observatory_url'), '/'); @endphp
+        @if($obsUrl !== '')
+        <div class="rounded-xl border border-sky-500/25 bg-sky-500/5 px-5 py-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="text-sm font-semibold text-slate-100">Metrics timeline</p>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                        Select 1h → 30d, zoom charts, annotations, and runtime in Observatory.
+                        @if($latestMetric)
+                            Latest: CPU {{ round($latestMetric->cpu_percent ?? 0, 1) }}% · RAM {{ $latestMetric->ramPercent() }}%
+                        @else
+                            No samples yet — collect once, then open the timeline.
+                        @endif
+                    </p>
+                </div>
+                <a href="{{ route('observatory.handoff', ['next' => '/servers/'.$server->id.'?range=24h']) }}"
+                   class="btn-primary shrink-0">
+                    Open timeline →
+                </a>
+            </div>
+            @if($latestMetric === null)
+                <button id="collect-btn" type="button" onclick="collectNow()" class="btn-secondary-sm">
+                    Collect metrics now
+                </button>
+                <p id="collect-msg" class="text-xs hidden"></p>
+            @endif
+        </div>
+        @endif
+    @endif
+
+    @if($limits->can('metrics') && $latestMetric === null && empty(config('stackpilot.observatory_url')))
     <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-10 text-center">
         <p class="text-sm font-medium text-slate-300 mb-1">No metrics collected yet</p>
         <p class="text-xs text-slate-500 mb-4">
@@ -159,7 +190,8 @@
         </button>
         <p id="collect-msg" class="mt-3 text-xs hidden"></p>
     </div>
-    @else
+    @elseif($limits->can('metrics') && $latestMetric !== null && empty(config('stackpilot.observatory_url')))
+    {{-- Legacy Blade charts only when Observatory is not configured --}}
     <div class="grid sm:grid-cols-3 gap-4">
         {{-- CPU --}}
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">

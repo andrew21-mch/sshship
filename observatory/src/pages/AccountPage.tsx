@@ -1,8 +1,9 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useDensity } from '../context/DensityContext';
 
 export function AccountPage() {
-  const { user, plan, metricsEnabled, session, links, logout } = useAuth();
+  const { user, plan, metricsEnabled, session, links, features, logout } = useAuth();
   const { density, setDensity } = useDensity();
 
   if (!user) {
@@ -15,6 +16,15 @@ export function AccountPage() {
         <h1 className="font-display m-0 text-xl font-semibold text-slate-50">Account</h1>
         <p className="mt-1 text-sm text-slate-400">Signed in to Observatory with your StackPilot account.</p>
       </div>
+
+      {session?.sso_2fa_required && links?.two_factor ? (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          Your workspace requires authenticator 2FA.{' '}
+          <a className="text-sky-300 hover:text-sky-200" href={links.two_factor} target="_blank" rel="noopener noreferrer">
+            Enable it in the dashboard →
+          </a>
+        </div>
+      ) : null}
 
       <div className="panel">
         <p className="panel-title">Profile</p>
@@ -62,6 +72,11 @@ export function AccountPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
+        {features?.sso ? (
+          <Link className="btn-secondary" to="/settings/sso">
+            Enterprise SSO
+          </Link>
+        ) : null}
         {links?.dashboard ? (
           <a className="btn-secondary" href={links.dashboard} target="_blank" rel="noopener noreferrer">
             Main dashboard

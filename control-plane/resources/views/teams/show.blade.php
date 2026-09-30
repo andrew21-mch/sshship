@@ -94,7 +94,20 @@
                     class="btn-primary">
                 Save workspace
             </button>
-        </form>
+            </form>
+        </div>
+    @endif
+
+    @if (in_array($myRole, ['owner','admin']))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex items-center justify-between gap-4">
+        <div>
+            <h2 class="text-sm font-semibold text-slate-200">Enterprise SSO</h2>
+            <p class="mt-0.5 text-xs text-slate-500">OIDC single sign-on, SSO-only login, and enforced 2FA. Business plan.</p>
+        </div>
+        <a href="{{ route('teams.sso.edit', $team) }}"
+           class="shrink-0 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+            Configure SSO in Observatory →
+        </a>
     </div>
     @endif
 

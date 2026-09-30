@@ -21,44 +21,45 @@ class AccountMonitoringTest extends TestCase
         $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
-    public function test_monitoring_index_lists_servers(): void
+    public function test_monitoring_index_redirects_to_observatory_when_configured(): void
     {
+        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+
+        $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
+        $this->makeServer($user, 'Alpha');
+
+        $this->actingAs($user)
+            ->get(route('monitoring.index'))
+            ->assertRedirect();
+    }
+
+    public function test_monitoring_settings_shows_alert_delivery(): void
+    {
+        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+
         $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
         $this->makeServer($user, 'Alpha');
         $this->makeServer($user, 'Beta');
 
         $this->actingAs($user)
-            ->get(route('monitoring.index'))
+            ->get(route('monitoring.index', ['settings' => 1]))
             ->assertOk()
-            ->assertSee('Alpha')
-            ->assertSee('Beta')
-            ->assertSee('Alert email');
+            ->assertSee('Alert delivery')
+            ->assertSee('Alert email')
+            ->assertSee('Observatory');
     }
 
-    public function test_monitoring_index_shows_metric_sparklines(): void
+    public function test_monitoring_index_without_observatory_shows_settings(): void
     {
-        $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
-        $server = $this->makeServer($user, 'Alpha');
+        config(['stackpilot.observatory_url' => '']);
 
-        foreach ([10, 20, 30] as $i => $cpu) {
-            \App\Models\ServerMetric::create([
-                'server_id' => $server->id,
-                'cpu_percent' => $cpu,
-                'ram_used_mb' => 512,
-                'ram_total_mb' => 1024,
-                'disk_used_gb' => 20,
-                'disk_total_gb' => 100,
-                'load_avg' => 0.5,
-                'recorded_at' => now()->subMinutes(30 - ($i * 10)),
-            ]);
-        }
+        $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
+        $this->makeServer($user, 'Alpha');
 
         $this->actingAs($user)
             ->get(route('monitoring.index'))
             ->assertOk()
-            ->assertSee('monitoring-spark', false)
-            ->assertSee('__monitoringSparks', false)
-            ->assertSee('30%', false);
+            ->assertSee('Alert delivery');
     }
 
     public function test_apply_host_alerts_to_all_servers(): void
@@ -145,11 +146,13 @@ class AccountMonitoringTest extends TestCase
 
     public function test_monitoring_page_shows_alert_delivery_setup(): void
     {
+        config(['stackpilot.observatory_url' => '']);
+
         $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
         $this->makeServer($user, 'Alpha');
 
         $this->actingAs($user)
-            ->get(route('monitoring.index'))
+            ->get(route('monitoring.index', ['settings' => 1]))
             ->assertOk()
             ->assertSee('Alert delivery')
             ->assertSee('Unreachable reminder every')

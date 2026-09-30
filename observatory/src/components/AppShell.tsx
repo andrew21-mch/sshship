@@ -40,6 +40,13 @@ const navItems = [
     label: 'Account',
     icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z',
   },
+  {
+    to: '/settings/sso',
+    end: false,
+    label: 'SSO',
+    icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z',
+    ssoOnly: true,
+  },
 ] as const;
 
 function NavIcon({ d }: { d: string }) {
@@ -51,8 +58,9 @@ function NavIcon({ d }: { d: string }) {
 }
 
 export function AppShell() {
-  const { plan, logout } = useAuth();
+  const { plan, logout, features, session, links } = useAuth();
   const planLabel = plan ?? 'free';
+  const showSso = Boolean(features?.sso);
 
   return (
     <div className="flex h-full min-h-screen">
@@ -75,7 +83,9 @@ export function AppShell() {
         </div>
 
         <nav className="relative flex flex-1 flex-col gap-0.5 px-3 py-4">
-          {navItems.map((item) => (
+          {navItems
+            .filter((item) => !('ssoOnly' in item && item.ssoOnly) || showSso)
+            .map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -101,6 +111,16 @@ export function AppShell() {
         </nav>
 
         <div className="relative space-y-0.5 border-t border-slate-800/60 px-3 pb-4 pt-3">
+          {session?.sso_2fa_required && links?.two_factor ? (
+            <a
+              href={links.two_factor}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mb-2 block rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 no-underline hover:no-underline"
+            >
+              Workspace requires 2FA — enable it →
+            </a>
+          ) : null}
           <div className="rounded-lg px-3 py-2 text-xs text-slate-500">
             Plan{' '}
             <span className="font-bold uppercase tracking-wider text-sky-400/90">{planLabel}</span>

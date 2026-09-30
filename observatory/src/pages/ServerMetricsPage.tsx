@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { fetchOverview, fetchServerAnnotations, fetchServerMetrics } from '../api/client';
 import type { MetricRange } from '../api/types';
 import { AlertsPanel } from '../components/AlertsPanel';
@@ -8,9 +8,11 @@ import { FilesystemPanel } from '../components/FilesystemPanel';
 import { LastUpdated } from '../components/LastUpdated';
 import { MetricChart } from '../components/MetricChart';
 import { MiniSparkline } from '../components/MiniSparkline';
+import { RefreshControl } from '../components/RefreshControl';
 import { ServerRuntimePanels } from '../components/ServerRuntimePanels';
 import { StatPanel } from '../components/StatPanel';
 import { StatRowSkeleton } from '../components/Skeleton';
+import { TimeRangeBar } from '../components/TimeRangeBar';
 import { VariablesBar } from '../components/VariablesBar';
 import { usePageToolbar } from '../context/ToolbarContext';
 import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
@@ -18,6 +20,14 @@ import { downloadMetricsCsv } from '../lib/export';
 import { rememberLastServerId } from '../lib/lastServer';
 
 const RANGES: MetricRange[] = ['1h', '6h', '24h', '7d', '30d'];
+
+const RANGE_HINT: Record<MetricRange, string> = {
+  '1h': 'Live window · refreshes while open',
+  '6h': 'Recent activity · refreshes while open',
+  '24h': 'Last day · hourly rollups when dense',
+  '7d': 'Last week · rolled up samples',
+  '30d': 'Last month · daily rollups',
+};
 
 function parseLoad(load: string | null | undefined): number | null {
   if (!load) return null;
@@ -54,22 +64,31 @@ export function ServerMetricsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  const syncParams = (nextRange: MetricRange, nextRefresh: RefreshChoice) => {
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set('range', nextRange);
-    nextParams.set('refresh', String(nextRefresh));
-    setSearchParams(nextParams, { replace: true });
-  };
+  const syncParams = useCallback(
+    (nextRange: MetricRange, nextRefresh: RefreshChoice) => {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set('range', nextRange);
+      nextParams.set('refresh', String(nextRefresh));
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
-  const onRangeChange = (next: MetricRange) => {
-    setRange(next);
-    syncParams(next, refreshSec);
-  };
+  const onRangeChange = useCallback(
+    (next: MetricRange) => {
+      setRange(next);
+      syncParams(next, refreshSec);
+    },
+    [refreshSec, syncParams],
+  );
 
-  const onRefreshChange = (sec: RefreshChoice) => {
-    setRefreshSec(sec);
-    syncParams(range, sec);
-  };
+  const onRefreshChange = useCallback(
+    (sec: RefreshChoice) => {
+      setRefreshSec(sec);
+      syncParams(range, sec);
+    },
+    [range, setRefreshSec, syncParams],
+  );
 
   const overview = useQuery({
     queryKey: ['overview'],
@@ -85,6 +104,7 @@ export function ServerMetricsPage() {
     queryFn: () => fetchServerMetrics(id, range),
     enabled: Number.isFinite(id) && id > 0,
     refetchInterval: liveRange ? refreshMs : false,
+    placeholderData: (prev) => prev,
   });
 
   const annotations = useQuery({
@@ -101,6 +121,8 @@ export function ServerMetricsPage() {
   }, [metrics.data]);
 
   const chartAnnotations = annotations.data?.annotations ?? [];
+  const pointCount = metrics.data?.points.length ?? 0;
+  const rangeFetching = metrics.isFetching && !metrics.isLoading;
 
   const toolbar = useMemo(
     () => (
@@ -113,13 +135,11 @@ export function ServerMetricsPage() {
         onRefreshChange={onRefreshChange}
         showRefresh={liveRange}
         extra={
-          metrics.data?.points.length ? (
+          pointCount ? (
             <button
               type="button"
               className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-[#15171a] hover:text-sky-300"
-              onClick={() =>
-                downloadMetricsCsv(metrics.data!.points, { serverId: id, range })
-              }
+              onClick={() => downloadMetricsCsv(metrics.data!.points, { serverId: id, range })}
             >
               CSV
             </button>
@@ -127,7 +147,7 @@ export function ServerMetricsPage() {
         }
       />
     ),
-    [id, range, refreshSec, liveRange, metrics.data],
+    [id, range, refreshSec, liveRange, pointCount, metrics.data, onRangeChange, onRefreshChange],
   );
   usePageToolbar(toolbar);
 
@@ -137,23 +157,80 @@ export function ServerMetricsPage() {
 
   const loadVal = latest ? parseLoad(latest.load) : null;
   const resolution = metrics.data?.resolution ?? '…';
+  const windowLabel =
+    metrics.data?.from && metrics.data?.to
+      ? `${new Date(metrics.data.from).toLocaleString()} → ${new Date(metrics.data.to).toLocaleString()}`
+      : null;
 
   return (
     <div className="page fade-in">
       <div>
+        <p className="m-0 mb-1 text-xs text-slate-600">
+          <Link to="/servers" className="text-slate-500 no-underline hover:text-sky-300 hover:no-underline">
+            Servers
+          </Link>
+          <span className="mx-1.5 text-slate-700">/</span>
+          <span className="text-slate-400">{server?.name ?? `#${id}`}</span>
+        </p>
         <h1 className="font-display m-0 text-xl font-semibold text-slate-50">{server?.name ?? `Server #${id}`}</h1>
         {server ? (
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
             <span className="font-mono text-xs text-slate-600">
               {server.host}:{server.port}
             </span>
-            {liveRange ? <LastUpdated dataUpdatedAt={metrics.dataUpdatedAt} isFetching={metrics.isFetching && !metrics.isLoading} /> : null}
+            {liveRange ? <LastUpdated dataUpdatedAt={metrics.dataUpdatedAt} isFetching={rangeFetching} /> : null}
           </p>
         ) : null}
       </div>
 
+      <div className="sticky top-0 z-20 rounded-xl border border-[#2a2d33] bg-[#111214]/95 px-4 py-3 shadow-lg shadow-black/20 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <p className="m-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Timeline</p>
+            <TimeRangeBar value={range} onChange={onRangeChange} />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {liveRange ? (
+              <div className="space-y-1.5">
+                <p className="m-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Refresh</p>
+                <RefreshControl value={refreshSec} onChange={onRefreshChange} />
+              </div>
+            ) : null}
+            {pointCount ? (
+              <button
+                type="button"
+                className="self-end rounded-lg border border-[#2a2d33] px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-sky-500/40 hover:text-sky-300"
+                onClick={() => downloadMetricsCsv(metrics.data!.points, { serverId: id, range })}
+              >
+                Export CSV
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <p className="m-0 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+          <span>{RANGE_HINT[range]}</span>
+          {windowLabel ? (
+            <>
+              <span className="text-slate-700">·</span>
+              <span className="font-mono text-[11px] text-slate-400">{windowLabel}</span>
+            </>
+          ) : null}
+          {rangeFetching ? <span className="text-sky-400/80">Updating…</span> : null}
+          {metrics.data ? (
+            <>
+              <span className="text-slate-700">·</span>
+              <span>
+                {pointCount} point{pointCount === 1 ? '' : 's'} · {resolution}
+              </span>
+            </>
+          ) : null}
+        </p>
+      </div>
+
       {metrics.error ? (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{(metrics.error as Error).message}</div>
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {(metrics.error as Error).message}
+        </div>
       ) : null}
 
       {metrics.isLoading ? (
@@ -166,7 +243,7 @@ export function ServerMetricsPage() {
             unit="%"
             accent="cpu"
             thresholdPct={latest.cpu}
-            deltaLabel="Utilization"
+            deltaLabel={`End of ${range}`}
             sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="cpu" height={48} />}
           />
           <StatPanel
@@ -175,7 +252,7 @@ export function ServerMetricsPage() {
             unit="%"
             accent="ram"
             thresholdPct={latest.ram_pct}
-            deltaLabel="RAM used"
+            deltaLabel={`End of ${range}`}
             sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="ram" height={48} />}
           />
           <StatPanel
@@ -184,7 +261,7 @@ export function ServerMetricsPage() {
             unit="%"
             accent="disk"
             thresholdPct={latest.disk_pct}
-            deltaLabel="Root volume"
+            deltaLabel={`End of ${range}`}
             sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="disk" height={48} />}
           />
           <StatPanel
@@ -196,13 +273,28 @@ export function ServerMetricsPage() {
             deltaLabel={latest.load ? `avg ${latest.load}` : 'No load data'}
           />
         </div>
+      ) : !metrics.isLoading && !metrics.error ? (
+        <div className="rounded-xl border border-dashed border-[#2a2d33] bg-[#111214]/50 px-5 py-8 text-center">
+          <p className="m-0 text-sm font-medium text-slate-300">No metrics in this timeline</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Try{' '}
+            <button type="button" className="text-sky-400 hover:underline" onClick={() => onRangeChange('24h')}>
+              24h
+            </button>
+            {' or '}
+            <button type="button" className="text-sky-400 hover:underline" onClick={() => onRangeChange('7d')}>
+              7d
+            </button>
+            , or collect metrics from the main dashboard.
+          </p>
+        </div>
       ) : null}
 
       <AlertsPanel serverId={id} compact />
 
       <FilesystemPanel serverId={id} refreshMs={liveRange ? refreshMs : false} />
 
-      {annotations.isFetched && chartAnnotations.length === 0 && (metrics.data?.points.length ?? 0) > 0 ? (
+      {annotations.isFetched && chartAnnotations.length === 0 && pointCount > 0 ? (
         <p className="m-0 text-xs text-slate-600">
           No deploy or alert markers in this {range} window — try a longer range, or trigger a deploy / threshold alert.
         </p>
@@ -211,7 +303,7 @@ export function ServerMetricsPage() {
       <div className="space-y-4">
         <MetricChart
           title="Utilization"
-          subtitle={`${resolution} · ${range}`}
+          subtitle={`${resolution} · ${range}${windowLabel ? ` · ${windowLabel}` : ''}`}
           points={metrics.data?.points ?? []}
           series="utilization"
           annotations={chartAnnotations}
@@ -223,7 +315,7 @@ export function ServerMetricsPage() {
         />
         <MetricChart
           title="Network & disk I/O"
-          subtitle="KB/s"
+          subtitle={`KB/s · ${range}`}
           points={metrics.data?.points ?? []}
           series="io"
           annotations={chartAnnotations}
@@ -234,13 +326,6 @@ export function ServerMetricsPage() {
           accent="io"
         />
       </div>
-
-      {metrics.data ? (
-        <p className="font-mono text-xs text-slate-600">
-          {metrics.data.points.length} points · {new Date(metrics.data.from).toLocaleString()} →{' '}
-          {new Date(metrics.data.to).toLocaleString()}
-        </p>
-      ) : null}
 
       <ServerRuntimePanels serverId={id} refreshMs={liveRange ? refreshMs : false} />
     </div>

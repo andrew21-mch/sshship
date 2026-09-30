@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\SsoAuthController;
 use App\Http\Controllers\Dashboard\ObservatoryHandoffController;
 use App\Http\Controllers\Dashboard\AccountMonitoringController;
 use App\Http\Controllers\Dashboard\ApiTokenWebController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Dashboard\ProjectWebController;
 use App\Http\Controllers\Dashboard\ServerWebController;
 use App\Http\Controllers\Dashboard\ServerGroupWebController;
 use App\Http\Controllers\Dashboard\TeamWebController;
+use App\Http\Controllers\Dashboard\TeamSsoWebController;
 use App\Http\Controllers\Dashboard\CronJobController;
 use App\Http\Controllers\Dashboard\DatabaseBackupController;
 use App\Http\Controllers\Dashboard\LogViewerController;
@@ -108,12 +110,21 @@ Route::middleware('guest')->group(function () {
         ->whereIn('provider', ['google', 'github'])
         ->name('oauth.callback');
 
+    // Enterprise SSO (OIDC)
+    Route::get('/sso', [SsoAuthController::class, 'prompt'])->name('sso.prompt');
+    Route::post('/sso', [SsoAuthController::class, 'start'])->middleware('throttle:10,1')->name('sso.start');
+
     // Password reset
     Route::get('/forgot-password',        [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('/forgot-password',       [PasswordResetLinkController::class, 'store'])->name('password.email')->middleware('throttle:6,1');
     Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('/reset-password',        [NewPasswordController::class, 'store'])->name('password.update');
 });
+
+// SSO callback must stay outside guest middleware (IdP redirect after auth cookies may exist).
+Route::get('/sso/callback', [SsoAuthController::class, 'callback'])
+    ->middleware('throttle:30,1')
+    ->name('sso.callback');
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')->name('logout');
@@ -147,7 +158,7 @@ Route::post('/teams/invite/{token}', [TeamWebController::class, 'acceptInvite'])
     ->middleware('auth')->name('teams.invite.accept');
 
 // ── Dashboard (authenticated + verified) ─────────────────────────────────────
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoFactor::class])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -397,6 +408,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('teams/{team}/invite',             [TeamWebController::class, 'invite'])->name('teams.invite-member');
         Route::delete('teams/{team}/members/{member}', [TeamWebController::class, 'removeMember'])->name('teams.remove-member');
         Route::post('teams/{team}/switch',             [TeamWebController::class, 'switchTeam'])->name('teams.switch');
+
+        // Enterprise SSO (Business+)
+        Route::get('teams/{team}/sso', [TeamSsoWebController::class, 'edit'])->name('teams.sso.edit');
+        Route::post('teams/{team}/sso', [TeamSsoWebController::class, 'store'])->name('teams.sso.store');
+        Route::put('teams/{team}/sso', [TeamSsoWebController::class, 'update'])->name('teams.sso.update');
+        Route::put('teams/{team}/sso/policy', [TeamSsoWebController::class, 'updatePolicy'])->name('teams.sso.policy');
+        Route::post('teams/{team}/sso/test', [TeamSsoWebController::class, 'test'])->name('teams.sso.test');
+        Route::delete('teams/{team}/sso', [TeamSsoWebController::class, 'destroy'])->name('teams.sso.destroy');
     });
 
     // API tokens (starter+)

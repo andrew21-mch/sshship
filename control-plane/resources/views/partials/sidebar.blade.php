@@ -14,12 +14,13 @@
                 ['route' => 'support.index',    'label' => 'Support',     'icon' => 'M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H15m-9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H3.375m12.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-1.5m-12.75 0h1.5m-1.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h9.75m-9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H3.375'],
                 ['route' => 'projects.index',   'label' => 'Projects',    'icon' => 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
                 ['route' => 'servers.index',    'label' => 'Servers',     'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2'],
-                ['route' => 'monitoring.index', 'label' => 'Monitoring',  'icon' => 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
+                ['route' => 'observatory.handoff', 'label' => 'Observatory', 'icon' => 'M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5', 'gate' => 'metrics', 'external_handoff' => true],
+                ['route' => 'monitoring.index', 'label' => 'Alert delivery', 'icon' => 'M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0', 'query' => ['settings' => 1]],
                 ['route' => 'storage.index',   'label' => 'Storage',     'icon' => 'M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 2.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125m16.5 2.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125'],
                 ['route' => 'runners.index',   'label' => 'Runners',     'icon' => 'M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z'],
                 ['route' => 'db-migrations.index','label' => 'DB migrate',  'icon' => 'M4.5 6.75A2.25 2.25 0 016.75 4.5h10.5A2.25 2.25 0 0119.5 6.75v10.5A2.25 2.25 0 0117.25 19.5H6.75A2.25 2.25 0 014.5 17.25V6.75zM7.5 9h9M7.5 12h9M7.5 15h6'],
                 ['route' => 'deployments.index','label' => 'Deployments', 'icon' => 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12'],
-                ['route' => 'uptime.index',     'label' => 'Uptime',      'icon' => 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z'],
+                ['route' => 'uptime.index',     'label' => 'Uptime setup', 'icon' => 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z'],
                 ['route' => 'teams.index',      'label' => 'Teams',       'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
                 ['route' => 'audit.index',      'label' => 'Audit log',   'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
                 ['route' => 'tokens.index',     'label' => 'API tokens',  'icon' => 'M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z'],
@@ -34,12 +35,18 @@
                     'icon' => 'M3 7.5h18M3 12h18M3 16.5h18',
                 ]]);
             }
+
+            // Drop Observatory nav when URL is not configured; fall back to Blade settings.
+            if (! config('stackpilot.observatory_url')) {
+                $items = array_values(array_filter($items, static fn ($i) => ($i['route'] ?? '') !== 'observatory.handoff'));
+            }
         @endphp
 
         @php
             // Map sidebar routes to their plan feature gate (null = always visible)
             $planGates = [
                 'monitoring.index'   => 'metrics',
+                'observatory.handoff'=> 'metrics',
                 'teams.index'        => 'teams',
                 'audit.index'        => 'audit_log',
                 'tokens.index'       => 'api_tokens',
@@ -51,10 +58,12 @@
         @foreach ($items as $item)
             @php
                 $active    = request()->routeIs($item['route'].'*')
-                    || ($item['route'] === 'uptime.index' && request()->routeIs('status-pages.*'));
-                $gate      = $planGates[$item['route']] ?? null;
+                    || ($item['route'] === 'uptime.index' && request()->routeIs('status-pages.*'))
+                    || (!empty($item['query']['settings']) && request()->routeIs('monitoring.*') && request()->boolean('settings'));
+                $gate      = $item['gate'] ?? ($planGates[$item['route']] ?? null);
                 $locked    = $gate && $limits->cannot($gate);
                 $reqPlan   = $locked ? ucfirst($limits->requiredPlanFor($gate) ?? 'higher') : null;
+                $href      = route($item['route'], $item['query'] ?? []);
             @endphp
 
             @if($locked)
@@ -71,7 +80,7 @@
                     </svg>
                 </a>
             @else
-                <a href="{{ route($item['route']) }}"
+                <a href="{{ $href }}"
                    @if(!empty($item['external'])) target="_blank" rel="noopener" @endif
                    class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
                           {{ $active ? 'bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
@@ -80,23 +89,12 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}" />
                     </svg>
                     <span class="flex-1">{{ $item['label'] }}</span>
-                    @if(!empty($item['external']))
+                    @if(!empty($item['external']) || !empty($item['external_handoff']))
                         <svg class="h-3 w-3 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
                     @endif
                 </a>
             @endif
         @endforeach
-
-        @if(config('stackpilot.observatory_url') && (!isset($limits) || $limits->can('metrics')))
-            <a href="{{ route('observatory.handoff') }}"
-               class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100">
-                <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-sky-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5" />
-                </svg>
-                <span class="flex-1">Observatory</span>
-                <svg class="h-3 w-3 text-slate-600 opacity-0 transition-opacity group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
-            </a>
-        @endif
     </nav>
 
     {{-- Bottom: billing + profile + admin + logout --}}

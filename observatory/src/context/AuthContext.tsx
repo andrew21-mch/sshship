@@ -15,6 +15,7 @@ interface AuthState {
   user: AuthUser | null;
   plan: string | null;
   metricsEnabled: boolean;
+  features: MeResponse['features'] | null;
   session: MeResponse['auth'] | null;
   links: MeResponse['links'] | null;
   loading: boolean;
@@ -33,6 +34,7 @@ function applyMe(
   setUser: (u: AuthUser | null) => void,
   setPlan: (p: string | null) => void,
   setMetricsEnabled: (v: boolean) => void,
+  setFeatures: (f: MeResponse['features'] | null) => void,
   setSession: (s: MeResponse['auth'] | null) => void,
   setLinks: (l: MeResponse['links'] | null) => void,
   me: MeResponse | null,
@@ -41,6 +43,7 @@ function applyMe(
     setUser(null);
     setPlan(null);
     setMetricsEnabled(false);
+    setFeatures(null);
     setSession(null);
     setLinks(null);
     return;
@@ -48,6 +51,7 @@ function applyMe(
   setUser(me.user);
   setPlan(me.plan);
   setMetricsEnabled(me.features.metrics);
+  setFeatures(me.features);
   setSession(me.auth);
   setLinks(me.links);
 }
@@ -56,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
   const [metricsEnabled, setMetricsEnabled] = useState(false);
+  const [features, setFeatures] = useState<MeResponse['features'] | null>(null);
   const [session, setSession] = useState<MeResponse['auth'] | null>(null);
   const [links, setLinks] = useState<MeResponse['links'] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,16 +68,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!api.getStoredToken()) {
-      applyMe(setUser, setPlan, setMetricsEnabled, setSession, setLinks, null);
+      applyMe(setUser, setPlan, setMetricsEnabled, setFeatures, setSession, setLinks, null);
       setLoading(false);
       return;
     }
     try {
       const me = await api.fetchMe();
-      applyMe(setUser, setPlan, setMetricsEnabled, setSession, setLinks, me);
+      applyMe(setUser, setPlan, setMetricsEnabled, setFeatures, setSession, setLinks, me);
       setError(null);
     } catch (e) {
-      applyMe(setUser, setPlan, setMetricsEnabled, setSession, setLinks, null);
+      applyMe(setUser, setPlan, setMetricsEnabled, setFeatures, setSession, setLinks, null);
       setError(e instanceof Error ? e.message : 'Session expired');
     } finally {
       setLoading(false);
@@ -85,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     return onUnauthorized(() => {
-      applyMe(setUser, setPlan, setMetricsEnabled, setSession, setLinks, null);
+      applyMe(setUser, setPlan, setMetricsEnabled, setFeatures, setSession, setLinks, null);
       setError('Your session expired. Please sign in again.');
     });
   }, []);
@@ -139,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.logout();
-    applyMe(setUser, setPlan, setMetricsEnabled, setSession, setLinks, null);
+    applyMe(setUser, setPlan, setMetricsEnabled, setFeatures, setSession, setLinks, null);
     setError(null);
   }, []);
 
@@ -150,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       plan,
       metricsEnabled,
+      features,
       session,
       links,
       loading,
@@ -165,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       plan,
       metricsEnabled,
+      features,
       session,
       links,
       loading,

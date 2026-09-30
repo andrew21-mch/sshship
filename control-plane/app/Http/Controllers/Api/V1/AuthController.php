@@ -5,8 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\PersonalAccessToken;
+use App\Models\Team;
+use App\Models\TeamMember;
 use App\Models\User;
 use App\Services\AuthLoginNotifier;
+use App\Services\PlanLimits;
+use App\Services\Sso\TeamSsoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -48,6 +52,18 @@ class AuthController extends Controller
         if (! $user || ! is_string($user->password) || $user->password === '' || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Invalid credentials.'],
+            ]);
+        }
+
+        if ($blocked = app(TeamSsoService::class)->passwordLoginBlocked($user)) {
+            AuditLog::record('sso.password_blocked', $blocked->team, [
+                'user_id' => $user->id,
+                'connection_id' => $blocked->id,
+                'via' => 'observatory_api',
+            ], $user);
+
+            throw ValidationException::withMessages([
+                'email' => ['This workspace requires SSO. Use Sign in with SSO on Observatory.'],
             ]);
         }
 
@@ -175,6 +191,8 @@ class AuthController extends Controller
             ? $accessToken->abilities
             : [];
 
+        $canManageSso = $this->userCanManageAnySso($user);
+
         return response()->json([
             'user' => $this->userPayload($user),
             'plan' => $limits->planLabel(),
@@ -182,19 +200,46 @@ class AuthController extends Controller
                 'metrics' => $limits->can('metrics'),
                 'api_tokens' => $limits->can('api_tokens'),
                 'docker_monitoring' => $limits->can('docker_monitoring'),
+                'sso' => $canManageSso,
+                'teams' => $limits->can('teams'),
             ],
             'auth' => [
                 'two_factor_enabled' => $user->hasTwoFactorEnabled(),
                 'token_name' => $tokenName,
                 'abilities' => $tokenAbilities,
                 'can_read_metrics' => $user->tokenCan('read') || $user->tokenCan('deploy') || $user->tokenCan('admin') || $user->tokenCan('*'),
+                'sso_2fa_required' => (bool) app(TeamSsoService::class)->enforcedTwoFactorRequired($user),
             ],
             'links' => [
                 'dashboard' => config('app.url'),
                 'api_tokens' => rtrim((string) config('app.url'), '/').'/tokens',
                 'observatory' => rtrim((string) config('stackpilot.observatory_url'), '/') ?: null,
+                'two_factor' => rtrim((string) config('app.url'), '/').'/two-factor',
             ],
         ]);
+    }
+
+    private function userCanManageAnySso(User $user): bool
+    {
+        $teamIds = Team::query()->where('owner_id', $user->id)->pluck('id')
+            ->merge(
+                TeamMember::query()
+                    ->where('user_id', $user->id)
+                    ->whereNotNull('accepted_at')
+                    ->whereIn('role', [TeamMember::ROLE_ADMIN, TeamMember::ROLE_OWNER])
+                    ->pluck('team_id')
+            )
+            ->unique()
+            ->filter();
+
+        foreach ($teamIds as $teamId) {
+            $team = Team::query()->find($teamId);
+            if ($team && PlanLimits::forTeam($team)->can('sso')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function logout(Request $request): JsonResponse

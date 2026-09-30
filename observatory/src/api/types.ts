@@ -13,18 +13,72 @@ export interface MeResponse {
     metrics: boolean;
     api_tokens: boolean;
     docker_monitoring?: boolean;
+    sso?: boolean;
+    teams?: boolean;
   };
   auth: {
     two_factor_enabled: boolean;
     token_name: string | null;
     abilities: string[];
     can_read_metrics: boolean;
+    sso_2fa_required?: boolean;
   };
   links: {
     dashboard: string;
     api_tokens: string;
     observatory?: string | null;
+    two_factor?: string | null;
   };
+}
+
+export interface TeamSsoConnectionPayload {
+  id: number;
+  name: string;
+  provider: string;
+  issuer: string;
+  client_id: string;
+  has_client_secret: boolean;
+  allowed_email_domains: string[];
+  enabled: boolean;
+  enforce_sso: boolean;
+  enforce_2fa: boolean;
+  jit_provisioning: boolean;
+  default_role: string;
+  scopes: string[] | null;
+  last_tested_at: string | null;
+}
+
+export interface TeamSsoListItem {
+  id: number;
+  name: string;
+  slug: string;
+  plan: string;
+  can_sso: boolean;
+  sso: TeamSsoConnectionPayload | null;
+}
+
+export interface TeamSsoIndexResponse {
+  teams: TeamSsoListItem[];
+  callback_url: string;
+}
+
+export interface TeamSsoShowResponse {
+  team: {
+    id: number;
+    name: string;
+    slug: string;
+    plan: string;
+    can_sso: boolean;
+  };
+  connection: TeamSsoConnectionPayload | null;
+  callback_url: string;
+  providers: string[];
+}
+
+export interface SsoStartResponse {
+  authorization_url: string;
+  provider: string;
+  team: string | null;
 }
 
 export interface MetricPoint {

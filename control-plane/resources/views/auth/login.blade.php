@@ -37,6 +37,13 @@
             </svg>
             Continue with GitHub
         </a>
+        <a href="{{ route('sso.prompt') }}"
+           class="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900/70 backdrop-blur-sm px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-slate-800 hover:border-emerald-500/30 transition-colors">
+            <svg class="h-4 w-4 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+            Sign in with SSO
+        </a>
         <div class="flex items-center gap-3">
             <span class="h-px flex-1 bg-slate-800"></span>
             <span class="text-[11px] text-slate-500">or</span>
