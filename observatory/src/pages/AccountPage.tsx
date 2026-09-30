@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { AlertSoundToggle } from '../components/AlertSoundWatcher';
 import { useAuth } from '../context/AuthContext';
 import { useDensity } from '../context/DensityContext';
 
@@ -71,7 +72,22 @@ export function AccountPage() {
         <p className="m-0 mt-2 text-xs text-slate-500">Compact tightens spacing for denser dashboards.</p>
       </div>
 
+      <div className="panel">
+        <p className="panel-title">Alert sounds</p>
+        <p className="m-0 mb-3 text-xs text-slate-500">
+          Observatory chimes when a new unread monitoring alert or open uptime incident appears. Toggle from the top bar anytime.
+          Browsers require a click first so audio can unlock.
+        </p>
+        <AlertSoundToggle />
+      </div>
+
       <div className="flex flex-wrap gap-2">
+        <Link className="btn-secondary" to="/settings/alerts">
+          Alert delivery
+        </Link>
+        <Link className="btn-secondary" to="/settings/on-call">
+          On-call
+        </Link>
         {features?.sso ? (
           <Link className="btn-secondary" to="/settings/sso">
             Enterprise SSO

@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
-import { fetchUptimeCheck } from '../api/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { deleteUptimeCheck, fetchUptimeCheck } from '../api/client';
 import { DashboardPanel } from '../components/DashboardPanel';
 import { RefreshControl } from '../components/RefreshControl';
 import { StatPanel } from '../components/StatPanel';
@@ -9,18 +9,33 @@ import { UptimeLatencyChart } from '../components/UptimeLatencyChart';
 import { UptimeStatusBar } from '../components/UptimeStatusBar';
 import { usePageToolbar } from '../context/ToolbarContext';
 import { useRefreshInterval } from '../hooks/useRefreshInterval';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ApiError } from '../api/errors';
 
 export function UptimeDetailPage() {
   const { checkId } = useParams();
   const id = Number(checkId);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { refreshMs, refreshSec, setRefreshSec } = useRefreshInterval();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const { data, error, isLoading } = useQuery({
     queryKey: ['uptime', id],
     queryFn: () => fetchUptimeCheck(id),
     enabled: Number.isFinite(id) && id > 0,
     refetchInterval: refreshMs,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteUptimeCheck(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['uptime'] });
+      navigate('/uptime');
+    },
+    onError: (err) => {
+      setDeleteError(err instanceof ApiError ? err.message : (err as Error).message);
+    },
   });
 
   const toolbar = useMemo(
@@ -38,15 +53,43 @@ export function UptimeDetailPage() {
 
   return (
     <div className="page fade-in space-y-4">
-      <div>
-        <h1 className="font-display m-0 text-xl font-semibold text-slate-50">{check?.name ?? `Check #${id}`}</h1>
-        {check ? (
-          <p className="mt-1 font-mono text-xs text-slate-500">
-            {check.target} · {check.type.toUpperCase()}
-            {check.server ? ` · ${check.server.name}` : ''}
-          </p>
-        ) : null}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link to="/uptime" className="text-xs font-medium text-sky-400 no-underline hover:text-sky-300">
+            ← Checks
+          </Link>
+          <h1 className="font-display m-0 mt-1 text-xl font-semibold text-slate-50">{check?.name ?? `Check #${id}`}</h1>
+          {check ? (
+            <p className="mt-1 font-mono text-xs text-slate-500">
+              {check.target} · {check.type.toUpperCase()}
+              {check.server ? ` · ${check.server.name}` : ''}
+              {!check.enabled ? ' · disabled' : ''}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/uptime/${id}/edit`} className="btn-secondary text-xs">
+            Edit
+          </Link>
+          <button
+            type="button"
+            className="btn-secondary text-xs text-red-300 hover:text-red-200"
+            disabled={deleteMutation.isPending}
+            onClick={() => {
+              if (window.confirm(`Delete uptime check “${check?.name ?? id}”?`)) {
+                setDeleteError(null);
+                deleteMutation.mutate();
+              }
+            }}
+          >
+            {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+          </button>
+        </div>
       </div>
+
+      {deleteError ? (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{deleteError}</div>
+      ) : null}
 
       {error ? (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{(error as Error).message}</div>
@@ -106,6 +149,9 @@ export function UptimeDetailPage() {
               {check.open_incident.last_error_message ? (
                 <span className="mt-1 block font-mono text-xs text-red-300/80">{check.open_incident.last_error_message}</span>
               ) : null}
+              <Link to="/uptime/incidents?status=open" className="mt-2 inline-block text-xs text-sky-300 hover:text-sky-200">
+                All open incidents →
+              </Link>
             </div>
           ) : null}
 

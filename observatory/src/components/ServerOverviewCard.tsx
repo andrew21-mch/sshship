@@ -5,92 +5,83 @@ import { MiniSparkline } from './MiniSparkline';
 
 interface Props {
   server: OverviewServer;
+  index?: number;
 }
 
-function StatPeek({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded border border-[#2a2d33] bg-[#0b0c0e]/90 px-2 py-2 text-center">
-      <div className="text-[10px] uppercase tracking-wide text-slate-600">{label}</div>
-      <div className="font-mono text-sm font-semibold tabular-nums" style={{ color: usageColor(value) }}>
-        {value.toFixed(0)}%
-      </div>
-    </div>
-  );
+function healthOf(server: OverviewServer): { label: string; className: string } {
+  if (!server.latest) return { label: 'Quiet', className: 'status-pill-muted' };
+  const m = Math.max(server.latest.cpu, server.latest.ram_pct, server.latest.disk_pct);
+  if (m >= 85) return { label: 'Critical', className: 'status-pill-crit' };
+  if (m >= 60) return { label: 'Elevated', className: 'status-pill-warn' };
+  return { label: 'Healthy', className: 'status-pill-ok' };
 }
 
-export function ServerOverviewCard({ server }: Props) {
+export function ServerOverviewCard({ server, index = 0 }: Props) {
   const latest = server.latest;
+  const health = healthOf(server);
 
   return (
     <Link
       to={`/servers/${server.id}`}
-      className="group dashboard-panel card-hover relative block overflow-hidden rounded-lg border border-[#2a2d33] bg-[#111214]/90 text-inherit no-underline outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-sky-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0c0e]"
+      className="group server-card card-hover relative block overflow-hidden rounded-xl border border-[#2a2d33] bg-[#111214]/90 text-inherit no-underline outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-sky-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0c0e]"
+      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-500/80 via-sky-500/30 to-transparent" aria-hidden />
-      <div className="border-b border-[#2a2d33]/80 px-4 py-2.5">
-        <div className="flex justify-between gap-2">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-400/90 via-cyan-500/40 to-transparent" aria-hidden />
+      <div className="border-b border-[#2a2d33]/80 px-4 py-3">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="truncate font-semibold text-slate-100 transition-colors group-hover:text-sky-100">{server.name}</div>
-            <div className="font-mono truncate text-[11px] text-slate-600">
+            <div className="truncate font-display text-[15px] font-semibold tracking-tight text-slate-100 transition-colors group-hover:text-sky-100">
+              {server.name}
+            </div>
+            <div className="mt-0.5 font-mono truncate text-[11px] text-slate-600">
               {server.host}:{server.port}
             </div>
           </div>
-          {latest ? (
-            <div className="shrink-0 text-right text-[10px] text-slate-600">
-              {new Date(latest.recorded_at).toLocaleTimeString()}
-            </div>
-          ) : null}
+          <span className={`status-pill shrink-0 ${health.className}`}>{health.label}</span>
         </div>
+        {server.group ? (
+          <p className="m-0 mt-2 text-[10px] font-medium uppercase tracking-wider text-slate-600">{server.group.name}</p>
+        ) : null}
       </div>
 
       <div className="px-4 py-3">
         {latest ? (
-          <>
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-600">CPU</p>
-                <p className="font-mono m-0 text-2xl font-semibold tabular-nums text-slate-50" style={{ color: usageColor(latest.cpu) }}>
-                  {latest.cpu.toFixed(0)}
-                  <span className="text-sm text-slate-600">%</span>
-                </p>
-              </div>
-              <div className="text-right text-[11px] text-slate-600">
-                <div>
-                  RAM{' '}
-                  <span className="font-mono font-medium tabular-nums" style={{ color: usageColor(latest.ram_pct) }}>
-                    {latest.ram_pct.toFixed(0)}%
-                  </span>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                ['CPU', latest.cpu],
+                ['RAM', latest.ram_pct],
+                ['Disk', latest.disk_pct],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="rounded-lg border border-[#2a2d33]/80 bg-[#0b0c0e]/70 px-2 py-2 text-center">
+                <div className="text-[10px] uppercase tracking-wide text-slate-600">{label}</div>
+                <div className="font-mono mt-0.5 text-lg font-semibold tabular-nums" style={{ color: usageColor(value) }}>
+                  {value.toFixed(0)}
+                  <span className="text-[11px] text-slate-600">%</span>
                 </div>
-                <div>
-                  Disk{' '}
-                  <span className="font-mono font-medium tabular-nums" style={{ color: usageColor(latest.disk_pct) }}>
-                    {latest.disk_pct.toFixed(0)}%
-                  </span>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#1a1c20]">
+                  <span
+                    className="block h-full rounded-full transition-[width] duration-500"
+                    style={{ width: `${Math.min(value, 100)}%`, background: usageColor(value) }}
+                  />
                 </div>
               </div>
-            </div>
-          </>
+            ))}
+          </div>
         ) : (
-          <p className="m-0 text-sm text-slate-500">No metrics yet — ensure the scheduler is collecting on this server.</p>
+          <p className="m-0 text-sm text-slate-500">No metrics yet — ensure the scheduler is collecting.</p>
         )}
 
         <div className="mt-3 border-t border-[#2a2d33]/60 pt-2">
-          <MiniSparkline points={server.sparkline} height={52} />
+          <MiniSparkline points={server.sparkline} height={44} />
         </div>
+        {latest ? (
+          <p className="m-0 mt-2 text-right text-[10px] text-slate-600">
+            Sampled {new Date(latest.recorded_at).toLocaleTimeString()}
+          </p>
+        ) : null}
       </div>
-
-      {latest ? (
-        <div
-          className="pointer-events-none absolute inset-0 flex items-end justify-center bg-gradient-to-t from-[#0b0c0e]/95 via-[#0b0c0e]/35 to-transparent p-4 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
-          aria-hidden
-        >
-          <div className="grid w-full grid-cols-3 gap-2 text-xs">
-            <StatPeek label="CPU" value={latest.cpu} />
-            <StatPeek label="RAM" value={latest.ram_pct} />
-            <StatPeek label="Disk" value={latest.disk_pct} />
-          </div>
-        </div>
-      ) : null}
     </Link>
   );
 }

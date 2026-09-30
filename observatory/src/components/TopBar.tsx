@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDensity } from '../context/DensityContext';
 import { useToolbarSlot } from '../context/ToolbarContext';
 import { SaveLayoutButton } from './SaveLayoutButton';
+import { AlertSoundToggle } from './AlertSoundWatcher';
 
 function planBadgeClass(plan: string | null | undefined): string {
   switch (plan) {
@@ -128,6 +129,7 @@ export function TopBar() {
       <div className="relative flex min-w-0 items-center gap-2 text-sm text-slate-400">{breadcrumb}</div>
       <div className="relative flex flex-wrap items-center justify-end gap-3">
         {toolbar ? <div className="flex flex-wrap items-center gap-2">{toolbar}</div> : null}
+        <AlertSoundToggle />
         <SaveLayoutButton />
         <button
           type="button"

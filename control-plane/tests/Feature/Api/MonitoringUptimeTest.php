@@ -133,4 +133,54 @@ class MonitoringUptimeTest extends TestCase
             ->assertJsonPath('incidents.0.status', 'open')
             ->assertJsonPath('incidents.0.check.name', 'API');
     }
+
+    public function test_uptime_crud_requires_admin_ability(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['read']);
+
+        $this->postJson('/api/v1/monitoring/uptime', [
+            'name' => 'Edge',
+            'type' => 'http',
+            'url' => 'https://1.1.1.1/',
+            'enabled' => true,
+        ])->assertForbidden();
+    }
+
+    public function test_uptime_create_update_delete_via_api(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['admin']);
+
+        $create = $this->postJson('/api/v1/monitoring/uptime', [
+            'name' => 'Edge',
+            'type' => 'http',
+            'url' => 'https://1.1.1.1/',
+            'expected_status' => 200,
+            'enabled' => true,
+            'interval_seconds' => 60,
+        ])->assertCreated()
+            ->assertJsonPath('check.name', 'Edge')
+            ->assertJsonPath('check.type', 'http');
+
+        $id = (int) $create->json('check.id');
+
+        $this->putJson('/api/v1/monitoring/uptime/'.$id, [
+            'name' => 'Edge renamed',
+            'type' => 'http',
+            'url' => 'https://1.1.1.1/health',
+            'expected_status' => 200,
+            'enabled' => false,
+            'interval_seconds' => 120,
+        ])->assertOk()
+            ->assertJsonPath('check.name', 'Edge renamed')
+            ->assertJsonPath('check.enabled', false)
+            ->assertJsonPath('check.interval_seconds', 120);
+
+        $this->deleteJson('/api/v1/monitoring/uptime/'.$id)
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->assertDatabaseMissing('uptime_checks', ['id' => $id]);
+    }
 }

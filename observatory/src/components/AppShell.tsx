@@ -1,6 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom';
+import sshshipMark from '../assets/sshship-mark.svg';
 import { useAuth } from '../context/AuthContext';
 import { ToolbarProvider } from '../context/ToolbarContext';
+import { AlertSoundWatcher } from './AlertSoundWatcher';
 import { TopBar } from './TopBar';
 
 const navItems = [
@@ -64,21 +66,15 @@ export function AppShell() {
 
   return (
     <div className="flex h-full min-h-screen">
-      <aside className="relative flex h-full w-56 shrink-0 flex-col overflow-y-auto border-r border-slate-800/60 bg-slate-900/70">
-        <div className="pointer-events-none absolute inset-0 blue-sprinkle opacity-40" aria-hidden="true" />
-        <div className="relative flex items-center gap-2.5 border-b border-slate-800/60 px-4 py-4">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 ring-1 ring-sky-500/25">
-            <svg className="h-4 w-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5"
-              />
-            </svg>
-          </div>
+      <aside className="nav-rail relative flex h-full w-56 shrink-0 flex-col overflow-y-auto border-r border-[#2a2d33]">
+        <div className="pointer-events-none absolute inset-0 blue-sprinkle opacity-50" aria-hidden="true" />
+        <div className="relative flex items-center gap-2.5 border-b border-[#2a2d33] px-4 py-4">
+          <img src={sshshipMark} alt="sshship" className="h-8 w-8 shrink-0 rounded-lg shadow-sm ring-1 ring-emerald-500/20" />
           <div>
-            <span className="text-sm font-semibold tracking-tight text-slate-100">Observatory</span>
-            <p className="m-0 text-[10px] text-slate-500">StackPilot monitoring</p>
+            <span className="font-display block text-sm font-semibold tracking-tight text-slate-50">Observatory</span>
+            <p className="m-0 text-[10px] tracking-wide text-slate-500">
+              sshship<span className="text-emerald-400/80">.cloud</span>
+            </p>
           </div>
         </div>
 
@@ -149,6 +145,7 @@ export function AppShell() {
       </aside>
 
       <ToolbarProvider>
+        <AlertSoundWatcher />
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="pointer-events-none absolute inset-0 blue-sprinkle opacity-20" aria-hidden="true" />
           <TopBar />

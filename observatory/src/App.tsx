@@ -5,14 +5,17 @@ import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DensityProvider } from './context/DensityContext';
 import { AccountPage } from './pages/AccountPage';
+import { AlertDeliveryPage } from './pages/AlertDeliveryPage';
 import { ComparePage } from './pages/ComparePage';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { HandoffPage } from './pages/HandoffPage';
 import { LoginPage } from './pages/LoginPage';
+import { OnCallPage } from './pages/OnCallPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ServerMetricsPage } from './pages/ServerMetricsPage';
 import { ServersPage } from './pages/ServersPage';
 import { SsoSettingsPage } from './pages/SsoSettingsPage';
+import { UptimeCheckFormPage } from './pages/UptimeCheckFormPage';
 import { UptimeDetailPage } from './pages/UptimeDetailPage';
 import { UptimeIncidentsPage } from './pages/UptimeIncidentsPage';
 import { UptimeListPage } from './pages/UptimeListPage';
@@ -66,9 +69,13 @@ export default function App() {
                 <Route path="servers/:serverId" element={<ServerMetricsPage />} />
                 <Route path="compare" element={<ComparePage />} />
                 <Route path="uptime" element={<UptimeListPage />} />
+                <Route path="uptime/new" element={<UptimeCheckFormPage />} />
                 <Route path="uptime/incidents" element={<UptimeIncidentsPage />} />
+                <Route path="uptime/:checkId/edit" element={<UptimeCheckFormPage />} />
                 <Route path="uptime/:checkId" element={<UptimeDetailPage />} />
                 <Route path="account" element={<AccountPage />} />
+                <Route path="settings/alerts" element={<AlertDeliveryPage />} />
+                <Route path="settings/on-call" element={<OnCallPage />} />
                 <Route path="settings/sso" element={<SsoSettingsPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

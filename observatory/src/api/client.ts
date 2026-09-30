@@ -16,6 +16,10 @@ import type {
   UptimeDetailResponse,
   UptimeIncidentsResponse,
   UptimeListResponse,
+  UptimeCheckWriteBody,
+  AlertDeliveryResponse,
+  OnCallResponse,
+  ServersListResponse,
 } from './types';
 
 const TOKEN_KEY = 'observatory_token';
@@ -298,6 +302,57 @@ export async function fetchUptimeIncidents(
 
 export async function fetchUptimeCheck(checkId: number): Promise<UptimeDetailResponse> {
   return request<UptimeDetailResponse>(`/api/v1/monitoring/uptime/${checkId}`);
+}
+
+export async function createUptimeCheck(
+  body: UptimeCheckWriteBody,
+): Promise<{ check: UptimeDetailResponse['check']; status: string }> {
+  return request('/api/v1/monitoring/uptime', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateUptimeCheck(
+  checkId: number,
+  body: UptimeCheckWriteBody,
+): Promise<{ check: UptimeDetailResponse['check']; status: string }> {
+  return request(`/api/v1/monitoring/uptime/${checkId}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteUptimeCheck(checkId: number): Promise<{ ok: boolean; status: string }> {
+  return request(`/api/v1/monitoring/uptime/${checkId}`, { method: 'DELETE' });
+}
+
+export async function fetchServersList(): Promise<ServersListResponse> {
+  return request<ServersListResponse>('/api/v1/servers?per_page=100');
+}
+
+export async function fetchAlertDelivery(): Promise<AlertDeliveryResponse> {
+  return request<AlertDeliveryResponse>('/api/v1/monitoring/alert-delivery');
+}
+
+export async function updateAlertDelivery(
+  body: Record<string, unknown>,
+): Promise<AlertDeliveryResponse> {
+  return request('/api/v1/monitoring/alert-delivery', {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function fetchOnCall(): Promise<OnCallResponse> {
+  return request<OnCallResponse>('/api/v1/monitoring/on-call');
+}
+
+export async function updateOnCall(body: Record<string, unknown>): Promise<OnCallResponse> {
+  return request('/api/v1/monitoring/on-call', {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
 }
 
 export async function fetchRecentAlerts(limit = 20): Promise<RecentAlertsResponse> {

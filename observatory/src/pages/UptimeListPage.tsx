@@ -28,20 +28,43 @@ export function UptimeListPage() {
   );
   usePageToolbar(toolbar);
 
+  const openIncidents = data?.checks.filter((c) => c.open_incident).length ?? 0;
+  const downCount = data?.checks.filter((c) => c.latest?.status === 'down' || c.open_incident).length ?? 0;
+
   return (
     <div className="page fade-in">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display m-0 text-xl font-semibold text-slate-50">Uptime</h1>
-          <p className="mt-1 text-sm text-slate-500">HTTP and TCP checks for this workspace</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {data
+              ? `${data.checks.length} check${data.checks.length === 1 ? '' : 's'}${
+                  openIncidents ? ` · ${openIncidents} open incident${openIncidents === 1 ? '' : 's'}` : ''
+                }`
+              : 'HTTP and TCP checks for this workspace'}
+          </p>
         </div>
-        <Link
-          to="/uptime/incidents"
-          className="text-xs font-medium text-sky-400 no-underline hover:text-sky-300 hover:no-underline"
-        >
-          Incidents →
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/uptime/incidents"
+            className="text-xs font-medium text-sky-400 no-underline hover:text-sky-300 hover:no-underline"
+          >
+            Incidents →
+          </Link>
+          <Link to="/uptime/new" className="btn-primary text-xs">
+            New check
+          </Link>
+        </div>
       </div>
+
+      {downCount > 0 ? (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          {downCount} check{downCount === 1 ? '' : 's'} currently down or in incident.
+          <Link to="/uptime/incidents?status=open" className="ml-2 text-sky-300 hover:text-sky-200">
+            View open incidents
+          </Link>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{(error as Error).message}</div>
@@ -97,10 +120,13 @@ export function UptimeListPage() {
       ) : null}
 
       {data && !data.checks.length ? (
-        <DashboardPanel title="No checks" subtitle="Create uptime checks in the main dashboard">
-          <p className="m-0 text-sm text-slate-400">
-            Observatory is read-only. Add HTTP/TCP checks under Monitoring → Uptime in sshship.
+        <DashboardPanel title="No checks yet" subtitle="Create your first HTTP or TCP probe">
+          <p className="m-0 mb-4 text-sm text-slate-400">
+            Track public endpoints and server ports from Observatory — no need to leave for the dashboard.
           </p>
+          <Link to="/uptime/new" className="btn-primary inline-flex text-xs">
+            New check
+          </Link>
         </DashboardPanel>
       ) : null}
     </div>

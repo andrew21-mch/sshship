@@ -7,6 +7,7 @@ use App\Models\UptimeCheck;
 use App\Models\UptimeCheckResult;
 use App\Models\UptimeIncident;
 use App\Services\Uptime\UptimeCheckHistory;
+use App\Services\Uptime\UptimeCheckWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,6 +15,7 @@ class MonitoringUptimeController extends Controller
 {
     public function __construct(
         private readonly UptimeCheckHistory $history,
+        private readonly UptimeCheckWriter $writer,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -104,6 +106,9 @@ class MonitoringUptimeController extends Controller
                 'expected_status' => $check->expected_status,
                 'interval_seconds' => (int) $check->interval_seconds,
                 'timeout_seconds' => (int) $check->timeout_seconds,
+                'failure_threshold' => (int) $check->failure_threshold,
+                'recovery_threshold' => (int) $check->recovery_threshold,
+                'server_id' => $check->server_id,
                 'server' => $check->server ? [
                     'id' => $check->server->id,
                     'name' => $check->server->name,
@@ -191,6 +196,74 @@ class MonitoringUptimeController extends Controller
             ->all();
 
         return response()->json(['incidents' => $incidents]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $access = $this->teamAccess($request);
+        abort_unless($access->canManageActiveWorkspace(), 403);
+
+        $check = $this->writer->create($request, $access);
+
+        return response()->json([
+            'check' => $this->summary($check->load(['server:id,name,host,port', 'openIncident'])),
+            'status' => 'Uptime check created.',
+        ], 201);
+    }
+
+    public function update(Request $request, UptimeCheck $check): JsonResponse
+    {
+        $this->authorizeWorkspaceResourceManage($request, $check);
+        $check = $this->writer->update($request, $this->teamAccess($request), $check);
+
+        return response()->json([
+            'check' => $this->summary($check->load(['server:id,name,host,port', 'openIncident'])),
+            'status' => 'Uptime check updated.',
+        ]);
+    }
+
+    public function destroy(Request $request, UptimeCheck $check): JsonResponse
+    {
+        $this->authorizeWorkspaceResourceManage($request, $check);
+        $name = $check->name;
+        $check->delete();
+
+        return response()->json([
+            'ok' => true,
+            'status' => "Uptime check “{$name}” deleted.",
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function summary(UptimeCheck $check): array
+    {
+        return [
+            'id' => $check->id,
+            'name' => $check->name,
+            'type' => $check->type,
+            'enabled' => (bool) $check->enabled,
+            'target' => $this->targetLabel($check),
+            'url' => $check->url,
+            'host' => $check->host,
+            'port' => $check->port,
+            'expected_status' => $check->expected_status,
+            'interval_seconds' => (int) $check->interval_seconds,
+            'timeout_seconds' => (int) $check->timeout_seconds,
+            'failure_threshold' => (int) $check->failure_threshold,
+            'recovery_threshold' => (int) $check->recovery_threshold,
+            'server_id' => $check->server_id,
+            'server' => $check->server ? [
+                'id' => $check->server->id,
+                'name' => $check->server->name,
+                'host' => $check->server->host,
+                'port' => $check->server->port,
+            ] : null,
+            'open_incident' => $check->openIncident ? [
+                'started_at' => $check->openIncident->started_at?->toIso8601String(),
+            ] : null,
+        ];
     }
 
     private function targetLabel(UptimeCheck $check): string

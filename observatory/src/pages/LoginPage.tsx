@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { isTwoFactorChallenge, startSso } from '../api/client';
+import sshshipMark from '../assets/sshship-mark.svg';
 import { useAuth } from '../context/AuthContext';
 
 function dashboardUrl(): string {
@@ -94,13 +95,21 @@ export function LoginPage() {
     <div className="hero-atmosphere relative flex min-h-full items-center justify-center p-6">
       <div className="pointer-events-none absolute inset-0 blue-sprinkle opacity-40" aria-hidden="true" />
       <div className="panel fade-in relative w-full max-w-md">
-        <h1 className="font-display m-0 text-2xl font-semibold text-slate-50">Observatory</h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <div className="flex items-center gap-3">
+          <img src={sshshipMark} alt="sshship" className="h-10 w-10 rounded-xl shadow-sm ring-1 ring-emerald-500/25" />
+          <div>
+            <h1 className="font-display m-0 text-2xl font-semibold tracking-tight text-slate-50">Observatory</h1>
+            <p className="m-0 text-xs text-slate-500">
+              sshship<span className="text-emerald-400/90">.cloud</span>
+            </p>
+          </div>
+        </div>
+        <p className="mt-3 text-sm text-slate-400">
           {needsOtp
             ? 'Enter the 6-digit code from your authenticator app, or a recovery code.'
             : mode === 'sso'
               ? 'Continue with your workspace identity provider.'
-              : 'Sign in with your StackPilot email and password.'}
+              : 'Live metrics, uptime, and fleet health.'}
         </p>
 
         {message ? (

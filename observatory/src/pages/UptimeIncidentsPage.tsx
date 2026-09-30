@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fetchUptimeIncidents } from '../api/client';
 import { DashboardPanel } from '../components/DashboardPanel';
 import { RefreshControl } from '../components/RefreshControl';
@@ -32,8 +32,25 @@ function formatWhen(iso: string | null): string {
 }
 
 export function UptimeIncidentsPage() {
-  const [status, setStatus] = useState<StatusFilter>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFromQs = searchParams.get('status');
+  const initial: StatusFilter =
+    statusFromQs === 'open' || statusFromQs === 'resolved' || statusFromQs === 'all' ? statusFromQs : 'all';
+  const [status, setStatus] = useState<StatusFilter>(initial);
   const { refreshMs, refreshSec, setRefreshSec } = useRefreshInterval();
+
+  useEffect(() => {
+    if (status === 'all') {
+      if (searchParams.has('status')) {
+        searchParams.delete('status');
+        setSearchParams(searchParams, { replace: true });
+      }
+      return;
+    }
+    if (searchParams.get('status') !== status) {
+      setSearchParams({ status }, { replace: true });
+    }
+  }, [status, searchParams, setSearchParams]);
 
   const { data, error, isLoading } = useQuery({
     queryKey: ['uptime-incidents', status],
@@ -68,13 +85,18 @@ export function UptimeIncidentsPage() {
   usePageToolbar(toolbar);
 
   const incidents = data?.incidents ?? [];
+  const openCount = incidents.filter((i) => i.status === 'open').length;
 
   return (
     <div className="page fade-in">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display m-0 text-xl font-semibold text-slate-50">Incidents</h1>
-          <p className="mt-1 text-sm text-slate-500">Open and resolved uptime incidents with duration</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {status === 'open' && openCount
+              ? `${openCount} open right now`
+              : 'Open and resolved uptime incidents with duration'}
+          </p>
         </div>
         <Link to="/uptime" className="text-xs font-medium text-sky-400 no-underline hover:text-sky-300 hover:no-underline">
           ← Checks
@@ -97,7 +119,9 @@ export function UptimeIncidentsPage() {
 
       {!isLoading && incidents.length === 0 ? (
         <DashboardPanel title="Incidents" accent="neutral">
-          <p className="m-0 text-sm text-slate-500">No incidents in this filter.</p>
+          <p className="m-0 text-sm text-slate-500">
+            {status === 'open' ? 'No open incidents — all clear.' : 'No incidents in this filter.'}
+          </p>
         </DashboardPanel>
       ) : null}
 
@@ -116,7 +140,10 @@ export function UptimeIncidentsPage() {
               </thead>
               <tbody>
                 {incidents.map((inc) => (
-                  <tr key={inc.id} className="border-b border-slate-800/60">
+                  <tr
+                    key={inc.id}
+                    className={`border-b border-slate-800/60 ${inc.status === 'open' ? 'bg-red-500/[0.03]' : ''}`}
+                  >
                     <td className="px-3 py-2">
                       {inc.check ? (
                         <Link

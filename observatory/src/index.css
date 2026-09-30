@@ -119,26 +119,99 @@
   }
 
   .card-hover {
-    @apply transition-[transform,box-shadow,border-color] duration-[200ms] ease-out;
+    @apply transition-[transform,box-shadow,border-color] duration-[220ms] ease-out;
   }
   .card-hover:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 16px 48px -12px rgba(0, 0, 0, 0.75);
-    border-color: rgba(56, 189, 248, 0.15);
+    transform: translateY(-2px);
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(56, 189, 248, 0.08);
+    border-color: rgba(56, 189, 248, 0.22);
   }
 
   .fade-in {
-    animation: fadeIn 0.35s ease;
+    animation: fadeIn 0.4s ease both;
+  }
+
+  .server-card {
+    animation: cardRise 0.45s ease both;
+  }
+
+  .fleet-strip .fleet-tile {
+    animation: cardRise 0.4s ease both;
+  }
+
+  .fleet-tile {
+    @apply relative overflow-hidden rounded-xl border border-[#2a2d33] bg-[#111214]/90 p-4;
+  }
+  .fleet-tile::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(34, 211, 238, 0.7), rgba(56, 189, 248, 0.2), transparent);
+  }
+  .fleet-label {
+    @apply m-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500;
+  }
+  .fleet-value {
+    @apply m-0 mt-2 text-3xl font-semibold tracking-tight text-slate-50;
+  }
+  .fleet-unit {
+    @apply ml-1.5 text-sm font-medium text-slate-500;
+  }
+
+  .status-pill {
+    @apply inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide;
+  }
+  .status-pill-ok {
+    @apply border-emerald-500/25 bg-emerald-500/10 text-emerald-300;
+  }
+  .status-pill-warn {
+    @apply border-amber-500/25 bg-amber-500/10 text-amber-300;
+  }
+  .status-pill-crit {
+    @apply border-red-500/30 bg-red-500/10 text-red-300;
+  }
+  .status-pill-muted {
+    @apply border-[#2a2d33] bg-[#0b0c0e] text-slate-500;
+  }
+
+  .nav-rail {
+    background:
+      linear-gradient(180deg, rgba(17, 18, 20, 0.98), rgba(11, 12, 14, 0.96)),
+      radial-gradient(ellipse 80% 40% at 0% 0%, rgba(56, 189, 248, 0.08), transparent 60%);
   }
 
   @keyframes fadeIn {
     from {
       opacity: 0;
-      transform: translateY(4px);
+      transform: translateY(6px);
     }
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+
+  @keyframes cardRise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fade-in,
+    .server-card,
+    .fleet-strip .fleet-tile {
+      animation: none;
+    }
+    .card-hover:hover {
+      transform: none;
     }
   }
 

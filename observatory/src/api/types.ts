@@ -155,6 +155,21 @@ export interface UptimeCheckSummary {
   open_incident: { started_at: string } | null;
 }
 
+export interface UptimeCheckWriteBody {
+  name: string;
+  type: 'http' | 'tcp';
+  enabled?: boolean;
+  server_id?: number | null;
+  url?: string | null;
+  expected_status?: number | null;
+  host?: string | null;
+  port?: number | null;
+  interval_seconds?: number;
+  timeout_seconds?: number;
+  failure_threshold?: number;
+  recovery_threshold?: number;
+}
+
 export interface UptimeListResponse {
   checks: UptimeCheckSummary[];
 }
@@ -166,6 +181,9 @@ export interface UptimeDetailResponse {
     port: number | null;
     expected_status: number | null;
     timeout_seconds: number;
+    failure_threshold?: number;
+    recovery_threshold?: number;
+    server_id?: number | null;
     project: { id: number; name: string } | null;
     open_incident: { started_at: string; last_error_message: string | null } | null;
   };
@@ -178,6 +196,59 @@ export interface UptimeDetailResponse {
     error_message: string | null;
     checked_at: string;
   }[];
+}
+
+export interface AlertDeliverySettings {
+  alert_email: string | null;
+  infra_email_enabled: boolean;
+  infra_email_digest_minutes: number;
+  unreachable_alert_cooldown_minutes: number;
+  alert_channel_email: boolean;
+  alert_channel_slack: boolean;
+  alert_channel_discord: boolean;
+  has_slack_webhook: boolean;
+  has_discord_webhook: boolean;
+  alert_slack_webhook: string | null;
+  alert_discord_webhook: string | null;
+}
+
+export interface AlertDeliveryResponse {
+  delivery: AlertDeliverySettings;
+  status?: string;
+}
+
+export interface OnCallMember {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface OnCallSettings {
+  enabled: boolean;
+  primary_user_id: number | null;
+  backup_user_id: number | null;
+  timezone: string;
+  escalation_minutes: number;
+  notify_channels: Array<'email' | 'slack' | 'discord'>;
+}
+
+export interface OnCallResponse {
+  on_call: OnCallSettings | null;
+  members: OnCallMember[];
+  requires_team?: boolean;
+  message?: string;
+  status?: string;
+}
+
+export interface ServerListItem {
+  id: number;
+  name: string;
+  host: string;
+  port: number;
+}
+
+export interface ServersListResponse {
+  data: ServerListItem[];
 }
 
 export interface MonitoringAlert {

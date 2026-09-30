@@ -150,6 +150,36 @@ class TeamAccess
         ], true);
     }
 
+    /** Active team for the session, or abort when personal / missing. */
+    public function activeTeamOrFail(): Team
+    {
+        $teamId = $this->user->current_team_id;
+        abort_unless($teamId, 422, 'Select a team workspace to manage on-call.');
+
+        $team = Team::query()->find($teamId);
+        abort_unless($team && $this->roleIn($team) !== null, 403);
+
+        return $team;
+    }
+
+    /**
+     * Accepted members of the active team (for pickers).
+     *
+     * @return Builder<\App\Models\User>
+     */
+    public function teamMembers(): Builder
+    {
+        $team = $this->activeTeamOrFail();
+        $userIds = TeamMember::query()
+            ->where('team_id', $team->id)
+            ->whereNotNull('accepted_at')
+            ->pluck('user_id');
+
+        return User::query()
+            ->whereIn('id', $userIds)
+            ->orderBy('name');
+    }
+
     public function isViewerOnlyOnServer(Server $server): bool
     {
         return $this->roleForServer($server) === TeamMember::ROLE_VIEWER;
