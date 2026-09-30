@@ -75,10 +75,9 @@ export function AccountPage() {
       <div className="panel">
         <p className="panel-title">Alert sounds</p>
         <p className="m-0 mb-3 text-xs text-slate-500">
-        With Sound on and this tab open, Observatory checks for new unread alerts and open incidents about every 5
-        seconds (slower in the background). Click once on the page so the browser allows audio. Not a push/websocket
-        feed — close the tab and you will not hear chimes.
-      </p>
+          Keep this tab open. Turn Sound on (or click Unlock sound) — you should hear a short test chime. New unread
+          alerts and open incidents then chime within a few seconds. Browsers block sound until you click.
+        </p>
         <AlertSoundToggle />
       </div>
 
