@@ -15,24 +15,36 @@ function formatWhen(iso: string): string {
   return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-function matchesServer(alert: MonitoringAlert, serverId: number | null): boolean {
-  if (serverId == null) return true;
-  const link = alert.link ?? '';
-  return (
-    link.endsWith(`/servers/${serverId}`) ||
-    link.includes(`/servers/${serverId}/`) ||
-    link.includes(`/servers/${serverId}?`) ||
-    link.includes(`/servers/${serverId}#`)
-  );
-}
-
 interface Props {
   serverId?: number | null;
+  serverPublicId?: string | null;
   limit?: number;
   compact?: boolean;
 }
 
-export function AlertsPanel({ serverId = null, limit = 12, compact = false }: Props) {
+function matchesServer(
+  alert: MonitoringAlert,
+  serverId: number | null,
+  serverPublicId: string | null,
+): boolean {
+  if (serverId == null && !serverPublicId) return true;
+  const link = alert.link ?? '';
+  const needles = [
+    serverPublicId ? `/servers/${serverPublicId}` : null,
+    serverId != null ? `/servers/${serverId}` : null,
+  ].filter(Boolean) as string[];
+  return needles.some(
+    (n) =>
+      link.endsWith(n) || link.includes(`${n}/`) || link.includes(`${n}?`) || link.includes(`${n}#`),
+  );
+}
+
+export function AlertsPanel({
+  serverId = null,
+  serverPublicId = null,
+  limit = 12,
+  compact = false,
+}: Props) {
   const qc = useQueryClient();
   const { data, isLoading, error } = useQuery({
     queryKey: ['alerts', 'recent', limit],
@@ -54,13 +66,13 @@ export function AlertsPanel({ serverId = null, limit = 12, compact = false }: Pr
     },
   });
 
-  const alerts = (data?.alerts ?? []).filter((a) => matchesServer(a, serverId ?? null));
+  const alerts = (data?.alerts ?? []).filter((a) => matchesServer(a, serverId ?? null, serverPublicId ?? null));
   const unread = alerts.filter((a) => !a.read_at).length;
 
   return (
     <DashboardPanel
       title="Recent alerts"
-      subtitle={serverId ? `Server #${serverId}` : 'Monitoring & critical'}
+      subtitle={serverPublicId || serverId ? 'This server' : 'Monitoring & critical'}
       accent="disk"
       actions={
         unread > 0 ? (

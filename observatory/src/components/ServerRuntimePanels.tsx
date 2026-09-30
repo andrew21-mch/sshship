@@ -235,28 +235,28 @@ function RuntimeTables({
 }
 
 interface Props {
-  serverId: number;
+  serverRef: string;
   refreshMs: number | false;
 }
 
-export function ServerRuntimePanels({ serverId, refreshMs }: Props) {
+export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
   const [peek, setPeek] = useState<PeekTarget>(null);
 
   const runtime = useQuery({
-    queryKey: ['runtime', serverId],
-    queryFn: () => fetchServerRuntime(serverId),
-    enabled: serverId > 0,
+    queryKey: ['runtime', serverRef],
+    queryFn: () => fetchServerRuntime(serverRef),
+    enabled: Boolean(serverRef),
     refetchInterval: refreshMs,
   });
 
   const logsQuery = useQuery({
-    queryKey: ['runtime-logs', serverId, peek?.kind, peek?.name],
+    queryKey: ['runtime-logs', serverRef, peek?.kind, peek?.name],
     queryFn: async () => {
       if (!peek) throw new Error('No target');
-      if (peek.kind === 'docker') return fetchDockerLogs(serverId, peek.name);
-      return fetchPm2Logs(serverId, peek.name);
+      if (peek.kind === 'docker') return fetchDockerLogs(serverRef, peek.name);
+      return fetchPm2Logs(serverRef, peek.name);
     },
-    enabled: Boolean(peek && serverId > 0),
+    enabled: Boolean(peek && serverRef),
     staleTime: 10_000,
     retry: false,
   });

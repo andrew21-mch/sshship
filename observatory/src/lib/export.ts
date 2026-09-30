@@ -2,7 +2,7 @@ import type { MetricPoint, MetricRange } from '../api/types';
 
 export function downloadMetricsCsv(
   points: MetricPoint[],
-  opts: { serverId: number; range: MetricRange; filename?: string },
+  opts: { serverRef: string | number; range: MetricRange; filename?: string },
 ): void {
   const header = [
     'ts',
@@ -40,7 +40,7 @@ export function downloadMetricsCsv(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = opts.filename ?? `server-${opts.serverId}-metrics-${opts.range}.csv`;
+  a.download = opts.filename ?? `server-${opts.serverRef}-metrics-${opts.range}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }

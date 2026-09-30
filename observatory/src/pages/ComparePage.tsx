@@ -16,51 +16,49 @@ function parseRange(raw: string | null): MetricRange | null {
   return RANGES.includes(raw as MetricRange) ? (raw as MetricRange) : null;
 }
 
+function serverKey(s: { id: number; public_id: string }): string {
+  return s.public_id || String(s.id);
+}
+
 export function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [range, setRange] = useState<MetricRange>(parseRange(searchParams.get('range')) ?? '24h');
   const overview = useQuery({ queryKey: ['overview'], queryFn: fetchOverview });
   const servers = overview.data?.servers ?? [];
 
-  const [leftId, setLeftId] = useState<number | ''>(() => {
-    const n = Number(searchParams.get('left'));
-    return Number.isFinite(n) && n > 0 ? n : '';
-  });
-  const [rightId, setRightId] = useState<number | ''>(() => {
-    const n = Number(searchParams.get('right'));
-    return Number.isFinite(n) && n > 0 ? n : '';
-  });
+  const [leftRef, setLeftRef] = useState(() => searchParams.get('left') ?? '');
+  const [rightRef, setRightRef] = useState(() => searchParams.get('right') ?? '');
 
-  const effectiveLeft = leftId === '' && servers[0] ? servers[0].id : leftId;
-  const effectiveRight = rightId === '' && servers[1] ? servers[1].id : rightId;
+  const effectiveLeft = leftRef || (servers[0] ? serverKey(servers[0]) : '');
+  const effectiveRight = rightRef || (servers[1] ? serverKey(servers[1]) : '');
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
     next.set('range', range);
-    if (typeof effectiveLeft === 'number') next.set('left', String(effectiveLeft));
-    if (typeof effectiveRight === 'number') next.set('right', String(effectiveRight));
+    if (effectiveLeft) next.set('left', effectiveLeft);
+    if (effectiveRight) next.set('right', effectiveRight);
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, effectiveLeft, effectiveRight]);
 
   const left = useQuery({
     queryKey: ['metrics', effectiveLeft, range],
-    queryFn: () => fetchServerMetrics(Number(effectiveLeft), range),
-    enabled: typeof effectiveLeft === 'number' && effectiveLeft > 0,
+    queryFn: () => fetchServerMetrics(effectiveLeft, range),
+    enabled: Boolean(effectiveLeft),
   });
 
   const right = useQuery({
     queryKey: ['metrics', effectiveRight, range],
-    queryFn: () => fetchServerMetrics(Number(effectiveRight), range),
-    enabled: typeof effectiveRight === 'number' && effectiveRight > 0,
+    queryFn: () => fetchServerMetrics(effectiveRight, range),
+    enabled: Boolean(effectiveRight),
   });
 
   const leftName = useMemo(
-    () => servers.find((s) => s.id === effectiveLeft)?.name ?? 'Server A',
+    () => servers.find((s) => serverKey(s) === effectiveLeft)?.name ?? 'Server A',
     [servers, effectiveLeft],
   );
   const rightName = useMemo(
-    () => servers.find((s) => s.id === effectiveRight)?.name ?? 'Server B',
+    () => servers.find((s) => serverKey(s) === effectiveRight)?.name ?? 'Server B',
     [servers, effectiveRight],
   );
 
@@ -86,11 +84,11 @@ export function ComparePage() {
             <select
               id="left"
               className="field"
-              value={effectiveLeft === '' ? '' : String(effectiveLeft)}
-              onChange={(e) => setLeftId(Number(e.target.value))}
+              value={effectiveLeft}
+              onChange={(e) => setLeftRef(e.target.value)}
             >
               {servers.map((s) => (
-                <option key={s.id} value={s.id}>
+                <option key={s.id} value={serverKey(s)}>
                   {s.name}
                 </option>
               ))}
@@ -103,11 +101,11 @@ export function ComparePage() {
             <select
               id="right"
               className="field"
-              value={effectiveRight === '' ? '' : String(effectiveRight)}
-              onChange={(e) => setRightId(Number(e.target.value))}
+              value={effectiveRight}
+              onChange={(e) => setRightRef(e.target.value)}
             >
               {servers.map((s) => (
-                <option key={s.id} value={s.id}>
+                <option key={s.id} value={serverKey(s)}>
                   {s.name}
                 </option>
               ))}

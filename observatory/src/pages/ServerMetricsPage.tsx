@@ -17,7 +17,7 @@ import { VariablesBar } from '../components/VariablesBar';
 import { usePageToolbar } from '../context/ToolbarContext';
 import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
 import { downloadMetricsCsv } from '../lib/export';
-import { rememberLastServerId } from '../lib/lastServer';
+import { rememberLastServer } from '../lib/lastServer';
 
 const RANGES: MetricRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -42,16 +42,16 @@ function parseRange(raw: string | null): MetricRange | null {
 }
 
 export function ServerMetricsPage() {
-  const { serverId } = useParams();
-  const id = Number(serverId);
+  const { serverId: serverParam } = useParams();
+  const serverRef = (serverParam ?? '').trim();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialRange = parseRange(searchParams.get('range')) ?? '1h';
   const [range, setRange] = useState<MetricRange>(initialRange);
   const { refreshMs, refreshSec, setRefreshSec } = useRefreshInterval();
 
   useEffect(() => {
-    if (Number.isFinite(id) && id > 0) rememberLastServerId(id);
-  }, [id]);
+    if (serverRef) rememberLastServer(serverRef);
+  }, [serverRef]);
 
   useEffect(() => {
     const fromUrl = parseRange(searchParams.get('range'));
@@ -95,22 +95,25 @@ export function ServerMetricsPage() {
     queryFn: fetchOverview,
   });
 
-  const server = overview.data?.servers.find((s) => s.id === id);
+  const server = overview.data?.servers.find(
+    (s) => s.public_id === serverRef || String(s.id) === serverRef,
+  );
 
   const liveRange = range === '1h' || range === '6h';
+  const canFetch = Boolean(serverRef);
 
   const metrics = useQuery({
-    queryKey: ['metrics', id, range],
-    queryFn: () => fetchServerMetrics(id, range),
-    enabled: Number.isFinite(id) && id > 0,
+    queryKey: ['metrics', serverRef, range],
+    queryFn: () => fetchServerMetrics(serverRef, range),
+    enabled: canFetch,
     refetchInterval: liveRange ? refreshMs : false,
     placeholderData: (prev) => prev,
   });
 
   const annotations = useQuery({
-    queryKey: ['annotations', id, range],
-    queryFn: () => fetchServerAnnotations(id, range),
-    enabled: Number.isFinite(id) && id > 0,
+    queryKey: ['annotations', serverRef, range],
+    queryFn: () => fetchServerAnnotations(serverRef, range),
+    enabled: canFetch,
     staleTime: 30_000,
     refetchInterval: liveRange ? (typeof refreshMs === 'number' ? Math.max(refreshMs, 60_000) : 60_000) : false,
   });
@@ -123,11 +126,12 @@ export function ServerMetricsPage() {
   const chartAnnotations = annotations.data?.annotations ?? [];
   const pointCount = metrics.data?.points.length ?? 0;
   const rangeFetching = metrics.isFetching && !metrics.isLoading;
+  const csvRef = server?.public_id || serverRef;
 
   const toolbar = useMemo(
     () => (
       <VariablesBar
-        serverId={id}
+        serverRef={serverRef}
         showServerPicker
         range={range}
         onRangeChange={onRangeChange}
@@ -139,7 +143,7 @@ export function ServerMetricsPage() {
             <button
               type="button"
               className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-[#15171a] hover:text-sky-300"
-              onClick={() => downloadMetricsCsv(metrics.data!.points, { serverId: id, range })}
+              onClick={() => downloadMetricsCsv(metrics.data!.points, { serverRef: csvRef, range })}
             >
               CSV
             </button>
@@ -147,12 +151,16 @@ export function ServerMetricsPage() {
         }
       />
     ),
-    [id, range, refreshSec, liveRange, pointCount, metrics.data, onRangeChange, onRefreshChange],
+    [serverRef, csvRef, range, refreshSec, liveRange, pointCount, metrics.data, onRangeChange, onRefreshChange],
   );
   usePageToolbar(toolbar);
 
-  if (!Number.isFinite(id) || id <= 0) {
-    return <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">Invalid server id.</div>;
+  if (!serverRef) {
+    return (
+      <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        Invalid server.
+      </div>
+    );
   }
 
   const loadVal = latest ? parseLoad(latest.load) : null;
@@ -170,9 +178,9 @@ export function ServerMetricsPage() {
             Servers
           </Link>
           <span className="mx-1.5 text-slate-700">/</span>
-          <span className="text-slate-400">{server?.name ?? `#${id}`}</span>
+          <span className="text-slate-400">{server?.name ?? 'Server'}</span>
         </p>
-        <h1 className="font-display m-0 text-xl font-semibold text-slate-50">{server?.name ?? `Server #${id}`}</h1>
+        <h1 className="font-display m-0 text-xl font-semibold text-slate-50">{server?.name ?? 'Server'}</h1>
         {server ? (
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
             <span className="font-mono text-xs text-slate-600">
@@ -200,7 +208,7 @@ export function ServerMetricsPage() {
               <button
                 type="button"
                 className="self-end rounded-lg border border-[#2a2d33] px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-sky-500/40 hover:text-sky-300"
-                onClick={() => downloadMetricsCsv(metrics.data!.points, { serverId: id, range })}
+                onClick={() => downloadMetricsCsv(metrics.data!.points, { serverRef: csvRef, range })}
               >
                 Export CSV
               </button>
@@ -290,9 +298,13 @@ export function ServerMetricsPage() {
         </div>
       ) : null}
 
-      <AlertsPanel serverId={id} compact />
+      <AlertsPanel
+        serverPublicId={server?.public_id ?? null}
+        serverId={server?.id ?? null}
+        compact
+      />
 
-      <FilesystemPanel serverId={id} refreshMs={liveRange ? refreshMs : false} />
+      <FilesystemPanel serverRef={serverRef} refreshMs={liveRange ? refreshMs : false} />
 
       {annotations.isFetched && chartAnnotations.length === 0 && pointCount > 0 ? (
         <p className="m-0 text-xs text-slate-600">
@@ -327,7 +339,7 @@ export function ServerMetricsPage() {
         />
       </div>
 
-      <ServerRuntimePanels serverId={id} refreshMs={liveRange ? refreshMs : false} />
+      <ServerRuntimePanels serverRef={serverRef} refreshMs={liveRange ? refreshMs : false} />
     </div>
   );
 }

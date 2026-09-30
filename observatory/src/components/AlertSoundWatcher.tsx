@@ -10,28 +10,46 @@ import {
   unlockAlertAudio,
 } from '../lib/alertSound';
 
+function useDocumentVisible(): boolean {
+  const [visible, setVisible] = useState(
+    typeof document === 'undefined' ? true : document.visibilityState === 'visible',
+  );
+  useEffect(() => {
+    const onVis = () => setVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  return visible;
+}
+
 /**
- * Background watcher: polls alerts + open incidents and plays a chime on new edges.
- * Mount once inside the authenticated shell.
+ * Polls alerts + open incidents and chimes on new edges.
+ * Not websocket-realtime — ~5s while the tab is focused, slower in background.
+ * Keep Observatory open (Sound on) to hear alerts.
  */
 export function AlertSoundWatcher() {
   const { user } = useAuth();
   const enabled = Boolean(user);
+  const visible = useDocumentVisible();
+  const alertMs = visible ? 5_000 : 30_000;
+  const incidentMs = visible ? 8_000 : 45_000;
 
   const alerts = useQuery({
     queryKey: ['alerts', 'sound-watch'],
     queryFn: () => fetchRecentAlerts(30),
     enabled,
-    refetchInterval: 20_000,
-    staleTime: 10_000,
+    refetchInterval: alertMs,
+    staleTime: 2_000,
+    refetchIntervalInBackground: true,
   });
 
   const incidents = useQuery({
     queryKey: ['uptime-incidents', 'sound-watch', 'open'],
     queryFn: () => fetchUptimeIncidents('open', 40),
     enabled,
-    refetchInterval: 30_000,
-    staleTime: 15_000,
+    refetchInterval: incidentMs,
+    staleTime: 3_000,
+    refetchIntervalInBackground: true,
   });
 
   useEffect(() => {
@@ -74,7 +92,7 @@ export function AlertSoundToggle({ className = '' }: { className?: string }) {
       type="button"
       className={`inline-flex items-center gap-1.5 rounded-md border border-[#2a2d33] bg-[#0b0c0e]/80 px-2 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:border-slate-600 hover:text-slate-200 ${className}`}
       onClick={toggle}
-      title={on ? 'Mute alert sounds' : 'Enable alert sounds'}
+      title={on ? 'Mute alert sounds' : 'Enable alert sounds (polls every ~5s while this tab is open)'}
       aria-pressed={on}
     >
       {on ? (

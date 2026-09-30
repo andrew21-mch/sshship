@@ -403,8 +403,11 @@ export interface DashboardConfig {
   range?: MetricRange;
   refresh_sec?: number;
   server_id?: number;
+  server_public_id?: string;
   left_id?: number;
   right_id?: number;
+  left_public_id?: string;
+  right_public_id?: string;
   prefer_last?: boolean;
 }
 

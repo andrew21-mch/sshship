@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
-use App\Models\InAppNotification;
+use App\Models\OnCallEscalation;
 use App\Models\Project;
 use App\Services\AlertEmailDigest;
+use App\Services\OnCall\OnCallAlertRouter;
+use App\Services\OnCall\OnCallResolver;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -96,32 +98,52 @@ class CheckProjectHealth extends Command
         $plain = trim(str_replace(['**', '`'], '', $body));
         $link = url("/projects/{$project->id}");
         $serverLabel = $project->server?->name ?: $project->name;
+        $server = $project->server;
+        $teamId = $project->team_id ? (int) $project->team_id : null;
+        $prefix = $down ? '🚨 ' : '✅ ';
 
-        InAppNotification::notify(
-            $owner->id,
-            $down ? 'critical' : 'alert',
-            $title,
-            $plain,
-            $link
-        );
+        $router = app(OnCallAlertRouter::class);
+        if ($down) {
+            $router->deliverCritical(
+                $teamId,
+                $owner,
+                OnCallEscalation::SOURCE_PROJECT_HEALTH,
+                (int) $project->id,
+                $title,
+                $plain,
+                $link,
+                $prefix.$title,
+                $prefix.$title."\n".$plain,
+                "health.{$project->id}",
+                $server,
+                $digest,
+            );
+        } else {
+            $router->deliverRecovery(
+                $teamId,
+                $owner,
+                OnCallEscalation::SOURCE_PROJECT_HEALTH,
+                (int) $project->id,
+                $title,
+                $plain,
+                $link,
+                $prefix.$title,
+                $prefix.$title."\n".$plain,
+                "health.{$project->id}.recovery",
+                $server,
+                $digest,
+                $serverLabel,
+                'health',
+            );
+        }
 
         $channels = app(\App\Services\AlertChannels::class);
-        $server = $project->server;
-        if ($channels->wantsEmail($owner, $server)) {
-            if ($down) {
-                $digest->sendCritical($owner, '🚨 '.$title, $title, $plain, $link, $server);
-            } else {
-                $digest->queue($owner->id, (string) $channels->alertEmail($owner, $server), $serverLabel, 'health', [$plain]);
-            }
+        $assignee = app(OnCallResolver::class)->primary($teamId, $owner);
+        if (! $channels->wantsSlack($assignee, $server) && $project->notify_slack_url) {
+            $channels->postSlack($project->notify_slack_url, $prefix.$title."\n".$plain, "health.{$project->id}");
         }
-
-        $channels->notifyChat($owner, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, $server, "health.{$project->id}");
-
-        if (! $channels->wantsSlack($owner, $server) && $project->notify_slack_url) {
-            $channels->postSlack($project->notify_slack_url, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, "health.{$project->id}");
-        }
-        if (! $channels->wantsDiscord($owner, $server) && $project->notify_discord_url) {
-            $channels->postDiscord($project->notify_discord_url, ($down ? '🚨 ' : '✅ ').$title."\n".$plain, "health.{$project->id}");
+        if (! $channels->wantsDiscord($assignee, $server) && $project->notify_discord_url) {
+            $channels->postDiscord($project->notify_discord_url, $prefix.$title."\n".$plain, "health.{$project->id}");
         }
     }
 }

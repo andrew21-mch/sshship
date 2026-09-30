@@ -226,46 +226,49 @@ export async function fetchOverview(): Promise<OverviewResponse> {
   return request<OverviewResponse>('/api/v1/monitoring/overview');
 }
 
+/** Numeric id (legacy) or public_id (preferred). */
+export type ServerRef = string | number;
+
 export async function fetchServerMetrics(
-  serverId: number,
+  serverRef: ServerRef,
   range: MetricRange,
 ): Promise<TimeseriesResponse> {
   const qs = new URLSearchParams({ range });
-  return request<TimeseriesResponse>(`/api/v1/servers/${serverId}/metrics?${qs}`);
+  return request<TimeseriesResponse>(`/api/v1/servers/${serverRef}/metrics?${qs}`);
 }
 
-export async function fetchServerRuntime(serverId: number): Promise<ServerRuntimeResponse> {
-  return request<ServerRuntimeResponse>(`/api/v1/servers/${serverId}/runtime`);
+export async function fetchServerRuntime(serverRef: ServerRef): Promise<ServerRuntimeResponse> {
+  return request<ServerRuntimeResponse>(`/api/v1/servers/${serverRef}/runtime`);
 }
 
 export async function fetchServerAnnotations(
-  serverId: number,
+  serverRef: ServerRef,
   range: MetricRange,
 ): Promise<AnnotationsResponse> {
   const qs = new URLSearchParams({ range });
-  return request<AnnotationsResponse>(`/api/v1/servers/${serverId}/annotations?${qs}`);
+  return request<AnnotationsResponse>(`/api/v1/servers/${serverRef}/annotations?${qs}`);
 }
 
 export async function fetchDockerLogs(
-  serverId: number,
+  serverRef: ServerRef,
   container: string,
   lines = 150,
 ): Promise<RuntimeLogsResponse> {
   const qs = new URLSearchParams({ container, lines: String(lines) });
-  return request<RuntimeLogsResponse>(`/api/v1/servers/${serverId}/runtime/docker-logs?${qs}`);
+  return request<RuntimeLogsResponse>(`/api/v1/servers/${serverRef}/runtime/docker-logs?${qs}`);
 }
 
 export async function fetchPm2Logs(
-  serverId: number,
+  serverRef: ServerRef,
   process: string,
   lines = 150,
 ): Promise<RuntimeLogsResponse> {
   const qs = new URLSearchParams({ process, lines: String(lines) });
-  return request<RuntimeLogsResponse>(`/api/v1/servers/${serverId}/runtime/pm2-logs?${qs}`);
+  return request<RuntimeLogsResponse>(`/api/v1/servers/${serverRef}/runtime/pm2-logs?${qs}`);
 }
 
-export async function fetchServerFilesystems(serverId: number): Promise<FilesystemsResponse> {
-  return request<FilesystemsResponse>(`/api/v1/servers/${serverId}/filesystems`);
+export async function fetchServerFilesystems(serverRef: ServerRef): Promise<FilesystemsResponse> {
+  return request<FilesystemsResponse>(`/api/v1/servers/${serverRef}/filesystems`);
 }
 
 export async function fetchDashboards(): Promise<DashboardsResponse> {

@@ -27,16 +27,18 @@ export function TopBar() {
   const { density, toggleDensity } = useDensity();
   const toolbar = useToolbarSlot();
 
-  const serverMatch = /^\/servers\/(\d+)/.exec(location.pathname);
-  const serverId = serverMatch ? Number(serverMatch[1]) : null;
+  const serverMatch = /^\/servers\/([^/]+)/.exec(location.pathname);
+  const serverRef = serverMatch?.[1] ?? null;
 
   const overview = useQuery({
     queryKey: ['overview'],
     queryFn: fetchOverview,
-    enabled: serverId != null && Number.isFinite(serverId),
+    enabled: serverRef != null,
   });
 
-  const server = serverId ? overview.data?.servers.find((s) => s.id === serverId) : null;
+  const server = serverRef
+    ? overview.data?.servers.find((s) => s.public_id === serverRef || String(s.id) === serverRef)
+    : null;
 
   let breadcrumb: ReactNode;
   if (location.pathname === '/') {
@@ -108,14 +110,14 @@ export function TopBar() {
         <span className="font-medium text-slate-200">Account</span>
       </>
     );
-  } else if (serverId) {
+  } else if (serverRef) {
     breadcrumb = (
       <>
         <Link to="/" className="text-slate-600 transition-colors no-underline hover:text-slate-300 hover:no-underline">
           Overview
         </Link>
         <span className="text-slate-700">/</span>
-        <span className="font-medium text-slate-200">{server?.name ?? `Server #${serverId}`}</span>
+        <span className="font-medium text-slate-200">{server?.name ?? 'Server'}</span>
       </>
     );
   } else {

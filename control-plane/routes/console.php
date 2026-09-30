@@ -11,6 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('projects:health-check')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('uptime:check')->everyMinute()->withoutOverlapping(5);
 Schedule::command('servers:collect-metrics')->everyMinute()->withoutOverlapping(10);
+Schedule::command('on-call:escalate')->everyMinute()->withoutOverlapping(5);
 Schedule::command('logs:scan-alerts')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('servers:metrics-rollup')->hourly();
 Schedule::command('servers:prune-metrics')->hourly()->withoutOverlapping(30);

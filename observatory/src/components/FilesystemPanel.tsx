@@ -4,7 +4,7 @@ import { usageColor } from '../lib/colors';
 import { DashboardPanel } from './DashboardPanel';
 
 interface Props {
-  serverId: number;
+  serverRef: string;
   refreshMs: number | false;
 }
 
@@ -13,11 +13,11 @@ function formatGb(n: number | null | undefined): string {
   return n >= 100 ? `${Math.round(n)} GB` : `${n.toFixed(1)} GB`;
 }
 
-export function FilesystemPanel({ serverId, refreshMs }: Props) {
+export function FilesystemPanel({ serverRef, refreshMs }: Props) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['filesystems', serverId],
-    queryFn: () => fetchServerFilesystems(serverId),
-    enabled: serverId > 0,
+    queryKey: ['filesystems', serverRef],
+    queryFn: () => fetchServerFilesystems(serverRef),
+    enabled: Boolean(serverRef),
     refetchInterval: refreshMs,
     staleTime: 30_000,
   });

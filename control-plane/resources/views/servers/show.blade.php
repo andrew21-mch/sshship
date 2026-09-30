@@ -158,7 +158,7 @@
                         @endif
                     </p>
                 </div>
-                <a href="{{ route('observatory.handoff', ['next' => '/servers/'.$server->id.'?range=24h']) }}"
+                <a href="{{ route('observatory.handoff', ['next' => '/servers/'.$server->public_id.'?range=24h']) }}"
                    class="btn-primary shrink-0">
                     Open timeline →
                 </a>

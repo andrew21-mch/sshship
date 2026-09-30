@@ -3,11 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\AuditLog;
-use App\Models\InAppNotification;
+use App\Models\OnCallEscalation;
 use App\Models\UptimeCheck;
 use App\Models\UptimeCheckResult;
 use App\Models\UptimeIncident;
 use App\Services\AlertEmailDigest;
+use App\Services\OnCall\OnCallAlertRouter;
 use App\Services\Uptime\UptimeCheckRunner;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -178,20 +179,20 @@ class RunUptimeChecks extends Command
                 .($httpStatus ? "HTTP status: {$httpStatus}\n" : '')
                 .($error ? "Error: {$error}\n" : '')
                 .($latencyMs !== null ? "Latency: {$latencyMs}ms\n" : '');
-            $type = 'critical';
             $prefix = '🚨 ';
         } else {
             $title = "Recovered: {$check->name}";
             $body = "Uptime check **{$check->name}** is back up.\n\n"
                 ."Target: {$target}\n"
                 .($latencyMs !== null ? "Latency: {$latencyMs}ms\n" : '');
-            $type = 'alert';
             $prefix = '✅ ';
         }
 
         $plain = trim(str_replace(['**', '`'], '', $body));
         $link = url('/uptime');
         $serverLabel = $check->server?->name ?: $check->name;
+        $server = $check->server;
+        $teamId = $check->team_id ? (int) $check->team_id : null;
 
         AuditLog::record($down ? 'uptime.down' : 'uptime.recovered', $check, [
             'name' => $check->name,
@@ -202,29 +203,52 @@ class RunUptimeChecks extends Command
             'latency_ms' => $latencyMs,
         ], $owner);
 
-        InAppNotification::notify($owner->id, $type, $title, $plain, $link);
-
-        $channels = app(\App\Services\AlertChannels::class);
-        $server = $check->server;
-        if ($channels->wantsEmail($owner, $server)) {
-            if ($down) {
-                $digest->sendCritical($owner, $prefix.$title, $title, $plain, $link, $server);
-            } else {
-                $digest->queue($owner->id, (string) $channels->alertEmail($owner, $server), $serverLabel, 'uptime', [$plain]);
-            }
+        $router = app(OnCallAlertRouter::class);
+        if ($down) {
+            $router->deliverCritical(
+                $teamId,
+                $owner,
+                OnCallEscalation::SOURCE_UPTIME,
+                (int) $check->id,
+                $title,
+                $plain,
+                $link,
+                $prefix.$title,
+                "{$prefix}{$title}\n{$plain}",
+                "uptime.{$check->id}",
+                $server,
+                $digest,
+            );
+        } else {
+            $router->deliverRecovery(
+                $teamId,
+                $owner,
+                OnCallEscalation::SOURCE_UPTIME,
+                (int) $check->id,
+                $title,
+                $plain,
+                $link,
+                $prefix.$title,
+                "{$prefix}{$title}\n{$plain}",
+                "uptime.{$check->id}.recovery",
+                $server,
+                $digest,
+                $serverLabel,
+                'uptime',
+            );
         }
 
-        $channels->notifyChat($owner, "{$prefix}{$title}\n{$plain}", $server, "uptime.{$check->id}");
-
         // Legacy project webhooks when chat channels are off for this server/group
-        if (! $channels->wantsSlack($owner, $server)) {
+        $channels = app(\App\Services\AlertChannels::class);
+        $assignee = app(\App\Services\OnCall\OnCallResolver::class)->primary($teamId, $owner);
+        if (! $channels->wantsSlack($assignee, $server)) {
             $slackUrl = $check->project?->notify_slack_url
                 ?: $check->server?->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
             if (is_string($slackUrl) && $slackUrl !== '') {
                 $channels->postSlack($slackUrl, "{$prefix}{$title}\n{$plain}", "uptime.{$check->id}");
             }
         }
-        if (! $channels->wantsDiscord($owner, $server)) {
+        if (! $channels->wantsDiscord($assignee, $server)) {
             $discordUrl = $check->project?->notify_discord_url
                 ?: $check->server?->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
             if (is_string($discordUrl) && $discordUrl !== '') {

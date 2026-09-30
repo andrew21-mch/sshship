@@ -69,18 +69,18 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::put('monitoring/alert-delivery',                     [AlertDeliveryController::class, 'update']);
             Route::get('monitoring/on-call',                            [OnCallController::class, 'show']);
             Route::put('monitoring/on-call',                            [OnCallController::class, 'update']);
-            Route::get('servers/{server:id}/metrics',                [MonitoringController::class, 'serverMetrics']);
-            Route::get('servers/{server:id}/annotations',            [MonitoringController::class, 'serverAnnotations']);
-            Route::get('servers/{server:id}/filesystems',            [MonitoringController::class, 'serverFilesystems']);
-            Route::get('servers/{server:id}/runtime',                [MonitoringController::class, 'serverRuntime']);
-            Route::get('servers/{server:id}/runtime/docker-logs',    [MonitoringController::class, 'dockerLogs']);
-            Route::get('servers/{server:id}/runtime/pm2-logs',       [MonitoringController::class, 'pm2Logs']);
+            Route::get('servers/{server}/metrics',                [MonitoringController::class, 'serverMetrics']);
+            Route::get('servers/{server}/annotations',            [MonitoringController::class, 'serverAnnotations']);
+            Route::get('servers/{server}/filesystems',            [MonitoringController::class, 'serverFilesystems']);
+            Route::get('servers/{server}/runtime',                [MonitoringController::class, 'serverRuntime']);
+            Route::get('servers/{server}/runtime/docker-logs',    [MonitoringController::class, 'dockerLogs']);
+            Route::get('servers/{server}/runtime/pm2-logs',       [MonitoringController::class, 'pm2Logs']);
             Route::get('observatory/dashboards',                     [ObservatoryDashboardController::class, 'index']);
             Route::post('observatory/dashboards',                    [ObservatoryDashboardController::class, 'store']);
             Route::put('observatory/dashboards/{dashboard}',         [ObservatoryDashboardController::class, 'update']);
             Route::delete('observatory/dashboards/{dashboard}',      [ObservatoryDashboardController::class, 'destroy']);
             Route::get('servers',                                      [ServerController::class, 'index']);
-            Route::get('servers/{server:id}',                          [ServerController::class, 'show']);
+            Route::get('servers/{server}',                          [ServerController::class, 'show']);
             Route::get('projects',                                     [ProjectController::class, 'index']);
             Route::get('projects/{project}',                           [ProjectController::class, 'show']);
             Route::get('projects/{project}/deployments',               [DeploymentController::class, 'index']);
@@ -95,10 +95,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         // ── Admin endpoints (require 'admin' / wildcard) ──
         Route::middleware('ability:admin')->group(function (): void {
-            Route::post('servers/{server:id}/test-ssh', [ServerController::class, 'testSsh']);
+            Route::post('servers/{server}/test-ssh', [ServerController::class, 'testSsh']);
             Route::post('servers', [ServerController::class, 'store']);
-            Route::match(['put', 'patch'], 'servers/{server:id}', [ServerController::class, 'update']);
-            Route::delete('servers/{server:id}', [ServerController::class, 'destroy']);
+            Route::match(['put', 'patch'], 'servers/{server}', [ServerController::class, 'update']);
+            Route::delete('servers/{server}', [ServerController::class, 'destroy']);
             Route::post('monitoring/uptime', [MonitoringUptimeController::class, 'store']);
             Route::match(['put', 'patch'], 'monitoring/uptime/{check}', [MonitoringUptimeController::class, 'update']);
             Route::delete('monitoring/uptime/{check}', [MonitoringUptimeController::class, 'destroy']);

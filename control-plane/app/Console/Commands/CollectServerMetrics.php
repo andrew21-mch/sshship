@@ -12,7 +12,9 @@ use App\Services\AlertChannels;
 use App\Services\AlertEmailDigest;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
+use App\Services\OnCall\OnCallAlertRouter;
 use App\Services\PlanLimits;
+use App\Models\OnCallEscalation;
 use App\Services\DowntimeRiskService;
 use App\Services\ServerMetricRetention;
 use App\Models\ServerDowntimeRisk;
@@ -156,6 +158,11 @@ BASH;
                     'metrics_fail_streak' => 0,
                     'unreachable_notified_at' => null,
                 ])->save();
+                app(OnCallAlertRouter::class)->resolveQuietly(
+                    $server->team_id ? (int) $server->team_id : null,
+                    OnCallEscalation::SOURCE_SERVER_UNREACHABLE,
+                    (int) $server->id,
+                );
             }
             Cache::forget("server:unreachable:{$server->id}");
             Cache::forget("server:unreachable:notify:{$server->id}");
@@ -249,6 +256,7 @@ BASH;
             ."Failed {$streak} consecutive collect attempts. You will get at most one reminder every {$reminderLabel} while it stays down.\n\n"
             .'Check SSH connectivity, firewall rules, and that the server is online.';
         $plain = trim(str_replace(['**', '`'], '', $body));
+        $link = url('/servers/'.($server->public_id ?: $server->id));
 
         \App\Models\AuditLog::record('server.unreachable', $server, [
             'reason' => $reason,
@@ -258,28 +266,19 @@ BASH;
             'cooldown_minutes' => $cooldownMinutes,
         ], $owner);
 
-        InAppNotification::notify(
-            $owner->id,
-            'critical',
+        app(OnCallAlertRouter::class)->deliverCritical(
+            $server->team_id ? (int) $server->team_id : null,
+            $owner,
+            OnCallEscalation::SOURCE_SERVER_UNREACHABLE,
+            (int) $server->id,
             $title,
             $plain,
-            url("/servers/{$server->id}")
-        );
-
-        $digest->sendCritical(
-            $owner,
+            $link,
             "🚨 {$title}",
-            $title,
-            $plain,
-            url("/servers/{$server->id}"),
-            $server,
-        );
-
-        app(AlertChannels::class)->notifyChat(
-            $owner,
             "🚨 {$title}\n{$plain}",
-            $server,
             "server.unreachable.{$server->id}",
+            $server,
+            $digest,
         );
 
         $this->warn("  [CRITICAL] Unreachable alert sent for {$server->name}");
@@ -353,7 +352,7 @@ BASH;
                             'alert',
                             $subject,
                             $plain,
-                            url("/servers/{$server->id}")
+                            url('/servers/'.($server->public_id ?: $server->id))
                         );
                     }
 
@@ -430,7 +429,7 @@ BASH;
                     $isCritical ? 'critical' : 'alert',
                     $subject,
                     trim(str_replace(['**', '`'], '', $body)),
-                    url("/servers/{$server->id}")
+                    url('/servers/'.($server->public_id ?: $server->id))
                 );
             }
 
@@ -634,7 +633,7 @@ BASH;
             $body = "The following containers look unhealthy:\n\n".implode("\n", $lines);
 
             if ($owner) {
-                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+                InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
             }
             if ($owner && $ownerEmail) {
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'docker', $lines);
@@ -650,7 +649,7 @@ BASH;
             $body = "The following PM2 processes are not online:\n\n".implode("\n", $lines);
 
             if ($owner) {
-                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+                InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
             }
             if ($owner && $ownerEmail) {
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'pm2', $lines);
@@ -666,7 +665,7 @@ BASH;
             $body = "The following services are in failed state:\n\n".implode("\n", $lines);
 
             if ($owner) {
-                InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+                InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
             }
             if ($owner && $ownerEmail) {
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'systemd', $lines);
@@ -738,7 +737,7 @@ BASH;
 
         $channels = app(AlertChannels::class);
         $cooldownMinutes = max(60, (int) ($owner->unreachable_alert_cooldown_minutes ?? 360));
-        $link = url("/servers/{$server->id}");
+        $link = url('/servers/'.($server->public_id ?: $server->id));
 
         foreach ($watches as $watch) {
             /** @var \App\Models\ServerSystemdWatch $watch */
@@ -885,7 +884,7 @@ BASH;
         $lines = array_slice($eval['reasons'] ?? [], 0, 8);
         $body = "Signals indicate this server may be at risk soon:\n\n- ".implode("\n- ", $lines)."\n\nScore: ".((int) $eval['score'])."/100";
 
-        InAppNotification::notify($owner->id, 'alert', $title, $body, url("/servers/{$server->id}"));
+        InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
 
         $channels = app(AlertChannels::class);
         if ($channels->wantsEmail($owner, $server) && $lines !== []) {

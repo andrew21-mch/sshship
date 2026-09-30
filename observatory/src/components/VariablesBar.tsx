@@ -9,7 +9,7 @@ import type { RefreshChoice } from '../hooks/useRefreshInterval';
 import { copyShareableUrl } from '../lib/export';
 
 interface Props {
-  serverId?: number | null;
+  serverRef?: string | null;
   showServerPicker?: boolean;
   range?: MetricRange;
   onRangeChange?: (range: MetricRange) => void;
@@ -22,7 +22,7 @@ interface Props {
 
 /** Sticky Grafana-style variables: server · range · refresh · share. */
 export function VariablesBar({
-  serverId = null,
+  serverRef = null,
   showServerPicker = false,
   range,
   onRangeChange,
@@ -50,18 +50,18 @@ export function VariablesBar({
           <span className="hidden text-[11px] uppercase tracking-wide text-slate-600 sm:inline">Server</span>
           <select
             className="field !w-auto !min-w-[9rem] !py-1 !text-xs"
-            value={serverId != null ? String(serverId) : ''}
+            value={serverRef ?? ''}
             onChange={(e) => {
-              const id = Number(e.target.value);
-              if (Number.isFinite(id) && id > 0) {
+              const ref = e.target.value;
+              if (ref) {
                 const qs = new URLSearchParams(window.location.search);
-                navigate(`/servers/${id}${qs.toString() ? `?${qs}` : ''}`);
+                navigate(`/servers/${ref}${qs.toString() ? `?${qs}` : ''}`);
               }
             }}
             aria-label="Server"
           >
             {servers.map((s) => (
-              <option key={s.id} value={s.id}>
+              <option key={s.id} value={s.public_id || String(s.id)}>
                 {s.name}
               </option>
             ))}

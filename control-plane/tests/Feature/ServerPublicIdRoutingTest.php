@@ -52,7 +52,7 @@ class ServerPublicIdRoutingTest extends TestCase
             ->assertSee('Legacy');
     }
 
-    public function test_api_server_show_still_uses_numeric_ids(): void
+    public function test_api_server_show_accepts_public_id_and_legacy_numeric(): void
     {
         $user = User::factory()->create();
         $server = Server::query()->create([
@@ -65,11 +65,15 @@ class ServerPublicIdRoutingTest extends TestCase
             'ssh_private_key' => 'dummy-private-key',
         ]);
 
-        Sanctum::actingAs($user, ['admin']);
+        Sanctum::actingAs($user, ['*']);
+
+        $this->getJson('/api/v1/servers/'.$server->public_id)
+            ->assertOk()
+            ->assertJsonPath('id', $server->id)
+            ->assertJsonPath('public_id', $server->public_id);
 
         $this->getJson('/api/v1/servers/'.$server->id)
             ->assertOk()
-            ->assertJsonPath('id', $server->id)
             ->assertJsonPath('public_id', $server->public_id);
     }
 }

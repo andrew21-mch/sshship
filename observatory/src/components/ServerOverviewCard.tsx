@@ -22,7 +22,7 @@ export function ServerOverviewCard({ server, index = 0 }: Props) {
 
   return (
     <Link
-      to={`/servers/${server.id}`}
+      to={`/servers/${server.public_id || server.id}`}
       className="group server-card card-hover relative block overflow-hidden rounded-xl border border-[#2a2d33] bg-[#111214]/90 text-inherit no-underline outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-sky-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0c0e]"
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
     >
