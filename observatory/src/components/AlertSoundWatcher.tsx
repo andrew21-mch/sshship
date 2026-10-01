@@ -5,7 +5,6 @@ import { fetchRecentAlerts, fetchUptimeIncidents } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
   enableAndTestAlertSound,
-  getAlertSoundSettings,
   isAlertAudioUnlocked,
   isAlertSoundEnabled,
   isPersistentAlarmActive,
