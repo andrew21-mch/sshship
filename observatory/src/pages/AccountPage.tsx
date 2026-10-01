@@ -75,13 +75,20 @@ export function AccountPage() {
       <div className="panel">
         <p className="panel-title">Alert sounds</p>
         <p className="m-0 mb-3 text-xs text-slate-500">
-          Keep this tab open. Turn Sound on (or click Unlock sound) — you should hear a short test chime. New unread
-          alerts and open incidents then chime within a few seconds. Browsers block sound until you click.
+          Choose tones, volume, and persistent repeating alarms. Keep Observatory open to hear them.
         </p>
-        <AlertSoundToggle />
+        <div className="flex flex-wrap gap-2">
+          <AlertSoundToggle />
+          <Link className="btn-secondary text-xs" to="/settings/sounds">
+            Sound library &amp; settings
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
+        <Link className="btn-secondary" to="/settings/sounds">
+          Alert sounds
+        </Link>
         <Link className="btn-secondary" to="/settings/alerts">
           Alert delivery
         </Link>

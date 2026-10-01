@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { DensityProvider } from './context/DensityContext';
 import { AccountPage } from './pages/AccountPage';
 import { AlertDeliveryPage } from './pages/AlertDeliveryPage';
+import { AlertSoundSettingsPage } from './pages/AlertSoundSettingsPage';
 import { ComparePage } from './pages/ComparePage';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { HandoffPage } from './pages/HandoffPage';
@@ -75,6 +76,7 @@ export default function App() {
                 <Route path="uptime/:checkId" element={<UptimeDetailPage />} />
                 <Route path="account" element={<AccountPage />} />
                 <Route path="settings/alerts" element={<AlertDeliveryPage />} />
+                <Route path="settings/sounds" element={<AlertSoundSettingsPage />} />
                 <Route path="settings/on-call" element={<OnCallPage />} />
                 <Route path="settings/sso" element={<SsoSettingsPage />} />
               </Route>
