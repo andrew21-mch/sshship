@@ -5,6 +5,7 @@ import { fetchRecentAlerts, fetchUptimeIncidents } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
   enableAndTestAlertSound,
+  isAlertAudioPrimed,
   isAlertAudioUnlocked,
   isAlertSoundEnabled,
   isPersistentAlarmActive,
@@ -122,7 +123,9 @@ export function AlertSoundWatcher() {
     );
   }
 
-  if (!soundOn || audioReady) return null;
+  // Settings persist in localStorage; AudioContext cannot. After the user unlocks once,
+  // stop nagging on every refresh — top-bar "Unlock" + first click still re-arm audio.
+  if (!soundOn || audioReady || isAlertAudioPrimed()) return null;
 
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-50 max-w-xs">
@@ -133,7 +136,7 @@ export function AlertSoundWatcher() {
       >
         <span className="font-semibold text-amber-200">Enable alert sound</span>
         <span className="mt-0.5 block text-[11px] text-slate-400">
-          Click to unlock audio — then configure tones in Settings.
+          Click once to unlock audio. Preference is saved for this browser.
         </span>
       </button>
     </div>

@@ -39,6 +39,7 @@ export const ALERT_SOUND_LIBRARY: AlertSoundPreset[] = [
 ];
 
 const SETTINGS_KEY = 'observatory_alert_sound_settings';
+const AUDIO_PRIMED_KEY = 'observatory_alert_audio_primed';
 const SEEN_ALERTS_KEY = 'observatory_seen_alert_ids';
 const SEEN_INCIDENTS_KEY = 'observatory_seen_open_incident_ids';
 const SEEDED_ALERTS_KEY = 'observatory_alert_sound_seeded';
@@ -210,6 +211,7 @@ export async function unlockAlertAudio(): Promise<boolean> {
     return false;
   }
   unlocked = ctx.state === 'running';
+  if (unlocked) markAlertAudioPrimed();
   notifyUnlockListeners();
   if (unlocked && pendingSeverity) {
     const kind = pendingSeverity;
@@ -222,6 +224,31 @@ export async function unlockAlertAudio(): Promise<boolean> {
 export function isAlertAudioUnlocked(): boolean {
   const ctx = getCtx();
   return unlocked && ctx?.state === 'running';
+}
+
+/** True after the user has unlocked audio at least once on this browser. */
+export function isAlertAudioPrimed(): boolean {
+  try {
+    return localStorage.getItem(AUDIO_PRIMED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markAlertAudioPrimed(): void {
+  try {
+    localStorage.setItem(AUDIO_PRIMED_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearAlertAudioPrimed(): void {
+  try {
+    localStorage.removeItem(AUDIO_PRIMED_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 function tone(
