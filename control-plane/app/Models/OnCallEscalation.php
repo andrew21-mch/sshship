@@ -28,6 +28,8 @@ class OnCallEscalation extends Model
         'chat_context',
         'primary_notified_at',
         'backup_notified_at',
+        'acknowledged_at',
+        'acknowledged_by_user_id',
         'resolved_at',
     ];
 
@@ -38,6 +40,7 @@ class OnCallEscalation extends Model
             'notify_channels' => 'array',
             'primary_notified_at' => 'datetime',
             'backup_notified_at' => 'datetime',
+            'acknowledged_at' => 'datetime',
             'resolved_at' => 'datetime',
         ];
     }
@@ -69,7 +72,7 @@ class OnCallEscalation extends Model
 
     public function dueForBackupEscalation(): bool
     {
-        if ($this->resolved_at || $this->backup_notified_at || ! $this->backup_user_id || ! $this->primary_notified_at) {
+        if ($this->resolved_at || $this->acknowledged_at || $this->backup_notified_at || ! $this->backup_user_id || ! $this->primary_notified_at) {
             return false;
         }
 
@@ -84,7 +87,7 @@ class OnCallEscalation extends Model
     public function channels(): array
     {
         $channels = is_array($this->notify_channels) ? $this->notify_channels : ['email'];
-        $allowed = ['email', 'slack', 'discord'];
+        $allowed = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
 
         return array_values(array_intersect($channels, $allowed)) ?: ['email'];
     }

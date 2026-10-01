@@ -79,6 +79,16 @@ class PublicStatusPageController extends Controller
                 'history24h' => $history24h,
                 'latestByCheckId' => $latestByCheckId,
                 'recentIncidents' => $recentIncidents,
+                'maintenances' => $page->maintenances()
+                    ->where('ends_at', '>', now()->subDay())
+                    ->orderBy('starts_at')
+                    ->limit(10)
+                    ->get(),
+                'manualIncidents' => $page->incidents()
+                    ->with('updates')
+                    ->orderByDesc('id')
+                    ->limit(10)
+                    ->get(),
             ]);
         } catch (Throwable $e) {
             $this->logPublicStatusFailure('render', $request, $slug, $page, $checks, $e);
@@ -385,6 +395,8 @@ class PublicStatusPageController extends Controller
             'history24h' => [],
             'latestByCheckId' => collect(),
             'recentIncidents' => collect(),
+            'maintenances' => collect(),
+            'manualIncidents' => collect(),
         ];
     }
 

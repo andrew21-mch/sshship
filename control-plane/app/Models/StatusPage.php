@@ -40,5 +40,19 @@ class StatusPage extends Model
     {
         return $this->hasMany(StatusPageItem::class)->orderBy('sort_order');
     }
-}
 
+    public function subscribers(): HasMany
+    {
+        return $this->hasMany(StatusPageSubscriber::class);
+    }
+
+    public function maintenances(): HasMany
+    {
+        return $this->hasMany(StatusPageMaintenance::class)->orderByDesc('starts_at');
+    }
+
+    public function incidents(): HasMany
+    {
+        return $this->hasMany(StatusPageIncident::class)->orderByDesc('id');
+    }
+}

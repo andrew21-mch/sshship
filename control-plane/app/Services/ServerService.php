@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Executor\ExecutorClient;
+use Illuminate\Support\Str;
 
 class ServerService
 {
@@ -25,11 +26,15 @@ class ServerService
             $groupId = app(ServerGroupService::class)->resolveGroupId($user, $data);
         }
 
+        [$provider, $providerSource] = $this->resolveProvider($data);
+
         return Server::query()->create([
             'user_id' => $user->id,
             'team_id' => $user->current_team_id,
             'server_group_id' => $groupId,
             'name' => $data['name'],
+            'provider' => $provider,
+            'provider_source' => $providerSource,
             'host' => $data['host'],
             'port' => $data['port'] ?? 22,
             'ssh_user' => $data['ssh_user'],
@@ -46,6 +51,23 @@ class ServerService
             'port' => $data['port'] ?? $server->port,
             'ssh_user' => $data['ssh_user'] ?? $server->ssh_user,
         ]);
+
+        if (array_key_exists('provider', $data)) {
+            [$provider, $source] = $this->resolveProvider([
+                ...$data,
+                'host' => $data['host'] ?? $server->host,
+            ]);
+            $server->provider = $provider;
+            $server->provider_source = $source;
+        } elseif (array_key_exists('host', $data) && $server->provider_source !== 'manual') {
+            [$provider, $source] = $this->resolveProvider([
+                'provider' => null,
+                'host' => $data['host'],
+            ]);
+            $server->provider = $provider;
+            $server->provider_source = $source;
+        }
+
         if (array_key_exists('ssh_private_key', $data) && is_string($data['ssh_private_key']) && $data['ssh_private_key'] !== '') {
             $server->ssh_private_key = $data['ssh_private_key'];
         }
@@ -76,6 +98,30 @@ class ServerService
         $server->save();
 
         return $server;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function resolveProvider(array $data): array
+    {
+        $raw = isset($data['provider']) ? trim((string) $data['provider']) : '';
+        if ($raw === '' || strtolower($raw) === 'auto' || strtolower($raw) === 'unknown') {
+            $detected = app(ServerProviderDetector::class)->detect((string) ($data['host'] ?? ''));
+            if ($detected) {
+                return [$detected['provider'], 'detected'];
+            }
+
+            return [null, null];
+        }
+
+        $normalized = strtolower($raw);
+        if (in_array($normalized, ServerProviderDetector::KNOWN, true)) {
+            return [$normalized, 'manual'];
+        }
+
+        return [Str::limit($raw, 64, ''), 'manual'];
     }
 
     /**

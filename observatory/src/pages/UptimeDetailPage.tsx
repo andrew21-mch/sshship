@@ -62,9 +62,13 @@ export function UptimeDetailPage() {
           {check ? (
             <p className="mt-1 font-mono text-xs text-slate-500">
               {check.target} · {check.type.toUpperCase()}
+              {check.vantage && check.vantage !== 'auto' ? ` · ${check.vantage}` : ''}
               {check.server ? ` · ${check.server.name}` : ''}
               {!check.enabled ? ' · disabled' : ''}
             </p>
+          ) : null}
+          {check?.type === 'heartbeat' && check.heartbeat_url ? (
+            <p className="mt-2 break-all font-mono text-xs text-sky-400/90">{check.heartbeat_url}</p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">

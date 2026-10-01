@@ -6,13 +6,23 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use App\Models\UptimeCheckResult;
-use App\Models\UptimeIncident;
+use Illuminate\Support\Str;
 
 class UptimeCheck extends Model
 {
     public const TYPE_HTTP = 'http';
+
     public const TYPE_TCP = 'tcp';
+
+    public const TYPE_HEARTBEAT = 'heartbeat';
+
+    public const VANTAGE_AUTO = 'auto';
+
+    public const VANTAGE_CONTROL_PLANE = 'control_plane';
+
+    public const VANTAGE_SERVER = 'server';
+
+    public const VANTAGE_DUAL = 'dual';
 
     protected $fillable = [
         'user_id',
@@ -24,6 +34,14 @@ class UptimeCheck extends Model
         'type',
         'url',
         'expected_status',
+        'keyword',
+        'keyword_mode',
+        'check_ssl',
+        'ssl_warn_days',
+        'heartbeat_token',
+        'heartbeat_grace_seconds',
+        'last_heartbeat_at',
+        'vantage',
         'host',
         'port',
         'interval_seconds',
@@ -36,7 +54,16 @@ class UptimeCheck extends Model
     {
         return [
             'enabled' => 'boolean',
+            'check_ssl' => 'boolean',
+            'ssl_warn_days' => 'integer',
+            'heartbeat_grace_seconds' => 'integer',
+            'last_heartbeat_at' => 'datetime',
         ];
+    }
+
+    public static function mintHeartbeatToken(): string
+    {
+        return Str::lower(Str::ulid().Str::random(16));
     }
 
     public function user(): BelongsTo
@@ -74,4 +101,3 @@ class UptimeCheck extends Model
         return $this->hasOne(UptimeIncident::class)->where('status', 'open');
     }
 }
-

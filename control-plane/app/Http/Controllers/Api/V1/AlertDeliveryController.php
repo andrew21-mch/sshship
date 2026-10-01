@@ -3,13 +3,21 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\PushDevice;
 use App\Models\User;
+use App\Rules\WebhookUrl;
+use App\Services\CriticalOutbound;
+use App\Services\FirebasePush;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Rules\WebhookUrl;
+use Illuminate\Validation\Rule;
 
 class AlertDeliveryController extends Controller
 {
+    public function __construct(
+        private readonly FirebasePush $firebase,
+    ) {}
+
     public function show(Request $request): JsonResponse
     {
         return response()->json([
@@ -27,8 +35,21 @@ class AlertDeliveryController extends Controller
             'alert_channel_email' => ['sometimes', 'boolean'],
             'alert_channel_slack' => ['sometimes', 'boolean'],
             'alert_channel_discord' => ['sometimes', 'boolean'],
+            'alert_channel_pagerduty' => ['sometimes', 'boolean'],
+            'alert_channel_opsgenie' => ['sometimes', 'boolean'],
+            'alert_channel_webhook' => ['sometimes', 'boolean'],
+            'alert_channel_sms' => ['sometimes', 'boolean'],
+            'alert_channel_push' => ['sometimes', 'boolean'],
             'alert_slack_webhook' => ['nullable', 'string', 'max:2048', new WebhookUrl('slack')],
             'alert_discord_webhook' => ['nullable', 'string', 'max:2048', new WebhookUrl('discord')],
+            'alert_pagerduty_routing_key' => ['nullable', 'string', 'max:128'],
+            'alert_opsgenie_api_key' => ['nullable', 'string', 'max:255'],
+            'alert_opsgenie_responders' => ['nullable', 'string', 'max:512'],
+            'alert_outbound_webhook' => ['nullable', 'string', 'max:2048', new WebhookUrl('generic')],
+            'alert_sms_phone' => ['nullable', 'string', 'max:32', 'regex:/^\+[1-9]\d{6,14}$/'],
+            'alert_critical_min_severity' => ['sometimes', 'string', Rule::in(CriticalOutbound::SEVERITIES)],
+            'alert_mute_until' => ['nullable', 'date'],
+            'clear_mute' => ['sometimes', 'boolean'],
         ]);
 
         if (array_key_exists('alert_email', $data)) {
@@ -43,23 +64,54 @@ class AlertDeliveryController extends Controller
             $user->unreachable_alert_cooldown_minutes = (int) $data['unreachable_alert_cooldown_minutes'];
         }
 
-        if ($request->exists('alert_channel_email')
-            || $request->exists('alert_channel_slack')
-            || $request->exists('alert_channel_discord')) {
-            $user->alert_channel_email = $request->boolean('alert_channel_email');
-            $user->alert_channel_slack = $request->boolean('alert_channel_slack');
-            $user->alert_channel_discord = $request->boolean('alert_channel_discord');
+        foreach ([
+            'alert_channel_email',
+            'alert_channel_slack',
+            'alert_channel_discord',
+            'alert_channel_pagerduty',
+            'alert_channel_opsgenie',
+            'alert_channel_webhook',
+            'alert_channel_sms',
+            'alert_channel_push',
+        ] as $flag) {
+            if ($request->exists($flag)) {
+                $user->{$flag} = $request->boolean($flag);
+            }
+        }
+
+        if ($request->exists('alert_channel_email')) {
             $user->infra_email_enabled = $user->alert_channel_email;
         }
 
-        if (array_key_exists('alert_slack_webhook', $data)) {
-            $user->alert_slack_webhook = filled($data['alert_slack_webhook'] ?? null)
-                ? trim((string) $data['alert_slack_webhook'])
-                : null;
+        // Push only sticks if Firebase is actually configured on this deploy.
+        if ($request->exists('alert_channel_push') && $user->alert_channel_push
+            && (! $this->firebase->serverConfigured() || ! $this->firebase->webConfigured())) {
+            $user->alert_channel_push = false;
         }
-        if (array_key_exists('alert_discord_webhook', $data)) {
-            $user->alert_discord_webhook = filled($data['alert_discord_webhook'] ?? null)
-                ? trim((string) $data['alert_discord_webhook'])
+
+        foreach ([
+            'alert_slack_webhook',
+            'alert_discord_webhook',
+            'alert_pagerduty_routing_key',
+            'alert_opsgenie_api_key',
+            'alert_opsgenie_responders',
+            'alert_outbound_webhook',
+            'alert_sms_phone',
+        ] as $field) {
+            if (array_key_exists($field, $data)) {
+                $user->{$field} = filled($data[$field] ?? null) ? trim((string) $data[$field]) : null;
+            }
+        }
+
+        if (array_key_exists('alert_critical_min_severity', $data)) {
+            $user->alert_critical_min_severity = $data['alert_critical_min_severity'];
+        }
+
+        if ($request->boolean('clear_mute')) {
+            $user->alert_mute_until = null;
+        } elseif (array_key_exists('alert_mute_until', $data)) {
+            $user->alert_mute_until = filled($data['alert_mute_until'] ?? null)
+                ? $data['alert_mute_until']
                 : null;
         }
 
@@ -76,6 +128,8 @@ class AlertDeliveryController extends Controller
      */
     private function payload(User $user): array
     {
+        $firebaseReady = $this->firebase->serverConfigured() && $this->firebase->webConfigured();
+
         return [
             'alert_email' => $user->alert_email,
             'infra_email_enabled' => (bool) ($user->infra_email_enabled ?? true),
@@ -84,11 +138,32 @@ class AlertDeliveryController extends Controller
             'alert_channel_email' => (bool) ($user->alert_channel_email ?? $user->infra_email_enabled ?? true),
             'alert_channel_slack' => (bool) ($user->alert_channel_slack ?? false),
             'alert_channel_discord' => (bool) ($user->alert_channel_discord ?? false),
+            'alert_channel_pagerduty' => (bool) ($user->alert_channel_pagerduty ?? false),
+            'alert_channel_opsgenie' => (bool) ($user->alert_channel_opsgenie ?? false),
+            'alert_channel_webhook' => (bool) ($user->alert_channel_webhook ?? false),
+            'alert_channel_sms' => (bool) ($user->alert_channel_sms ?? false),
+            'alert_channel_push' => (bool) ($user->alert_channel_push ?? false) && $firebaseReady,
             'has_slack_webhook' => filled($user->alert_slack_webhook),
             'has_discord_webhook' => filled($user->alert_discord_webhook),
-            // Allow editing: return current values to form (accounts are personal prefs).
+            'has_pagerduty_key' => filled($user->alert_pagerduty_routing_key),
+            'has_opsgenie_key' => filled($user->alert_opsgenie_api_key),
+            'has_outbound_webhook' => filled($user->alert_outbound_webhook),
+            'has_sms_phone' => filled($user->alert_sms_phone),
             'alert_slack_webhook' => $user->alert_slack_webhook,
             'alert_discord_webhook' => $user->alert_discord_webhook,
+            'alert_pagerduty_routing_key' => $user->alert_pagerduty_routing_key,
+            'alert_opsgenie_api_key' => $user->alert_opsgenie_api_key,
+            'alert_opsgenie_responders' => $user->alert_opsgenie_responders,
+            'alert_outbound_webhook' => $user->alert_outbound_webhook,
+            'alert_sms_phone' => $user->alert_sms_phone,
+            'alert_critical_min_severity' => $user->alert_critical_min_severity ?: CriticalOutbound::SEVERITY_CRITICAL,
+            'alert_mute_until' => $user->alert_mute_until?->toIso8601String(),
+            'sms_configured' => filled(config('services.twilio.sid'))
+                && filled(config('services.twilio.token'))
+                && filled(config('services.twilio.from')),
+            'firebase_configured' => $firebaseReady,
+            'firebase_web' => $this->firebase->webConfig(),
+            'push_device_count' => PushDevice::query()->where('user_id', $user->id)->count(),
         ];
     }
 }

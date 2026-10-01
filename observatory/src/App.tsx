@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { DensityProvider } from './context/DensityContext';
 import { AccountPage } from './pages/AccountPage';
 import { AlertDeliveryPage } from './pages/AlertDeliveryPage';
+import { AlertMutePage } from './pages/AlertMutePage';
 import { AlertSoundSettingsPage } from './pages/AlertSoundSettingsPage';
 import { ComparePage } from './pages/ComparePage';
 import { DashboardsPage } from './pages/DashboardsPage';
@@ -16,6 +17,8 @@ import { OverviewPage } from './pages/OverviewPage';
 import { ServerMetricsPage } from './pages/ServerMetricsPage';
 import { ServersPage } from './pages/ServersPage';
 import { SsoSettingsPage } from './pages/SsoSettingsPage';
+import { StatusPageDetailPage } from './pages/StatusPageDetailPage';
+import { StatusPagesPage } from './pages/StatusPagesPage';
 import { UptimeCheckFormPage } from './pages/UptimeCheckFormPage';
 import { UptimeDetailPage } from './pages/UptimeDetailPage';
 import { UptimeIncidentsPage } from './pages/UptimeIncidentsPage';
@@ -74,8 +77,11 @@ export default function App() {
                 <Route path="uptime/incidents" element={<UptimeIncidentsPage />} />
                 <Route path="uptime/:checkId/edit" element={<UptimeCheckFormPage />} />
                 <Route path="uptime/:checkId" element={<UptimeDetailPage />} />
+                <Route path="status-pages" element={<StatusPagesPage />} />
+                <Route path="status-pages/:pageId" element={<StatusPageDetailPage />} />
                 <Route path="account" element={<AccountPage />} />
                 <Route path="settings/alerts" element={<AlertDeliveryPage />} />
+                <Route path="settings/mutes" element={<AlertMutePage />} />
                 <Route path="settings/sounds" element={<AlertSoundSettingsPage />} />
                 <Route path="settings/on-call" element={<OnCallPage />} />
                 <Route path="settings/sso" element={<SsoSettingsPage />} />

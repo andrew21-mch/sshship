@@ -1313,6 +1313,7 @@ BASH;
         return view('servers.create', [
             'title' => 'Add server',
             'serverGroups' => $this->serverGroups->queryForUser($request->user())->get(),
+            'providerOptions' => app(\App\Services\ServerProviderDetector::class)->options(),
         ]);
     }
 
@@ -1342,6 +1343,7 @@ BASH;
             'title' => 'Edit server',
             'server' => $server,
             'serverGroups' => $this->serverGroups->queryForUser($request->user())->get(),
+            'providerOptions' => app(\App\Services\ServerProviderDetector::class)->options(),
         ]);
     }
 

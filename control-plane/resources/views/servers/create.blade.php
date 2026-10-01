@@ -64,6 +64,10 @@
 
             @include('partials.server-group-fields', ['serverGroups' => $serverGroups ?? collect()])
 
+            @include('partials.server-provider-field', [
+                'selectedProvider' => old('provider', 'auto'),
+            ])
+
             <div class="grid md:grid-cols-3 gap-4">
                 <div class="md:col-span-2 space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="host">Host / IP</label>

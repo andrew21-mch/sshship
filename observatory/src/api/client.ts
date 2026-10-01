@@ -18,8 +18,17 @@ import type {
   UptimeListResponse,
   UptimeCheckWriteBody,
   AlertDeliveryResponse,
+  AlertMutesResponse,
+  AlertMuteWindow,
+  OnCallEscalation,
+  OnCallOverride,
   OnCallResponse,
+  OnCallRotation,
   ServersListResponse,
+  StatusPageDetailResponse,
+  StatusPagesListResponse,
+  StatusPageIncident,
+  StatusPageMaintenance,
 } from './types';
 
 const TOKEN_KEY = 'observatory_token';
@@ -347,6 +356,23 @@ export async function updateAlertDelivery(
   });
 }
 
+export async function registerPushDevice(body: {
+  token: string;
+  platform?: 'web' | 'android' | 'ios';
+}): Promise<{ device: { id: number; platform: string }; status: string }> {
+  return request('/api/v1/monitoring/push-devices', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function unregisterPushDeviceByToken(token: string): Promise<{ status: string }> {
+  return request('/api/v1/monitoring/push-devices', {
+    method: 'DELETE',
+    body: JSON.stringify({ token }),
+  });
+}
+
 export async function fetchOnCall(): Promise<OnCallResponse> {
   return request<OnCallResponse>('/api/v1/monitoring/on-call');
 }
@@ -355,6 +381,145 @@ export async function updateOnCall(body: Record<string, unknown>): Promise<OnCal
   return request('/api/v1/monitoring/on-call', {
     method: 'PUT',
     body: JSON.stringify(body),
+  });
+}
+
+export async function createOnCallRotation(
+  body: Record<string, unknown>,
+): Promise<{ rotation: OnCallRotation; status: string }> {
+  return request('/api/v1/monitoring/on-call/rotations', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateOnCallRotation(
+  rotationId: number,
+  body: Record<string, unknown>,
+): Promise<{ rotation: OnCallRotation; status: string }> {
+  return request(`/api/v1/monitoring/on-call/rotations/${rotationId}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteOnCallRotation(rotationId: number): Promise<{ status: string }> {
+  return request(`/api/v1/monitoring/on-call/rotations/${rotationId}`, { method: 'DELETE' });
+}
+
+export async function createOnCallOverride(
+  body: Record<string, unknown>,
+): Promise<{ override: OnCallOverride; status: string }> {
+  return request('/api/v1/monitoring/on-call/overrides', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteOnCallOverride(overrideId: number): Promise<{ status: string }> {
+  return request(`/api/v1/monitoring/on-call/overrides/${overrideId}`, { method: 'DELETE' });
+}
+
+export async function acknowledgeOnCallEscalation(
+  escalationId: number,
+): Promise<{ escalation: OnCallEscalation; status: string }> {
+  return request(`/api/v1/monitoring/on-call/escalations/${escalationId}/ack`, { method: 'POST' });
+}
+
+export async function fetchAlertMutes(): Promise<AlertMutesResponse> {
+  return request<AlertMutesResponse>('/api/v1/monitoring/alert-mutes');
+}
+
+export async function createAlertMute(
+  body: Record<string, unknown>,
+): Promise<{ window: AlertMuteWindow; status: string }> {
+  return request('/api/v1/monitoring/alert-mutes', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteAlertMute(muteId: number): Promise<{ status: string }> {
+  return request(`/api/v1/monitoring/alert-mutes/${muteId}`, { method: 'DELETE' });
+}
+
+export async function fetchStatusPages(): Promise<StatusPagesListResponse> {
+  return request<StatusPagesListResponse>('/api/v1/monitoring/status-pages');
+}
+
+export async function fetchStatusPage(pageId: number): Promise<StatusPageDetailResponse> {
+  return request<StatusPageDetailResponse>(`/api/v1/monitoring/status-pages/${pageId}`);
+}
+
+export async function createStatusPage(
+  body: Record<string, unknown>,
+): Promise<StatusPageDetailResponse> {
+  return request('/api/v1/monitoring/status-pages', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateStatusPage(
+  pageId: number,
+  body: Record<string, unknown>,
+): Promise<StatusPageDetailResponse> {
+  return request(`/api/v1/monitoring/status-pages/${pageId}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteStatusPage(pageId: number): Promise<{ status: string }> {
+  return request(`/api/v1/monitoring/status-pages/${pageId}`, { method: 'DELETE' });
+}
+
+export async function createStatusPageMaintenance(
+  pageId: number,
+  body: Record<string, unknown>,
+): Promise<{ maintenance: StatusPageMaintenance }> {
+  return request(`/api/v1/monitoring/status-pages/${pageId}/maintenances`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteStatusPageMaintenance(
+  pageId: number,
+  maintenanceId: number,
+): Promise<{ status: string }> {
+  return request(`/api/v1/monitoring/status-pages/${pageId}/maintenances/${maintenanceId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function createStatusPageIncident(
+  pageId: number,
+  body: Record<string, unknown>,
+): Promise<{ incident: StatusPageIncident }> {
+  return request(`/api/v1/monitoring/status-pages/${pageId}/incidents`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function createStatusPageIncidentUpdate(
+  pageId: number,
+  incidentId: number,
+  body: Record<string, unknown>,
+): Promise<{ incident: StatusPageIncident; update: { id: number; status: string; body: string; created_at: string | null } }> {
+  return request(`/api/v1/monitoring/status-pages/${pageId}/incidents/${incidentId}/updates`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteStatusPageSubscriber(
+  pageId: number,
+  subscriberId: number,
+): Promise<{ status: string }> {
+  return request(`/api/v1/monitoring/status-pages/${pageId}/subscribers/${subscriberId}`, {
+    method: 'DELETE',
   });
 }
 

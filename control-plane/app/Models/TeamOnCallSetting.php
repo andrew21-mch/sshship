@@ -12,6 +12,7 @@ class TeamOnCallSetting extends Model
         'enabled',
         'primary_user_id',
         'backup_user_id',
+        'active_rotation_id',
         'timezone',
         'escalation_minutes',
         'notify_channels',
@@ -41,13 +42,18 @@ class TeamOnCallSetting extends Model
         return $this->belongsTo(User::class, 'backup_user_id');
     }
 
+    public function activeRotation(): BelongsTo
+    {
+        return $this->belongsTo(OnCallRotation::class, 'active_rotation_id');
+    }
+
     /**
      * @return list<string>
      */
     public function channels(): array
     {
         $channels = is_array($this->notify_channels) ? $this->notify_channels : ['email'];
-        $allowed = ['email', 'slack', 'discord'];
+        $allowed = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
 
         return array_values(array_intersect($channels, $allowed));
     }

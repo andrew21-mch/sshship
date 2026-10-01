@@ -149,6 +149,72 @@
                 </div>
             @endif
         </div>
+
+        @if(($manualIncidents ?? collect())->isNotEmpty())
+            <div class="panel overflow-hidden">
+                <div class="border-b border-slate-800 px-6 py-4">
+                    <h2 class="text-sm font-semibold text-slate-200">Status updates</h2>
+                </div>
+                <div class="divide-y divide-slate-800/40">
+                    @foreach($manualIncidents as $mi)
+                        <div class="px-6 py-4 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-sm font-medium text-slate-200">{{ $mi->title }}</p>
+                                <span class="text-xs font-semibold text-sky-300">{{ ucfirst($mi->status) }} · {{ ucfirst($mi->impact) }}</span>
+                            </div>
+                            @foreach($mi->updates as $upd)
+                                <p class="text-xs text-slate-400">
+                                    <span class="text-slate-500">{{ $upd->created_at?->diffForHumans() }} — {{ ucfirst($upd->status) }}:</span>
+                                    {{ $upd->body }}
+                                </p>
+                            @endforeach
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        @if(($maintenances ?? collect())->isNotEmpty())
+            <div class="panel overflow-hidden">
+                <div class="border-b border-slate-800 px-6 py-4">
+                    <h2 class="text-sm font-semibold text-slate-200">Maintenance</h2>
+                </div>
+                <div class="divide-y divide-slate-800/40">
+                    @foreach($maintenances as $m)
+                        <div class="px-6 py-4">
+                            <p class="text-sm font-medium text-slate-200">{{ $m->title }}</p>
+                            <p class="mt-1 text-xs text-slate-500">
+                                {{ $m->starts_at?->toDayDateTimeString() }} → {{ $m->ends_at?->toDayDateTimeString() }}
+                                @if($m->isActiveAt())
+                                    <span class="ml-2 text-amber-300">Active</span>
+                                @endif
+                            </p>
+                            @if($m->body)
+                                <p class="mt-2 text-xs text-slate-400">{{ $m->body }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        <div class="panel p-6 sm:p-8">
+            <h2 class="text-sm font-semibold text-slate-200">Get incident updates</h2>
+            <p class="mt-1 text-xs text-slate-500">Subscribe by email. Confirm via the link we send you.</p>
+            @if(session('status'))
+                <div class="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+                    {{ session('status') }}
+                </div>
+            @endif
+            <form method="post" action="{{ route('status.subscribe', $page->slug).($page->is_public ? '' : '?token='.$page->access_token) }}" class="mt-4 flex flex-col sm:flex-row gap-3">
+                @csrf
+                <input type="email" name="email" required placeholder="you@company.com"
+                       class="flex-1 rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:outline-none" />
+                <button type="submit" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500">
+                    Subscribe
+                </button>
+            </form>
+        </div>
     </div>
 </div>
 @endsection

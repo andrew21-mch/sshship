@@ -104,6 +104,17 @@ class MonitoringUptimeController extends Controller
                 'host' => $check->host,
                 'port' => $check->port,
                 'expected_status' => $check->expected_status,
+                'keyword' => $check->keyword,
+                'keyword_mode' => $check->keyword_mode,
+                'check_ssl' => (bool) $check->check_ssl,
+                'ssl_warn_days' => (int) ($check->ssl_warn_days ?? 14),
+                'vantage' => $check->vantage ?: 'auto',
+                'heartbeat_token' => $check->type === UptimeCheck::TYPE_HEARTBEAT ? $check->heartbeat_token : null,
+                'heartbeat_url' => $check->type === UptimeCheck::TYPE_HEARTBEAT && $check->heartbeat_token
+                    ? url('/api/v1/heartbeat/'.$check->heartbeat_token)
+                    : null,
+                'heartbeat_grace_seconds' => $check->heartbeat_grace_seconds,
+                'last_heartbeat_at' => $check->last_heartbeat_at?->toIso8601String(),
                 'interval_seconds' => (int) $check->interval_seconds,
                 'timeout_seconds' => (int) $check->timeout_seconds,
                 'failure_threshold' => (int) $check->failure_threshold,
@@ -249,6 +260,16 @@ class MonitoringUptimeController extends Controller
             'host' => $check->host,
             'port' => $check->port,
             'expected_status' => $check->expected_status,
+            'keyword' => $check->keyword,
+            'keyword_mode' => $check->keyword_mode,
+            'check_ssl' => (bool) $check->check_ssl,
+            'ssl_warn_days' => (int) ($check->ssl_warn_days ?? 14),
+            'vantage' => $check->vantage ?: 'auto',
+            'heartbeat_token' => $check->type === UptimeCheck::TYPE_HEARTBEAT ? $check->heartbeat_token : null,
+            'heartbeat_url' => $check->type === UptimeCheck::TYPE_HEARTBEAT && $check->heartbeat_token
+                ? url('/api/v1/heartbeat/'.$check->heartbeat_token)
+                : null,
+            'heartbeat_grace_seconds' => $check->heartbeat_grace_seconds,
             'interval_seconds' => (int) $check->interval_seconds,
             'timeout_seconds' => (int) $check->timeout_seconds,
             'failure_threshold' => (int) $check->failure_threshold,
@@ -268,6 +289,10 @@ class MonitoringUptimeController extends Controller
 
     private function targetLabel(UptimeCheck $check): string
     {
+        if ($check->type === UptimeCheck::TYPE_HEARTBEAT) {
+            return 'heartbeat';
+        }
+
         if ($check->type === UptimeCheck::TYPE_HTTP) {
             return (string) ($check->url ?? '');
         }

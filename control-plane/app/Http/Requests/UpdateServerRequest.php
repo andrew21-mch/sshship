@@ -28,6 +28,7 @@ class UpdateServerRequest extends FormRequest
             'infra_ignore_systemd' => ['sometimes', 'nullable', 'string', 'max:65535'],
             'server_group_id' => ['sometimes', 'nullable'],
             'server_group_name' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'provider' => ['sometimes', 'nullable', 'string', 'max:64'],
         ];
     }
 }

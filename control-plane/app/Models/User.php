@@ -33,6 +33,18 @@ class User extends Authenticatable implements MustVerifyEmail
         'alert_channel_discord',
         'alert_slack_webhook',
         'alert_discord_webhook',
+        'alert_channel_pagerduty',
+        'alert_pagerduty_routing_key',
+        'alert_channel_opsgenie',
+        'alert_opsgenie_api_key',
+        'alert_opsgenie_responders',
+        'alert_channel_webhook',
+        'alert_outbound_webhook',
+        'alert_channel_sms',
+        'alert_channel_push',
+        'alert_sms_phone',
+        'alert_critical_min_severity',
+        'alert_mute_until',
         'weekly_report_email_enabled',
         'login_alert_email_enabled',
         'ui_theme',
@@ -42,7 +54,14 @@ class User extends Authenticatable implements MustVerifyEmail
         'deployments_month',
     ];
 
-    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
+    protected $hidden = [
+        'password',
+        'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'alert_pagerduty_routing_key',
+        'alert_opsgenie_api_key',
+    ];
 
     protected function casts(): array
     {
@@ -59,6 +78,12 @@ class User extends Authenticatable implements MustVerifyEmail
             'alert_channel_email'           => 'boolean',
             'alert_channel_slack'           => 'boolean',
             'alert_channel_discord'         => 'boolean',
+            'alert_channel_pagerduty'       => 'boolean',
+            'alert_channel_opsgenie'        => 'boolean',
+            'alert_channel_webhook'         => 'boolean',
+            'alert_channel_sms'             => 'boolean',
+            'alert_channel_push'            => 'boolean',
+            'alert_mute_until'              => 'datetime',
             'weekly_report_email_enabled'   => 'boolean',
             'login_alert_email_enabled'     => 'boolean',
         ];

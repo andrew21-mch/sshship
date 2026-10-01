@@ -16,7 +16,7 @@ class Server extends Model
         'user_id', 'team_id',
         'server_group_id',
         'public_id',
-        'name', 'host', 'port', 'ssh_user', 'ssh_private_key', 'ssh_known_hosts',
+        'name', 'provider', 'provider_source', 'host', 'port', 'ssh_user', 'ssh_private_key', 'ssh_known_hosts',
         'maintenance_until',
         'infra_health_ignore',
         'metrics_fail_streak',

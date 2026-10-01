@@ -8,12 +8,16 @@ use App\Http\Controllers\Api\V1\GitHubWebhookController;
 use App\Http\Controllers\Api\V1\GitLabWebhookController;
 use App\Http\Controllers\Api\V1\ProjectArtifactController;
 use App\Http\Controllers\Api\V1\AlertDeliveryController;
+use App\Http\Controllers\Api\V1\AlertMuteController;
+use App\Http\Controllers\Api\V1\HeartbeatController;
 use App\Http\Controllers\Api\V1\MonitoringController;
 use App\Http\Controllers\Api\V1\MonitoringUptimeController;
 use App\Http\Controllers\Api\V1\ObservatoryDashboardController;
 use App\Http\Controllers\Api\V1\OnCallController;
 use App\Http\Controllers\Api\V1\ProjectController;
+use App\Http\Controllers\Api\V1\PushDeviceController;
 use App\Http\Controllers\Api\V1\ServerController;
+use App\Http\Controllers\Api\V1\StatusPageApiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -45,6 +49,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('/webhooks/gitlab/{project}', [GitLabWebhookController::class, 'handle'])
         ->middleware('throttle:webhooks');
 
+    Route::match(['get', 'post'], '/heartbeat/{token}', [HeartbeatController::class, 'ping'])
+        ->middleware('throttle:120,1');
+
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
@@ -67,8 +74,18 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('monitoring/uptime/{check}',                     [MonitoringUptimeController::class, 'show']);
             Route::get('monitoring/alert-delivery',                     [AlertDeliveryController::class, 'show']);
             Route::put('monitoring/alert-delivery',                     [AlertDeliveryController::class, 'update']);
+            Route::get('monitoring/push-devices',                       [PushDeviceController::class, 'index']);
+            Route::post('monitoring/push-devices',                      [PushDeviceController::class, 'store']);
+            Route::delete('monitoring/push-devices/{device}',           [PushDeviceController::class, 'destroy']);
+            Route::delete('monitoring/push-devices',                    [PushDeviceController::class, 'destroyByToken']);
             Route::get('monitoring/on-call',                            [OnCallController::class, 'show']);
             Route::put('monitoring/on-call',                            [OnCallController::class, 'update']);
+            Route::post('monitoring/on-call/escalations/{escalation}/ack', [OnCallController::class, 'acknowledge']);
+            Route::get('monitoring/alert-mutes',                       [AlertMuteController::class, 'index']);
+            Route::post('monitoring/alert-mutes',                      [AlertMuteController::class, 'store']);
+            Route::delete('monitoring/alert-mutes/{mute}',             [AlertMuteController::class, 'destroy']);
+            Route::get('monitoring/status-pages',                      [StatusPageApiController::class, 'index']);
+            Route::get('monitoring/status-pages/{statusPage}',         [StatusPageApiController::class, 'show']);
             Route::get('servers/{server}/metrics',                [MonitoringController::class, 'serverMetrics']);
             Route::get('servers/{server}/annotations',            [MonitoringController::class, 'serverAnnotations']);
             Route::get('servers/{server}/filesystems',            [MonitoringController::class, 'serverFilesystems']);
@@ -102,6 +119,19 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('monitoring/uptime', [MonitoringUptimeController::class, 'store']);
             Route::match(['put', 'patch'], 'monitoring/uptime/{check}', [MonitoringUptimeController::class, 'update']);
             Route::delete('monitoring/uptime/{check}', [MonitoringUptimeController::class, 'destroy']);
+            Route::post('monitoring/on-call/rotations', [OnCallController::class, 'storeRotation']);
+            Route::match(['put', 'patch'], 'monitoring/on-call/rotations/{rotation}', [OnCallController::class, 'updateRotation']);
+            Route::delete('monitoring/on-call/rotations/{rotation}', [OnCallController::class, 'destroyRotation']);
+            Route::post('monitoring/on-call/overrides', [OnCallController::class, 'storeOverride']);
+            Route::delete('monitoring/on-call/overrides/{override}', [OnCallController::class, 'destroyOverride']);
+            Route::post('monitoring/status-pages', [StatusPageApiController::class, 'store']);
+            Route::match(['put', 'patch'], 'monitoring/status-pages/{statusPage}', [StatusPageApiController::class, 'update']);
+            Route::delete('monitoring/status-pages/{statusPage}', [StatusPageApiController::class, 'destroy']);
+            Route::post('monitoring/status-pages/{statusPage}/maintenances', [StatusPageApiController::class, 'storeMaintenance']);
+            Route::delete('monitoring/status-pages/{statusPage}/maintenances/{maintenance}', [StatusPageApiController::class, 'destroyMaintenance']);
+            Route::post('monitoring/status-pages/{statusPage}/incidents', [StatusPageApiController::class, 'storeIncident']);
+            Route::post('monitoring/status-pages/{statusPage}/incidents/{incident}/updates', [StatusPageApiController::class, 'storeIncidentUpdate']);
+            Route::delete('monitoring/status-pages/{statusPage}/subscribers/{subscriber}', [StatusPageApiController::class, 'destroySubscriber']);
             Route::apiResource('projects', ProjectController::class)->except(['index', 'show']);
         });
     });

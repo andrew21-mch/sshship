@@ -92,8 +92,14 @@ export function AccountPage() {
         <Link className="btn-secondary" to="/settings/alerts">
           Alert delivery
         </Link>
+        <Link className="btn-secondary" to="/settings/mutes">
+          Alert mutes
+        </Link>
         <Link className="btn-secondary" to="/settings/on-call">
           On-call
+        </Link>
+        <Link className="btn-secondary" to="/status-pages">
+          Status pages
         </Link>
         {features?.sso ? (
           <Link className="btn-secondary" to="/settings/sso">

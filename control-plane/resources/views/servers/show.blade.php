@@ -84,6 +84,18 @@
         <div>
             <h1 class="text-xl font-semibold text-slate-50">{{ $server->name }}</h1>
             <p class="mt-0.5 text-sm text-slate-400 font-mono">{{ $server->ssh_user.'@'.$server->host }}:{{ $server->port }}</p>
+            @php
+                $providerLabel = app(\App\Services\ServerProviderDetector::class)->label($server->provider);
+            @endphp
+            <p class="mt-1 text-xs text-slate-500">
+                Provider:
+                <span class="text-slate-300">{{ $providerLabel }}</span>
+                @if($server->provider_source === 'detected')
+                    <span class="text-slate-600">(auto-detected)</span>
+                @elseif(! $server->provider)
+                    <span class="text-slate-600">(not set — edit server to choose one)</span>
+                @endif
+            </p>
             @if(filled(trim((string) ($server->ssh_known_hosts ?? ''))))
                 <p class="mt-1 text-[11px] text-sky-400/90">SSH host key pinning enabled</p>
             @endif

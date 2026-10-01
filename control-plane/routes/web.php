@@ -95,6 +95,13 @@ Route::view('/contact', 'marketing.contact')->name('contact');
 // ── Public status pages (no auth) ────────────────────────────────────────────
 Route::get('/status/{slug}.csv', [PublicStatusPageController::class, 'exportCsv'])->name('status.export');
 Route::get('/status/{slug}', [PublicStatusPageController::class, 'show'])->name('status.show');
+Route::post('/status/{slug}/subscribe', [\App\Http\Controllers\PublicStatusSubscribeController::class, 'subscribe'])
+    ->middleware('throttle:10,1')
+    ->name('status.subscribe');
+Route::get('/status/{slug}/confirm/{token}', [\App\Http\Controllers\PublicStatusSubscribeController::class, 'confirm'])
+    ->name('status.confirm');
+Route::get('/status/{slug}/unsubscribe/{token}', [\App\Http\Controllers\PublicStatusSubscribeController::class, 'unsubscribe'])
+    ->name('status.unsubscribe');
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {

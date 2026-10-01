@@ -138,10 +138,19 @@ export interface UptimeBucketSeries {
   buckets: UptimeBucketStatus[] | (number | null)[];
 }
 
+export type UptimeCheckType = 'http' | 'tcp' | 'heartbeat';
+export type UptimeKeywordMode = 'contains' | 'absent';
+export type UptimeVantage = 'auto' | 'control_plane' | 'server' | 'dual';
+export type AlertSeverity = 'info' | 'warning' | 'critical';
+export type OnCallChannel = 'email' | 'slack' | 'discord' | 'pagerduty' | 'opsgenie' | 'webhook' | 'sms' | 'push';
+export type AlertMuteScope = 'all' | 'uptime' | 'infra' | 'project_health';
+export type StatusPageIncidentStatus = 'investigating' | 'identified' | 'monitoring' | 'resolved';
+export type StatusPageIncidentImpact = 'none' | 'minor' | 'major' | 'critical';
+
 export interface UptimeCheckSummary {
   id: number;
   name: string;
-  type: 'http' | 'tcp';
+  type: UptimeCheckType;
   enabled: boolean;
   target: string;
   interval_seconds: number;
@@ -157,17 +166,23 @@ export interface UptimeCheckSummary {
 
 export interface UptimeCheckWriteBody {
   name: string;
-  type: 'http' | 'tcp';
+  type: UptimeCheckType;
   enabled?: boolean;
   server_id?: number | null;
   url?: string | null;
   expected_status?: number | null;
+  keyword?: string | null;
+  keyword_mode?: UptimeKeywordMode | null;
+  check_ssl?: boolean;
+  ssl_warn_days?: number;
+  vantage?: UptimeVantage;
   host?: string | null;
   port?: number | null;
   interval_seconds?: number;
   timeout_seconds?: number;
   failure_threshold?: number;
   recovery_threshold?: number;
+  heartbeat_grace_seconds?: number | null;
 }
 
 export interface UptimeListResponse {
@@ -180,6 +195,15 @@ export interface UptimeDetailResponse {
     host: string | null;
     port: number | null;
     expected_status: number | null;
+    keyword?: string | null;
+    keyword_mode?: UptimeKeywordMode | null;
+    check_ssl?: boolean;
+    ssl_warn_days?: number;
+    vantage?: UptimeVantage;
+    heartbeat_token?: string | null;
+    heartbeat_url?: string | null;
+    heartbeat_grace_seconds?: number | null;
+    last_heartbeat_at?: string | null;
     timeout_seconds: number;
     failure_threshold?: number;
     recovery_threshold?: number;
@@ -206,15 +230,60 @@ export interface AlertDeliverySettings {
   alert_channel_email: boolean;
   alert_channel_slack: boolean;
   alert_channel_discord: boolean;
+  alert_channel_pagerduty: boolean;
+  alert_channel_opsgenie: boolean;
+  alert_channel_webhook: boolean;
+  alert_channel_sms: boolean;
+  alert_channel_push: boolean;
   has_slack_webhook: boolean;
   has_discord_webhook: boolean;
+  has_pagerduty_key: boolean;
+  has_opsgenie_key: boolean;
+  has_outbound_webhook: boolean;
+  has_sms_phone: boolean;
   alert_slack_webhook: string | null;
   alert_discord_webhook: string | null;
+  alert_pagerduty_routing_key: string | null;
+  alert_opsgenie_api_key: string | null;
+  alert_opsgenie_responders: string | null;
+  alert_outbound_webhook: string | null;
+  alert_sms_phone: string | null;
+  alert_critical_min_severity: AlertSeverity;
+  alert_mute_until: string | null;
+  sms_configured: boolean;
+  firebase_configured: boolean;
+  firebase_web: FirebaseWebConfig | null;
+  push_device_count: number;
+}
+
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string | null;
+  projectId: string;
+  messagingSenderId: string;
+  appId: string;
+  vapidKey: string;
 }
 
 export interface AlertDeliveryResponse {
   delivery: AlertDeliverySettings;
   status?: string;
+}
+
+export interface AlertMuteWindow {
+  id: number;
+  team_id: number | null;
+  user_id: number | null;
+  scope: AlertMuteScope;
+  reason: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  active: boolean;
+}
+
+export interface AlertMutesResponse {
+  mute_until: string | null;
+  windows: AlertMuteWindow[];
 }
 
 export interface OnCallMember {
@@ -227,16 +296,131 @@ export interface OnCallSettings {
   enabled: boolean;
   primary_user_id: number | null;
   backup_user_id: number | null;
+  active_rotation_id: number | null;
   timezone: string;
   escalation_minutes: number;
-  notify_channels: Array<'email' | 'slack' | 'discord'>;
+  notify_channels: OnCallChannel[];
+  current_user_id?: number | null;
+  current_user_name?: string | null;
+}
+
+export interface OnCallRotation {
+  id: number;
+  name: string;
+  enabled: boolean;
+  timezone: string;
+  handoff_weekday: number;
+  handoff_time: string;
+  rotation_days: number;
+  anchor_at: string | null;
+  member_user_ids: number[];
+  members: Array<{ user_id: number; position: number; name: string | null }>;
+}
+
+export interface OnCallOverride {
+  id: number;
+  user_id: number;
+  user_name: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  reason: string | null;
+  active: boolean;
+}
+
+export interface OnCallEscalation {
+  id: number;
+  source_type: string;
+  source_id: number | null;
+  title: string;
+  body: string | null;
+  link: string | null;
+  primary_user_id: number | null;
+  backup_user_id: number | null;
+  escalation_minutes: number;
+  primary_notified_at: string | null;
+  backup_notified_at: string | null;
+  acknowledged_at: string | null;
+  acknowledged_by_user_id: number | null;
+  created_at: string | null;
 }
 
 export interface OnCallResponse {
   on_call: OnCallSettings | null;
   members: OnCallMember[];
+  rotations?: OnCallRotation[];
+  overrides?: OnCallOverride[];
+  open_escalations?: OnCallEscalation[];
   requires_team?: boolean;
   message?: string;
+  status?: string;
+}
+
+export interface StatusPageSummary {
+  id: number;
+  name: string;
+  slug: string;
+  is_public: boolean;
+  public_url: string;
+  items_count: number;
+  subscribers_count: number;
+  incidents_count: number;
+}
+
+export interface StatusPageItem {
+  uptime_check_id: number;
+  name: string | null;
+  type: string | null;
+}
+
+export interface StatusPageSubscriber {
+  id: number;
+  email: string;
+  confirmed: boolean;
+  confirmed_at: string | null;
+}
+
+export interface StatusPageMaintenance {
+  id: number;
+  title: string;
+  body: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  notify_subscribers: boolean;
+  active: boolean;
+}
+
+export interface StatusPageIncidentUpdate {
+  id: number;
+  status: StatusPageIncidentStatus;
+  body: string;
+  created_at: string | null;
+}
+
+export interface StatusPageIncident {
+  id: number;
+  title: string;
+  status: StatusPageIncidentStatus;
+  impact: StatusPageIncidentImpact;
+  resolved_at: string | null;
+  created_at: string | null;
+  updates: StatusPageIncidentUpdate[];
+}
+
+export interface StatusPageDetail extends StatusPageSummary {
+  description: string | null;
+  access_token: string | null;
+  items: StatusPageItem[];
+  subscribers: StatusPageSubscriber[];
+  maintenances: StatusPageMaintenance[];
+  incidents: StatusPageIncident[];
+}
+
+export interface StatusPagesListResponse {
+  pages: StatusPageSummary[];
+}
+
+export interface StatusPageDetailResponse {
+  page: StatusPageDetail;
   status?: string;
 }
 

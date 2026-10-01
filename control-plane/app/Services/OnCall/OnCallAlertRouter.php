@@ -9,6 +9,8 @@ use App\Models\TeamOnCallSetting;
 use App\Models\User;
 use App\Services\AlertChannels;
 use App\Services\AlertEmailDigest;
+use App\Services\AlertQuieting;
+use App\Services\CriticalOutbound;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -21,6 +23,8 @@ final class OnCallAlertRouter
     public function __construct(
         private readonly OnCallResolver $resolver,
         private readonly AlertChannels $channels,
+        private readonly CriticalOutbound $critical,
+        private readonly AlertQuieting $quieting,
     ) {}
 
     public function deliverCritical(
@@ -37,10 +41,15 @@ final class OnCallAlertRouter
         ?Server $server,
         AlertEmailDigest $digest,
         string $inAppType = 'critical',
+        string $severity = CriticalOutbound::SEVERITY_CRITICAL,
     ): void {
+        if (! $this->quieting->shouldNotify($teamId, $owner, $sourceType, $sourceId, $title)) {
+            return;
+        }
+
         $setting = $this->resolver->settingForTeam($teamId);
         $assignee = $this->resolver->primary($teamId, $owner);
-        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord'];
+        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
 
         $this->notifyAssignee(
             $assignee,
@@ -56,6 +65,9 @@ final class OnCallAlertRouter
             $server,
             $digest,
             criticalEmail: true,
+            severity: $severity,
+            sourceType: $sourceType,
+            sourceId: $sourceId,
         );
 
         if ($setting && $teamId) {
@@ -79,8 +91,10 @@ final class OnCallAlertRouter
         string $serverLabel,
         string $digestKind,
     ): void {
+        $this->quieting->resolveGroup($teamId, $owner, $sourceType, $sourceId, $title);
+
         $setting = $this->resolver->settingForTeam($teamId);
-        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord'];
+        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
 
         $open = $this->findOpen($teamId, $sourceType, $sourceId);
         $recipients = [];
@@ -121,6 +135,10 @@ final class OnCallAlertRouter
                 criticalEmail: false,
                 digestKind: $digestKind,
                 serverLabel: $serverLabel,
+                severity: CriticalOutbound::SEVERITY_INFO,
+                sourceType: $sourceType,
+                sourceId: $sourceId,
+                resolveCritical: true,
             );
         }
     }
@@ -134,11 +152,26 @@ final class OnCallAlertRouter
         }
     }
 
+    public function acknowledge(OnCallEscalation $escalation, User $actor): OnCallEscalation
+    {
+        if ($escalation->resolved_at) {
+            return $escalation;
+        }
+
+        $escalation->forceFill([
+            'acknowledged_at' => $escalation->acknowledged_at ?? now(),
+            'acknowledged_by_user_id' => $actor->id,
+        ])->save();
+
+        return $escalation->fresh();
+    }
+
     public function escalateDue(AlertEmailDigest $digest): int
     {
         $count = 0;
         $due = OnCallEscalation::query()
             ->whereNull('resolved_at')
+            ->whereNull('acknowledged_at')
             ->whereNull('backup_notified_at')
             ->whereNotNull('backup_user_id')
             ->whereNotNull('primary_notified_at')
@@ -160,7 +193,7 @@ final class OnCallAlertRouter
 
             $server = $row->server_id ? Server::query()->find($row->server_id) : null;
             $title = 'Escalation: '.$row->title;
-            $plain = "On-call escalated to backup after {$row->escalation_minutes} minutes with no resolution.\n\n"
+            $plain = "On-call escalated to backup after {$row->escalation_minutes} minutes with no acknowledgement.\n\n"
                 .trim((string) $row->body);
             $chat = "🚨 {$title}\n{$plain}";
 
@@ -178,6 +211,9 @@ final class OnCallAlertRouter
                 $server,
                 $digest,
                 criticalEmail: true,
+                severity: CriticalOutbound::SEVERITY_CRITICAL,
+                sourceType: $row->source_type,
+                sourceId: (int) $row->source_id,
             );
 
             $row->forceFill(['backup_notified_at' => now()])->save();
@@ -206,6 +242,10 @@ final class OnCallAlertRouter
         bool $criticalEmail,
         string $digestKind = 'alert',
         string $serverLabel = 'Server',
+        string $severity = CriticalOutbound::SEVERITY_CRITICAL,
+        ?string $sourceType = null,
+        ?int $sourceId = null,
+        bool $resolveCritical = false,
     ): void {
         InAppNotification::notify($assignee->id, $inAppType, $title, $plain, $link);
         if ($owner->id !== $assignee->id) {
@@ -228,6 +268,21 @@ final class OnCallAlertRouter
         }
 
         $this->notifyChatFiltered($assignee, $server, $chatText, $chatContext, $allowSlack, $allowDiscord);
+
+        $dedupe = ($sourceType ?? 'alert').':'.($sourceId ?? 0).':'.($server?->id ?? 0);
+        $meta = [
+            'dedupe_key' => $dedupe,
+            'link' => $link,
+            'severity' => $severity,
+            'source' => 'stackpilot',
+            'component' => $server?->name ?? ($sourceType ?? 'monitoring'),
+        ];
+
+        if ($resolveCritical) {
+            $this->critical->resolve($assignee, $title, $plain, $server, $meta, $allowedChannels);
+        } elseif ($criticalEmail) {
+            $this->critical->trigger($assignee, $title, $plain, $server, $meta, $allowedChannels);
+        }
     }
 
     private function notifyChatFiltered(
@@ -285,6 +340,8 @@ final class OnCallAlertRouter
             return;
         }
 
+        $backup = $this->resolver->backup($teamId);
+
         try {
             OnCallEscalation::query()->create([
                 'team_id' => $teamId,
@@ -292,7 +349,7 @@ final class OnCallAlertRouter
                 'source_id' => $sourceId,
                 'server_id' => $server?->id,
                 'primary_user_id' => $primary->id,
-                'backup_user_id' => $setting->backup_user_id,
+                'backup_user_id' => $backup?->id ?? $setting->backup_user_id,
                 'escalation_minutes' => max(5, (int) $setting->escalation_minutes),
                 'notify_channels' => $setting->channels(),
                 'title' => $title,

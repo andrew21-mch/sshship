@@ -40,6 +40,11 @@
                 'inputClass' => 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition',
             ])
 
+            @include('partials.server-provider-field', [
+                'selectedProvider' => old('provider', $server->provider ?: 'auto'),
+                'inputClass' => 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-50 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition',
+            ])
+
             <div class="grid md:grid-cols-3 gap-4">
                 <div class="md:col-span-2 space-y-1.5">
                     <label class="block text-xs font-medium text-slate-300" for="host">Host / IP address</label>
