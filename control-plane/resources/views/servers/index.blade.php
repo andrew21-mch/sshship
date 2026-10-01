@@ -193,6 +193,7 @@
                 <thead>
                     <tr class="border-b border-slate-800 text-xs text-slate-500">
                         <th class="px-5 py-3 text-left font-medium">Name</th>
+                        <th class="px-5 py-3 text-left font-medium">Provider</th>
                         <th class="px-5 py-3 text-left font-medium">Group</th>
                         <th class="px-5 py-3 text-left font-medium">Host</th>
                         <th class="px-5 py-3 text-left font-medium">User</th>
@@ -207,6 +208,19 @@
                             <a href="{{ route('servers.show', $server) }}" class="text-slate-100 hover:text-emerald-300 transition-colors">
                                 {{ $server->name }}
                             </a>
+                        </td>
+                        <td class="px-5 py-3 text-xs text-slate-400">
+                            @php
+                                $label = ($providerDetector ?? app(\App\Services\ServerProviderDetector::class))->label($server->provider);
+                            @endphp
+                            @if($server->provider)
+                                <span class="text-slate-300">{{ $label }}</span>
+                                @if($server->provider_source === 'detected')
+                                    <span class="text-slate-600" title="Auto-detected from host">· auto</span>
+                                @endif
+                            @else
+                                <span class="text-slate-600">Unknown</span>
+                            @endif
                         </td>
                         <td class="px-5 py-3 text-xs text-slate-400">
                             @if($canManageGroups ?? false)

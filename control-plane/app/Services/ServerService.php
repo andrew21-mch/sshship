@@ -101,6 +101,83 @@ class ServerService
     }
 
     /**
+     * Fill provider for servers that never had one set (legacy rows).
+     * Skips rows where the user manually chose a provider, and rows already scanned.
+     */
+    public function detectProviderIfMissing(Server $server, bool $tryReverseDns = true): Server
+    {
+        if ($server->provider_source === 'manual') {
+            return $server;
+        }
+
+        // Already scanned (whether we found a provider or not).
+        if ($server->provider_source === 'detected') {
+            return $server;
+        }
+
+        if (filled($server->provider)) {
+            return $server;
+        }
+
+        $detected = app(ServerProviderDetector::class)->detect((string) $server->host, $tryReverseDns);
+
+        $server->forceFill([
+            'provider' => $detected['provider'] ?? null,
+            'provider_source' => 'detected',
+        ])->save();
+
+        return $server;
+    }
+
+    /**
+     * @return array{updated: int, skipped: int, unknown: int}
+     */
+    public function backfillProviders(bool $tryReverseDns = true, ?int $limit = null): array
+    {
+        $updated = 0;
+        $skipped = 0;
+        $unknown = 0;
+
+        $query = Server::query()
+            ->where(function ($q) {
+                $q->whereNull('provider')
+                    ->orWhere(function ($q2) {
+                        $q2->whereNull('provider_source')->whereNotNull('provider');
+                    });
+            })
+            ->where(function ($q) {
+                $q->whereNull('provider_source')->orWhere('provider_source', '!=', 'manual');
+            })
+            ->orderBy('id');
+
+        if ($limit) {
+            $query->limit($limit);
+        }
+
+        foreach ($query->cursor() as $server) {
+            if ($server->provider_source === 'manual') {
+                $skipped++;
+
+                continue;
+            }
+
+            $before = $server->provider;
+            $this->detectProviderIfMissing($server, $tryReverseDns);
+            $server->refresh();
+
+            if ($server->provider && $server->provider !== $before) {
+                $updated++;
+            } elseif (! $server->provider) {
+                $unknown++;
+            } else {
+                $skipped++;
+            }
+        }
+
+        return compact('updated', 'skipped', 'unknown');
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{0: ?string, 1: ?string}
      */

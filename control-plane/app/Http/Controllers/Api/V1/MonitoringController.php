@@ -19,6 +19,8 @@ class MonitoringController extends Controller
     public function __construct(
         private readonly ServerMetricsTimeseries $timeseries,
         private readonly ServerRuntimeInspect $runtime,
+        private readonly \App\Services\ServerService $serverService,
+        private readonly \App\Services\ServerProviderDetector $providers,
     ) {}
 
     public function overview(Request $request): JsonResponse
@@ -31,7 +33,13 @@ class MonitoringController extends Controller
             ->serversQuery()
             ->with('group:id,name')
             ->orderBy('name')
-            ->get(['id', 'public_id', 'name', 'host', 'port', 'server_group_id']);
+            ->get(['id', 'public_id', 'name', 'host', 'port', 'server_group_id', 'provider', 'provider_source']);
+
+        foreach ($servers as $server) {
+            if (! $server->provider && $server->provider_source !== 'manual' && $server->provider_source !== 'detected') {
+                $this->serverService->detectProviderIfMissing($server);
+            }
+        }
 
         $groups = app(\App\Services\ServerGroupService::class)
             ->queryForUser($user)
@@ -57,6 +65,9 @@ class MonitoringController extends Controller
                 'name' => $server->name,
                 'host' => $server->host,
                 'port' => $server->port,
+                'provider' => $server->provider,
+                'provider_label' => $this->providers->label($server->provider),
+                'provider_source' => $server->provider_source,
                 'group' => $server->group ? [
                     'id' => $server->group->id,
                     'name' => $server->group->name,

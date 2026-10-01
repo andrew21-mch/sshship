@@ -112,6 +112,9 @@ export interface OverviewServer {
   name: string;
   host: string;
   port: number;
+  provider?: string | null;
+  provider_label?: string | null;
+  provider_source?: string | null;
   group?: { id: number; name: string } | null;
   latest: {
     recorded_at: string;

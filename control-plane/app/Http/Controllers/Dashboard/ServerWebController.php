@@ -62,18 +62,30 @@ class ServerWebController extends Controller
         $items = $query->paginate(15)->withQueryString();
         $groups = $this->serverGroups->queryForUser($request->user())->withCount('servers')->get();
 
+        // Legacy servers: fill provider on first list view when missing.
+        foreach ($items as $server) {
+            if (! $server->provider && $server->provider_source !== 'manual') {
+                $this->servers->detectProviderIfMissing($server);
+            }
+        }
+
         return view('servers.index', [
             'title' => 'Servers',
             'servers' => $items,
             'serverGroups' => $groups,
             'groupFilter' => is_string($groupFilter) ? $groupFilter : null,
             'canManageGroups' => $this->teamAccess($request)->canManageActiveWorkspace(),
+            'providerDetector' => app(\App\Services\ServerProviderDetector::class),
         ]);
     }
 
     public function show(Request $request, Server $server)
     {
         $this->authorizeServerView($request, $server);
+
+        if (! $server->provider && $server->provider_source !== 'manual') {
+            $this->servers->detectProviderIfMissing($server);
+        }
 
         $server->load(['projects' => fn ($q) => $q->with('deployments', fn ($q) => $q->latest('id')->limit(1))->orderBy('name')]);
 

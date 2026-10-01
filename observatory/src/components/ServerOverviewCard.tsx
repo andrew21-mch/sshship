@@ -36,6 +36,9 @@ export function ServerOverviewCard({ server, index = 0 }: Props) {
             <div className="mt-0.5 font-mono truncate text-[11px] text-slate-600">
               {server.host}:{server.port}
             </div>
+            {server.provider_label && server.provider_label !== 'Unknown' ? (
+              <div className="mt-1 text-[11px] text-slate-500">{server.provider_label}</div>
+            ) : null}
           </div>
           <span className={`status-pill shrink-0 ${health.className}`}>{health.label}</span>
         </div>
