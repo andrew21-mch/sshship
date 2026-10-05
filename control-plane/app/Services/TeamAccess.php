@@ -123,12 +123,11 @@ class TeamAccess
     /** Create servers/projects in the active workspace. */
     public function canCreateInActiveWorkspace(): bool
     {
-        $teamId = $this->user->current_team_id;
-        if (! $teamId) {
+        $role = $this->activeWorkspaceRole();
+        if ($role === null) {
+            // Personal workspace (or cleared stale team pointer)
             return true;
         }
-
-        $role = $this->roleIn(Team::query()->find($teamId));
 
         return in_array($role, [
             TeamMember::ROLE_OWNER,
@@ -139,25 +138,52 @@ class TeamAccess
 
     public function canManageActiveWorkspace(): bool
     {
-        $teamId = $this->user->current_team_id;
-        if (! $teamId) {
+        $role = $this->activeWorkspaceRole();
+        if ($role === null) {
+            // Personal workspace (or cleared stale team pointer)
             return true;
         }
 
-        return in_array($this->roleIn(Team::query()->find($teamId)), [
+        return in_array($role, [
             TeamMember::ROLE_OWNER,
             TeamMember::ROLE_ADMIN,
         ], true);
     }
 
+    /**
+     * Role in the session workspace, or null for personal.
+     * Clears a stale current_team_id when the team is missing or the user is not a member.
+     */
+    public function activeWorkspaceRole(): ?string
+    {
+        $teamId = $this->user->current_team_id;
+        if (! $teamId) {
+            return null;
+        }
+
+        $team = Team::query()->find($teamId);
+        $role = $this->roleIn($team);
+        if ($team && $role !== null) {
+            return $role;
+        }
+
+        // Stale pointer: team deleted, invite never accepted, or membership removed.
+        if ((int) $this->user->current_team_id === (int) $teamId) {
+            $this->user->forceFill(['current_team_id' => null])->save();
+        }
+
+        return null;
+    }
+
     /** Active team for the session, or abort when personal / missing. */
     public function activeTeamOrFail(): Team
     {
+        $role = $this->activeWorkspaceRole();
         $teamId = $this->user->current_team_id;
-        abort_unless($teamId, 422, 'Select a team workspace to manage on-call.');
+        abort_unless($teamId && $role !== null, 422, 'Select a team workspace to manage on-call.');
 
         $team = Team::query()->find($teamId);
-        abort_unless($team && $this->roleIn($team) !== null, 403);
+        abort_unless($team, 403);
 
         return $team;
     }
@@ -281,9 +307,11 @@ class TeamAccess
      */
     private function applyWorkspaceScope(Builder $query, string $teamColumn, string $userColumn): void
     {
+        // Resolves (and clears) a stale current_team_id before scoping.
+        $role = $this->activeWorkspaceRole();
         $teamId = $this->user->current_team_id;
 
-        if ($teamId && $this->roleIn(Team::query()->find($teamId)) !== null) {
+        if ($teamId && $role !== null) {
             $query->where($teamColumn, $teamId);
 
             return;

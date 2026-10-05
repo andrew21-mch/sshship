@@ -29,7 +29,7 @@ class ServerController extends Controller
 
     public function store(StoreServerRequest $request): JsonResponse
     {
-        abort_unless($this->teamAccess($request)->canCreateInActiveWorkspace(), 403);
+        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
 
         $server = $this->servers->create($request->user(), $request->validated());
 

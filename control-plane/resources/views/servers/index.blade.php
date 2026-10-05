@@ -8,6 +8,7 @@
 @endsection
 
 @section('topbar-actions')
+    @if($canAddServer ?? true)
     <a href="{{ route('servers.create') }}"
        class="btn-primary-sm">
         <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -15,6 +16,7 @@
         </svg>
         Add server
     </a>
+    @endif
 @endsection
 
 @section('content')
@@ -182,8 +184,12 @@
                 ? 'Connect a Linux VPS over SSH. Keys stay encrypted at rest.'
                 : 'Try another group filter, or pick a group in the list.',
             'icon' => 'M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01',
-            'ctaHref' => empty($groupFilter) ? route('servers.create') : route('servers.index'),
-            'ctaLabel' => empty($groupFilter) ? 'Connect your first VPS' : 'Show all servers',
+            'ctaHref' => empty($groupFilter)
+                ? (($canAddServer ?? true) ? route('servers.create') : route('servers.index'))
+                : route('servers.index'),
+            'ctaLabel' => empty($groupFilter)
+                ? (($canAddServer ?? true) ? 'Connect your first VPS' : 'No permission to add servers')
+                : 'Show all servers',
             'secondaryHref' => empty($groupFilter) ? route('vps') : null,
             'secondaryLabel' => empty($groupFilter) ? 'Compare VPS providers →' : null,
         ])

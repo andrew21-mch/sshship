@@ -75,6 +75,7 @@ class ServerWebController extends Controller
             'serverGroups' => $groups,
             'groupFilter' => is_string($groupFilter) ? $groupFilter : null,
             'canManageGroups' => $this->teamAccess($request)->canManageActiveWorkspace(),
+            'canAddServer' => $this->teamAccess($request)->canManageActiveWorkspace(),
             'providerDetector' => app(\App\Services\ServerProviderDetector::class),
         ]);
     }
@@ -1313,7 +1314,12 @@ BASH;
 
     public function create(Request $request)
     {
-        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+        $access = $this->teamAccess($request);
+        if (! $access->canManageActiveWorkspace()) {
+            return redirect()
+                ->route('servers.index')
+                ->with('plan_error', 'Only workspace owners and admins can add servers. Switch to your personal workspace or ask an admin.');
+        }
 
         $limits = PlanLimits::for($request->user());
 
@@ -1331,7 +1337,12 @@ BASH;
 
     public function store(StoreServerRequest $request)
     {
-        abort_unless($this->teamAccess($request)->canManageActiveWorkspace(), 403);
+        $access = $this->teamAccess($request);
+        if (! $access->canManageActiveWorkspace()) {
+            return redirect()
+                ->route('servers.index')
+                ->with('plan_error', 'Only workspace owners and admins can add servers. Switch to your personal workspace or ask an admin.');
+        }
 
         $limits = PlanLimits::for($request->user());
 
