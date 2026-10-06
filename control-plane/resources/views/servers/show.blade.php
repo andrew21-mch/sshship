@@ -1569,9 +1569,12 @@ function dockerEscapeHtml(s) {
         .replace(/"/g, '&quot;');
 }
 
+function dockerActionLabel(action) {
+    return action === 'rm' ? 'Delete' : (action.charAt(0).toUpperCase() + action.slice(1));
+}
+
 function dockerActionButtons(name) {
     if (!dockerCanOperate || !name) return '';
-    const safe = dockerEscapeHtml(name);
     return `<td class="px-3 py-2 text-right whitespace-nowrap">
         <button type="button" onclick="dockerRunAction('restart', ${JSON.stringify(name)})"
                 class="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 hover:bg-slate-800">Restart</button>
@@ -1579,19 +1582,22 @@ function dockerActionButtons(name) {
                 class="ml-1 rounded border border-slate-700 px-2 py-0.5 text-[10px] text-emerald-300/90 hover:bg-slate-800">Start</button>
         <button type="button" onclick="dockerRunAction('stop', ${JSON.stringify(name)})"
                 class="ml-1 rounded border border-slate-700 px-2 py-0.5 text-[10px] text-amber-300/90 hover:bg-slate-800">Stop</button>
+        <button type="button" onclick="dockerRunAction('rm', ${JSON.stringify(name)})"
+                class="ml-1 rounded border border-red-900/50 px-2 py-0.5 text-[10px] text-red-300/90 hover:bg-red-950/40">Delete</button>
     </td>`;
 }
 
 async function dockerRunAction(action, container) {
     if (!dockerCanOperate || !container) return;
-    const label = action.charAt(0).toUpperCase() + action.slice(1);
-    const typed = window.prompt(`Type "${container}" to ${action} this container:`);
+    const label = dockerActionLabel(action);
+    const promptVerb = action === 'rm' ? 'permanently delete' : action;
+    const typed = window.prompt(`Type "${container}" to ${promptVerb} this container:`);
     if (typed === null) return;
     if (typed !== container) {
         dockerSetMsg('Confirmation did not match the container name.', 'error');
         return;
     }
-    dockerSetMsg(`${label}ing ${container}…`);
+    dockerSetMsg(action === 'rm' ? `Deleting ${container}…` : `${label}ing ${container}…`);
     try {
         const res = await fetch(DOCKER_ACTION_URL, {
             method: 'POST',
@@ -1608,7 +1614,7 @@ async function dockerRunAction(action, container) {
             dockerSetMsg(data.message || data.output || `${label} failed.`, 'error');
             return;
         }
-        dockerSetMsg(`${label}ed ${container}.`, 'ok');
+        dockerSetMsg(action === 'rm' ? `Deleted ${container}.` : `${label}ed ${container}.`, 'ok');
         dockerRefresh();
     } catch (e) {
         dockerSetMsg(`${label} failed.`, 'error');

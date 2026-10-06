@@ -5,12 +5,12 @@ namespace App\Services;
 use App\Models\Server;
 
 /**
- * Allowlisted Docker lifecycle actions via SSH (restart / start / stop).
- * No rm/kill/exec — keep the blast radius small and auditable.
+ * Allowlisted Docker lifecycle actions via SSH (restart / start / stop / rm).
+ * No kill/exec/arbitrary flags beyond force-remove for delete.
  */
 class DockerContainerActionService
 {
-    public const ACTIONS = ['restart', 'start', 'stop'];
+    public const ACTIONS = ['restart', 'start', 'stop', 'rm'];
 
     public function __construct(
         private readonly ServerService $servers,
@@ -32,13 +32,17 @@ class DockerContainerActionService
         }
 
         $name = escapeshellarg($container);
+        // Delete: force-remove so a running container can be deleted after typed confirmation.
+        // Does not remove volumes or images.
+        $dockerCmd = $action === 'rm' ? "docker rm -f {$name}" : "docker {$action} {$name}";
+
         $script = <<<BASH
 set -euo pipefail
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker is not installed on this server."
   exit 2
 fi
-docker {$action} {$name}
+{$dockerCmd}
 BASH;
 
         $result = $this->servers->execScript($server, $script, 90);

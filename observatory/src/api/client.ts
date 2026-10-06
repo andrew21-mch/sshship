@@ -270,7 +270,7 @@ export async function fetchDockerLogs(
 
 export async function runDockerAction(
   serverRef: ServerRef,
-  action: 'restart' | 'start' | 'stop',
+  action: 'restart' | 'start' | 'stop' | 'rm',
   container: string,
   confirmation: string,
 ): Promise<{ ok: boolean; action: string; container: string; output?: string; message?: string | null }> {

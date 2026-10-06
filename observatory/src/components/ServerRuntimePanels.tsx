@@ -28,7 +28,11 @@ type PeekTarget =
   | { kind: 'pm2'; name: string }
   | null;
 
-type DockerAction = 'restart' | 'start' | 'stop';
+type DockerAction = 'restart' | 'start' | 'stop' | 'rm';
+
+function actionButtonLabel(action: DockerAction): string {
+  return action === 'rm' ? 'Delete' : action.charAt(0).toUpperCase() + action.slice(1);
+}
 
 function RuntimeTables({
   data,
@@ -110,17 +114,19 @@ function RuntimeTables({
                         ) : null}
                         {canActDocker && name ? (
                           <>
-                            {(['restart', 'start', 'stop'] as const).map((action) => (
+                            {(['restart', 'start', 'stop', 'rm'] as const).map((action) => (
                               <button
                                 key={action}
                                 type="button"
                                 disabled={busy}
-                                className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 disabled:opacity-40"
+                                className={
+                                  action === 'rm'
+                                    ? 'ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-red-400/90 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40'
+                                    : 'ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 disabled:opacity-40'
+                                }
                                 onClick={() => onDockerAction(action, name)}
                               >
-                                {actingKey === `${name}:${action}`
-                                  ? '…'
-                                  : action.charAt(0).toUpperCase() + action.slice(1)}
+                                {actingKey === `${name}:${action}` ? '…' : actionButtonLabel(action)}
                               </button>
                             ))}
                           </>
@@ -368,7 +374,7 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
           <p className="m-0 mt-0.5 text-xs text-slate-500">
             Containers, PM2 workers, systemd watches, and host processes
             {runtime.data.live ? ' · live SSH inspect' : ''}
-            {canActDocker ? ' · restart/start/stop enabled' : ''}
+            {canActDocker ? ' · restart/start/stop/delete enabled' : ''}
           </p>
         </div>
         {runtime.data.skip_reason ? (
@@ -398,22 +404,28 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
         open={pendingAction != null}
         title={
           pendingAction
-            ? `${pendingAction.action.charAt(0).toUpperCase() + pendingAction.action.slice(1)} container`
+            ? pendingAction.action === 'rm'
+              ? 'Delete container'
+              : `${actionButtonLabel(pendingAction.action)} container`
             : 'Confirm'
         }
         description={
           pendingAction
-            ? `This will ${pendingAction.action} “${pendingAction.name}” on the host via SSH. Type the container name to continue.`
+            ? pendingAction.action === 'rm'
+              ? `This permanently removes “${pendingAction.name}” on the host (force-stops if running). Volumes and images are kept. Type the container name to continue.`
+              : `This will ${pendingAction.action} “${pendingAction.name}” on the host via SSH. Type the container name to continue.`
             : ''
         }
         confirmLabel="Type"
         confirmText={pendingAction?.name ?? ''}
         confirmButtonLabel={
-          pendingAction
-            ? pendingAction.action.charAt(0).toUpperCase() + pendingAction.action.slice(1)
-            : 'Confirm'
+          pendingAction ? actionButtonLabel(pendingAction.action) : 'Confirm'
         }
-        danger={pendingAction?.action === 'stop' || pendingAction?.action === 'restart'}
+        danger={
+          pendingAction?.action === 'stop' ||
+          pendingAction?.action === 'restart' ||
+          pendingAction?.action === 'rm'
+        }
         busy={actionMutation.isPending}
         onClose={() => {
           if (!actionMutation.isPending) setPendingAction(null);

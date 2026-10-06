@@ -113,8 +113,44 @@ class DockerContainerActionTest extends TestCase
             'ssh_private_key' => 'FAKE',
         ]);
 
-        $result = app(DockerContainerActionService::class)->run($server, 'rm', 'web');
+        $result = app(DockerContainerActionService::class)->run($server, 'kill', 'web');
         $this->assertFalse($result['ok']);
+    }
+
+    public function test_web_rm_runs_force_remove(): void
+    {
+        $user = User::factory()->create(['plan' => 'pro']);
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'name' => 'edge',
+            'host' => '192.0.2.59',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'FAKE',
+        ]);
+
+        $this->app->instance(ExecutorClient::class, new class extends ExecutorClient {
+            public function __construct() {}
+
+            public function exec(array $sshPayload, string $script, int $timeoutSeconds = 60): array
+            {
+                if (! str_contains($script, 'docker rm -f')) {
+                    return ['ok' => false, 'message' => 'unexpected script', 'output' => ''];
+                }
+
+                return ['ok' => true, 'output' => 'web', 'message' => null];
+            }
+        });
+
+        $this->actingAs($user)
+            ->postJson(route('servers.docker.action', $server), [
+                'action' => 'rm',
+                'container' => 'web',
+                'confirmation' => 'web',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('action', 'rm');
     }
 
     public function test_api_docker_action_requires_deploy_ability(): void
