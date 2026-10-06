@@ -66,6 +66,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::delete('teams/{team}/sso', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'destroy']);
 
             Route::get('monitoring/overview',                          [MonitoringController::class, 'overview']);
+            Route::get('monitoring/disk-growth',                       [MonitoringController::class, 'diskGrowth']);
             Route::get('monitoring/alerts/recent',                      [MonitoringController::class, 'recentAlerts']);
             Route::post('monitoring/alerts/ack-all',                    [MonitoringController::class, 'acknowledgeAlerts']);
             Route::post('monitoring/alerts/{alert}/ack',                [MonitoringController::class, 'acknowledgeAlert']);

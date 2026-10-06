@@ -57,6 +57,14 @@ export function TopBar() {
         <span className="font-medium text-slate-200">Servers</span>
       </>
     );
+  } else if (location.pathname === '/disk-growth') {
+    breadcrumb = (
+      <>
+        <span className="text-slate-600">Observatory</span>
+        <span className="text-slate-700">/</span>
+        <span className="font-medium text-slate-200">Disk growth</span>
+      </>
+    );
   } else if (location.pathname === '/uptime') {
     breadcrumb = (
       <>

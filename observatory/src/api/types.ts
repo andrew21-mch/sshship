@@ -600,6 +600,20 @@ export interface DiskGrowthForecast {
   message?: string | null;
 }
 
+export interface FleetDiskGrowthItem extends DiskGrowthForecast {
+  server_id: number;
+  server_public_id: string | null;
+  server_name: string;
+}
+
+export interface FleetDiskGrowthResponse {
+  lookback_days: number;
+  alert_eta_days: number;
+  servers_scanned: number;
+  at_risk: number;
+  items: FleetDiskGrowthItem[];
+}
+
 export interface FilesystemsResponse {
   server_id: number;
   recorded_at: string | null;

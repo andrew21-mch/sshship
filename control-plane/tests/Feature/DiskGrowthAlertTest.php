@@ -121,4 +121,41 @@ class DiskGrowthAlertTest extends TestCase
                 'disk_growth',
             ]);
     }
+
+    public function test_fleet_disk_growth_endpoint(): void
+    {
+        $user = User::factory()->create(['plan' => 'starter']);
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'name' => 'fleet-a',
+            'host' => '192.0.2.40',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'FAKE',
+        ]);
+
+        $svc = app(DiskGrowthService::class);
+        for ($i = 0; $i < 5; $i++) {
+            $svc->recordDailySnapshots($server, [[
+                'mount' => '/',
+                'fs' => '/dev/sda1',
+                'size_gb' => 100,
+                'used_gb' => 40 + $i,
+                'avail_gb' => 60 - $i,
+                'use_percent' => 40 + $i,
+            ]], now()->subDays(4 - $i)->startOfDay());
+        }
+
+        \Laravel\Sanctum\Sanctum::actingAs($user, ['read']);
+
+        $this->getJson('/api/v1/monitoring/disk-growth')
+            ->assertOk()
+            ->assertJsonPath('servers_scanned', 1)
+            ->assertJsonStructure([
+                'lookback_days',
+                'alert_eta_days',
+                'at_risk',
+                'items' => [['server_name', 'mount', 'trend', 'growth_gb_per_day']],
+            ]);
+    }
 }

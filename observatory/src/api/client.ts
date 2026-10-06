@@ -5,6 +5,7 @@ import type {
   AuthUser,
   DashboardsResponse,
   FilesystemsResponse,
+  FleetDiskGrowthResponse,
   MeResponse,
   MetricRange,
   ObservatoryDashboard,
@@ -278,6 +279,10 @@ export async function fetchPm2Logs(
 
 export async function fetchServerFilesystems(serverRef: ServerRef): Promise<FilesystemsResponse> {
   return request<FilesystemsResponse>(`/api/v1/servers/${serverRef}/filesystems`);
+}
+
+export async function fetchFleetDiskGrowth(): Promise<FleetDiskGrowthResponse> {
+  return request<FleetDiskGrowthResponse>('/api/v1/monitoring/disk-growth');
 }
 
 export async function fetchDashboards(): Promise<DashboardsResponse> {

@@ -8,6 +8,7 @@ use App\Models\InAppNotification;
 use App\Models\Server;
 use App\Models\ServerMetric;
 use App\Services\PlanLimits;
+use App\Services\DiskGrowthService;
 use App\Services\ServerMetricsTimeseries;
 use App\Services\ServerRuntimeInspect;
 use App\Support\LatestServerMetricQuery;
@@ -100,6 +101,94 @@ class MonitoringController extends Controller
         ]);
     }
 
+    /**
+     * Fleet disk growth forecasts from daily mount history.
+     */
+    public function diskGrowth(Request $request): JsonResponse
+    {
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('metrics')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('metrics'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        $servers = $this->teamAccess($request)
+            ->serversQuery()
+            ->orderBy('name')
+            ->get(['id', 'public_id', 'name']);
+
+        $service = app(DiskGrowthService::class);
+        $items = [];
+
+        foreach ($servers as $server) {
+            foreach ($service->analyze($server) as $row) {
+                $items[] = [
+                    'server_id' => $server->id,
+                    'server_public_id' => $server->public_id,
+                    'server_name' => $server->name,
+                    'mount' => $row['mount'] ?? null,
+                    'fs' => $row['fs'] ?? null,
+                    'used_gb' => $row['used_gb'] ?? null,
+                    'size_gb' => $row['size_gb'] ?? null,
+                    'avail_gb' => $row['avail_gb'] ?? null,
+                    'use_percent' => $row['use_percent'] ?? null,
+                    'samples' => $row['samples'] ?? null,
+                    'span_days' => $row['span_days'] ?? null,
+                    'growth_gb_per_day' => $row['growth_gb_per_day'] ?? null,
+                    'days_until_full' => $row['days_until_full'] ?? null,
+                    'full_at' => $row['full_at'] ?? null,
+                    'trend' => $row['trend'] ?? null,
+                    'confidence' => $row['confidence'] ?? null,
+                    'message' => $row['message'] ?? null,
+                ];
+            }
+        }
+
+        usort($items, static function (array $a, array $b): int {
+            $aEta = $a['days_until_full'];
+            $bEta = $b['days_until_full'];
+            $aGrowing = ($a['trend'] ?? '') === 'growing';
+            $bGrowing = ($b['trend'] ?? '') === 'growing';
+            if ($aGrowing !== $bGrowing) {
+                return $aGrowing ? -1 : 1;
+            }
+            if ($aEta !== null || $bEta !== null) {
+                if ($aEta === null) {
+                    return 1;
+                }
+                if ($bEta === null) {
+                    return -1;
+                }
+                if ($aEta !== $bEta) {
+                    return $aEta <=> $bEta;
+                }
+            }
+
+            $byServer = strcmp((string) $a['server_name'], (string) $b['server_name']);
+            if ($byServer !== 0) {
+                return $byServer;
+            }
+
+            return strcmp((string) ($a['mount'] ?? ''), (string) ($b['mount'] ?? ''));
+        });
+
+        $atRisk = collect($items)
+            ->filter(fn ($r) => ($r['trend'] ?? '') === 'growing'
+                && $r['days_until_full'] !== null
+                && $r['days_until_full'] <= (int) config('stackpilot.metrics.disk_growth.alert_eta_days', 14))
+            ->count();
+
+        return response()->json([
+            'lookback_days' => (int) config('stackpilot.metrics.disk_growth.lookback_days', 14),
+            'alert_eta_days' => (int) config('stackpilot.metrics.disk_growth.alert_eta_days', 14),
+            'servers_scanned' => $servers->count(),
+            'at_risk' => $atRisk,
+            'items' => array_values($items),
+        ]);
+    }
+
     public function serverMetrics(Request $request, Server $server): JsonResponse
     {
         $this->authorizeServerView($request, $server);
@@ -135,7 +224,7 @@ class MonitoringController extends Controller
 
         $latest = LatestServerMetricQuery::firstForServer($server->id);
         $rows = is_array($latest?->filesystems) ? $latest->filesystems : [];
-        $growthByMount = collect(app(\App\Services\DiskGrowthService::class)->analyze($server))
+        $growthByMount = collect(app(DiskGrowthService::class)->analyze($server))
             ->keyBy('mount');
 
         $filesystems = [];

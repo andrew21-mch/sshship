@@ -10,6 +10,7 @@ import { AlertMutePage } from './pages/AlertMutePage';
 import { AlertSoundSettingsPage } from './pages/AlertSoundSettingsPage';
 import { ComparePage } from './pages/ComparePage';
 import { DashboardsPage } from './pages/DashboardsPage';
+import { DiskGrowthPage } from './pages/DiskGrowthPage';
 import { HandoffPage } from './pages/HandoffPage';
 import { LoginPage } from './pages/LoginPage';
 import { OnCallPage } from './pages/OnCallPage';
@@ -71,6 +72,7 @@ export default function App() {
                 <Route path="dashboards" element={<DashboardsPage />} />
                 <Route path="servers" element={<ServersPage />} />
                 <Route path="servers/:serverId" element={<ServerMetricsPage />} />
+                <Route path="disk-growth" element={<DiskGrowthPage />} />
                 <Route path="compare" element={<ComparePage />} />
                 <Route path="uptime" element={<UptimeListPage />} />
                 <Route path="uptime/new" element={<UptimeCheckFormPage />} />
