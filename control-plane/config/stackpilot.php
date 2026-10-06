@@ -102,6 +102,19 @@ return [
     'metrics' => [
         'raw_retention_hours' => (int) env('STACKPILOT_METRICS_RAW_RETENTION_HOURS', 24),
         'prune_batch_size' => (int) env('STACKPILOT_METRICS_PRUNE_BATCH_SIZE', 5000),
+        /*
+        | Daily per-mount snapshots (survives raw metric prune) for growth forecasts.
+        | Alert when a mount is projected to fill within alert_eta_days at the fitted rate.
+        */
+        'disk_growth' => [
+            'lookback_days' => (int) env('STACKPILOT_DISK_GROWTH_LOOKBACK_DAYS', 14),
+            'min_samples' => (int) env('STACKPILOT_DISK_GROWTH_MIN_SAMPLES', 3),
+            'min_span_days' => (int) env('STACKPILOT_DISK_GROWTH_MIN_SPAN_DAYS', 2),
+            'alert_eta_days' => (int) env('STACKPILOT_DISK_GROWTH_ALERT_ETA_DAYS', 14),
+            'alert_min_rate_gb_per_day' => (float) env('STACKPILOT_DISK_GROWTH_ALERT_MIN_RATE', 0.1),
+            'alert_cooldown_hours' => (int) env('STACKPILOT_DISK_GROWTH_ALERT_COOLDOWN_HOURS', 24),
+            'snapshot_retention_days' => (int) env('STACKPILOT_DISK_GROWTH_RETENTION_DAYS', 400),
+        ],
     ],
 
     /*

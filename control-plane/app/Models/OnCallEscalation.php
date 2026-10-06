@@ -13,6 +13,8 @@ class OnCallEscalation extends Model
 
     public const SOURCE_PROJECT_HEALTH = 'project_health';
 
+    public const SOURCE_DISK_GROWTH = 'disk_growth';
+
     protected $fillable = [
         'team_id',
         'source_type',

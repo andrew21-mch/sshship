@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\Migration;
 use App\Models\ProjectEnvVar;
 use App\Services\PlanLimits;
+use App\Services\DiskGrowthService;
 use App\Services\Executor\ExecutorClient;
 use App\Services\ProjectService;
 use App\Services\ServerAppDiscoveryService;
@@ -112,11 +113,17 @@ class ServerWebController extends Controller
 
         $server->makeHidden(['ssh_private_key', 'ssh_known_hosts']);
 
+        $diskGrowth = [];
+        if (PlanLimits::for($request->user())->can('metrics')) {
+            $diskGrowth = app(DiskGrowthService::class)->analyze($server);
+        }
+
         return view('servers.show', [
             'title'             => $server->name,
             'server'            => $server,
             'metrics'           => $metrics,
             'latestMetric'      => $latestMetric,
+            'diskGrowth'        => $diskGrowth,
             'quickCommandItems' => $this->quickCommands->actionSummaries(),
             'timeline'          => $timeline,
             'canManageServer'   => $access->canManageServer($server),

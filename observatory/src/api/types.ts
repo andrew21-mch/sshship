@@ -575,12 +575,36 @@ export interface FilesystemMount {
   used_gb: number | null;
   avail_gb: number | null;
   use_percent: number | null;
+  growth_gb_per_day?: number | null;
+  days_until_full?: number | null;
+  full_at?: string | null;
+  trend?: 'growing' | 'stable' | 'shrinking' | 'insufficient_data' | string | null;
+  confidence?: 'low' | 'medium' | 'high' | string | null;
+  message?: string | null;
+}
+
+export interface DiskGrowthForecast {
+  mount: string;
+  fs?: string | null;
+  used_gb?: number | null;
+  size_gb?: number | null;
+  avail_gb?: number | null;
+  use_percent?: number | null;
+  samples?: number;
+  span_days?: number;
+  growth_gb_per_day?: number | null;
+  days_until_full?: number | null;
+  full_at?: string | null;
+  trend?: string | null;
+  confidence?: string | null;
+  message?: string | null;
 }
 
 export interface FilesystemsResponse {
   server_id: number;
   recorded_at: string | null;
   filesystems: FilesystemMount[];
+  disk_growth?: DiskGrowthForecast[];
 }
 
 export type DashboardKind = 'overview' | 'server' | 'compare';

@@ -135,12 +135,16 @@ class MonitoringController extends Controller
 
         $latest = LatestServerMetricQuery::firstForServer($server->id);
         $rows = is_array($latest?->filesystems) ? $latest->filesystems : [];
+        $growthByMount = collect(app(\App\Services\DiskGrowthService::class)->analyze($server))
+            ->keyBy('mount');
 
         $filesystems = [];
         foreach ($rows as $row) {
             if (! is_array($row)) {
                 continue;
             }
+            $mount = (string) ($row['mount'] ?? '');
+            $growth = $growthByMount->get($mount) ?? $growthByMount->get(rtrim($mount, '/') ?: '/');
             $filesystems[] = [
                 'fs' => $row['fs'] ?? null,
                 'mount' => $row['mount'] ?? null,
@@ -148,10 +152,52 @@ class MonitoringController extends Controller
                 'used_gb' => isset($row['used_gb']) ? round((float) $row['used_gb'], 2) : null,
                 'avail_gb' => isset($row['avail_gb']) ? round((float) $row['avail_gb'], 2) : null,
                 'use_percent' => isset($row['use_percent']) ? round((float) $row['use_percent'], 1) : null,
+                'growth_gb_per_day' => is_array($growth) ? ($growth['growth_gb_per_day'] ?? null) : null,
+                'days_until_full' => is_array($growth) ? ($growth['days_until_full'] ?? null) : null,
+                'full_at' => is_array($growth) ? ($growth['full_at'] ?? null) : null,
+                'trend' => is_array($growth) ? ($growth['trend'] ?? null) : null,
+                'confidence' => is_array($growth) ? ($growth['confidence'] ?? null) : null,
+                'message' => is_array($growth) ? ($growth['message'] ?? null) : null,
+            ];
+        }
+
+        // Include mounts that have history but aren't in the latest raw sample
+        foreach ($growthByMount as $mount => $growth) {
+            $exists = collect($filesystems)->contains(fn ($f) => ($f['mount'] ?? null) === $mount);
+            if ($exists || ! is_array($growth)) {
+                continue;
+            }
+            $filesystems[] = [
+                'fs' => $growth['fs'] ?? null,
+                'mount' => $mount,
+                'size_gb' => $growth['size_gb'] ?? null,
+                'used_gb' => $growth['used_gb'] ?? null,
+                'avail_gb' => $growth['avail_gb'] ?? null,
+                'use_percent' => $growth['use_percent'] ?? null,
+                'growth_gb_per_day' => $growth['growth_gb_per_day'] ?? null,
+                'days_until_full' => $growth['days_until_full'] ?? null,
+                'full_at' => $growth['full_at'] ?? null,
+                'trend' => $growth['trend'] ?? null,
+                'confidence' => $growth['confidence'] ?? null,
+                'message' => $growth['message'] ?? null,
             ];
         }
 
         usort($filesystems, static function (array $a, array $b): int {
+            $aEta = $a['days_until_full'];
+            $bEta = $b['days_until_full'];
+            if ($aEta !== null || $bEta !== null) {
+                if ($aEta === null) {
+                    return 1;
+                }
+                if ($bEta === null) {
+                    return -1;
+                }
+                if ($aEta !== $bEta) {
+                    return $aEta <=> $bEta;
+                }
+            }
+
             return strcmp((string) ($a['mount'] ?? ''), (string) ($b['mount'] ?? ''));
         });
 
@@ -159,6 +205,7 @@ class MonitoringController extends Controller
             'server_id' => $server->id,
             'recorded_at' => $latest?->recorded_at?->toIso8601String(),
             'filesystems' => array_values($filesystems),
+            'disk_growth' => array_values($growthByMount->all()),
         ]);
     }
 

@@ -130,6 +130,11 @@ class Server extends Model
         return $this->hasMany(ServerSystemdWatch::class);
     }
 
+    public function filesystemDailies(): HasMany
+    {
+        return $this->hasMany(ServerFilesystemDaily::class);
+    }
+
     /**
      * Fields for executor SSH endpoints (/deploy, /exec, /ssh-test) and terminal exchange.
      *

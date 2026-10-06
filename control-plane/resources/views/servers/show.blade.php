@@ -267,6 +267,96 @@
         </div>
     </div>
 
+    @if(! empty($diskGrowth))
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="border-b border-slate-800 px-5 py-3.5">
+            <h2 class="text-sm font-semibold text-slate-200">Disk growth forecast</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+                Daily mount snapshots with linear growth fit. Alerts when a volume may fill within
+                {{ (int) config('stackpilot.metrics.disk_growth.alert_eta_days', 14) }} days.
+            </p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead class="bg-slate-800/40 border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="px-4 py-2 text-left">Mount</th>
+                        <th class="px-4 py-2 text-right">Used</th>
+                        <th class="px-4 py-2 text-right hidden sm:table-cell">Growth / day</th>
+                        <th class="px-4 py-2 text-right">Days to full</th>
+                        <th class="px-4 py-2 text-left hidden md:table-cell">Trend</th>
+                        <th class="px-4 py-2 text-left hidden lg:table-cell">Notes</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/50">
+                    @foreach($diskGrowth as $g)
+                        @php
+                            $eta = $g['days_until_full'] ?? null;
+                            $etaClass = $eta === null
+                                ? 'text-slate-400'
+                                : ($eta <= 7 ? 'text-red-300' : ($eta <= 14 ? 'text-amber-300' : 'text-slate-200'));
+                            $trend = $g['trend'] ?? 'insufficient_data';
+                        @endphp
+                        <tr class="hover:bg-slate-800/20">
+                            <td class="px-4 py-2.5 font-mono text-slate-200">
+                                {{ $g['mount'] }}
+                                @if(! empty($g['fs']))
+                                    <span class="block text-[10px] text-slate-600 truncate max-w-[12rem]">{{ $g['fs'] }}</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-2.5 text-right text-slate-300 tabular-nums">
+                                {{ number_format($g['used_gb'] ?? 0, 1) }}
+                                <span class="text-slate-600">/</span>
+                                {{ number_format($g['size_gb'] ?? 0, 1) }} GB
+                                @if(isset($g['use_percent']))
+                                    <span class="block text-[10px] text-slate-500">{{ $g['use_percent'] }}%</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-2.5 text-right text-slate-400 tabular-nums hidden sm:table-cell">
+                                @if($g['growth_gb_per_day'] !== null)
+                                    {{ ($g['growth_gb_per_day'] > 0 ? '+' : '').number_format($g['growth_gb_per_day'], 2) }} GB
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="px-4 py-2.5 text-right font-medium tabular-nums {{ $etaClass }}">
+                                @if($eta !== null)
+                                    {{ $eta < 1 ? '< 1' : number_format($eta, 1) }}
+                                    @if(! empty($g['full_at']))
+                                        <span class="block text-[10px] font-normal text-slate-500">~{{ $g['full_at'] }}</span>
+                                    @endif
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="px-4 py-2.5 hidden md:table-cell">
+                                <span class="text-[10px] uppercase tracking-wider
+                                    {{ $trend === 'growing' ? 'text-amber-300' : ($trend === 'shrinking' ? 'text-emerald-400' : 'text-slate-500') }}">
+                                    {{ str_replace('_', ' ', $trend) }}
+                                </span>
+                                @if(! empty($g['confidence']))
+                                    <span class="ml-1 text-[10px] text-slate-600">{{ $g['confidence'] }}</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-2.5 text-slate-500 hidden lg:table-cell max-w-xs">
+                                {{ $g['message'] ?? '' }}
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @elseif($limits->can('metrics') && $latestMetric)
+    <div class="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 px-5 py-4">
+        <p class="text-xs font-medium text-slate-300">Disk growth forecast</p>
+        <p class="text-[11px] text-slate-500 mt-1">
+            After a few days of automatic metrics collection, sshship will show per-mount growth rate and days until full.
+            Make sure the scheduler is running so daily snapshots accumulate.
+        </p>
+    </div>
+    @endif
+
     {{-- Sparkline history --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
         <div class="flex items-center justify-between mb-4">

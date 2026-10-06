@@ -10,6 +10,7 @@ use App\Support\ServerMetricsScript;
 use App\Services\DefaultServerCriticalAlerts;
 use App\Services\AlertChannels;
 use App\Services\AlertEmailDigest;
+use App\Services\DiskGrowthService;
 use App\Services\Executor\ExecutorClient;
 use App\Services\NotificationService;
 use App\Services\OnCall\OnCallAlertRouter;
@@ -118,6 +119,7 @@ BASH;
         $digest->flush();
 
         $retention->pruneExpiredRaw();
+        app(DiskGrowthService::class)->pruneExpired();
 
         $this->info("Done. Collected metrics for {$servers->count()} server(s).");
         return self::SUCCESS;
@@ -149,6 +151,12 @@ BASH;
                 'failed_services' => $this->parseFailedServicesB64($data['FAILED_B64'] ?? null),
                 'recorded_at'   => now(),
             ]);
+
+            if (is_array($created->filesystems) && $created->filesystems !== []) {
+                $growth = app(DiskGrowthService::class);
+                $growth->recordDailySnapshots($server, $created->filesystems);
+                $growth->checkAndAlert($server, $digest);
+            }
 
             $this->line("  [ok] #{$server->id} {$server->name}  — CPU: ".($data['CPU'] ?? '?').'%  RAM: '.($data['RAM_USED'] ?? '?').'MB');
 
