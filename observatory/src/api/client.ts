@@ -272,10 +272,11 @@ export async function runDockerAction(
   serverRef: ServerRef,
   action: 'restart' | 'start' | 'stop',
   container: string,
+  confirmation: string,
 ): Promise<{ ok: boolean; action: string; container: string; output?: string; message?: string | null }> {
   return request(`/api/v1/servers/${serverRef}/runtime/docker-action`, {
     method: 'POST',
-    body: JSON.stringify({ action, container }),
+    body: JSON.stringify({ action, container, confirmation }),
   });
 }
 

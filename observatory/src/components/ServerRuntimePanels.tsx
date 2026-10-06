@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { fetchDockerLogs, fetchPm2Logs, fetchServerRuntime, runDockerAction } from '../api/client';
 import type { ServerRuntimeResponse } from '../api/types';
 import { useAuth } from '../context/AuthContext';
+import { ConfirmActionModal } from './ConfirmActionModal';
 import { DashboardPanel } from './DashboardPanel';
 import { LogPeekModal } from './LogPeekModal';
 
@@ -273,10 +274,13 @@ interface Props {
   refreshMs: number | false;
 }
 
+type PendingDockerAction = { action: DockerAction; name: string };
+
 export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
   const { session, features } = useAuth();
   const queryClient = useQueryClient();
   const [peek, setPeek] = useState<PeekTarget>(null);
+  const [pendingAction, setPendingAction] = useState<PendingDockerAction | null>(null);
   const [actingKey, setActingKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -306,13 +310,14 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
 
   const actionMutation = useMutation({
     mutationFn: ({ action, name }: { action: DockerAction; name: string }) =>
-      runDockerAction(serverRef, action, name),
+      runDockerAction(serverRef, action, name, name),
     onMutate: ({ action, name }) => {
       setActionError(null);
       setActingKey(`${name}:${action}`);
     },
     onSuccess: async () => {
       setActingKey(null);
+      setPendingAction(null);
       await queryClient.invalidateQueries({ queryKey: ['runtime', serverRef] });
     },
     onError: (err) => {
@@ -323,14 +328,10 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
 
   const closePeek = useCallback(() => setPeek(null), []);
 
-  const onDockerAction = useCallback(
-    (action: DockerAction, name: string) => {
-      const label = action.charAt(0).toUpperCase() + action.slice(1);
-      if (!window.confirm(`${label} container "${name}"?`)) return;
-      actionMutation.mutate({ action, name });
-    },
-    [actionMutation],
-  );
+  const onDockerAction = useCallback((action: DockerAction, name: string) => {
+    setActionError(null);
+    setPendingAction({ action, name });
+  }, []);
 
   if (runtime.isLoading) {
     return (
@@ -391,6 +392,36 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
         loading={logsQuery.isFetching}
         error={logsQuery.error ? (logsQuery.error as Error).message : null}
         onClose={closePeek}
+      />
+
+      <ConfirmActionModal
+        open={pendingAction != null}
+        title={
+          pendingAction
+            ? `${pendingAction.action.charAt(0).toUpperCase() + pendingAction.action.slice(1)} container`
+            : 'Confirm'
+        }
+        description={
+          pendingAction
+            ? `This will ${pendingAction.action} “${pendingAction.name}” on the host via SSH. Type the container name to continue.`
+            : ''
+        }
+        confirmLabel="Type"
+        confirmText={pendingAction?.name ?? ''}
+        confirmButtonLabel={
+          pendingAction
+            ? pendingAction.action.charAt(0).toUpperCase() + pendingAction.action.slice(1)
+            : 'Confirm'
+        }
+        danger={pendingAction?.action === 'stop' || pendingAction?.action === 'restart'}
+        busy={actionMutation.isPending}
+        onClose={() => {
+          if (!actionMutation.isPending) setPendingAction(null);
+        }}
+        onConfirm={() => {
+          if (!pendingAction) return;
+          actionMutation.mutate(pendingAction);
+        }}
       />
     </div>
   );

@@ -826,7 +826,18 @@ BASH;
         $data = $request->validate([
             'action' => ['required', 'string', Rule::in(DockerContainerActionService::ACTIONS)],
             'container' => ['required', 'string', 'max:200', 'regex:/^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$/'],
+            'confirmation' => ['required', 'string', 'max:200'],
         ]);
+
+        $confirm = (string) $data['confirmation'];
+        $expected = (string) $data['container'];
+        if ($confirm === '' || strlen($confirm) !== strlen($expected) || ! hash_equals($expected, $confirm)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Type the container name exactly to confirm this action.',
+                'errors' => ['confirmation' => ['Type the container name exactly to confirm this action.']],
+            ], 422);
+        }
 
         $result = $this->dockerActions->run($server, $data['action'], $data['container']);
 

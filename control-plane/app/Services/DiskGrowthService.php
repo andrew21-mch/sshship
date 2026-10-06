@@ -121,6 +121,11 @@ class DiskGrowthService
                 continue;
             }
 
+            // Skip boot/EFI and other noise already stored from older collectors.
+            if (! $this->isForecastMount((string) $mount, (string) ($latest->fs ?? ''), (float) $latest->size_gb)) {
+                continue;
+            }
+
             $base = [
                 'mount' => (string) $mount,
                 'fs' => $latest->fs,
@@ -134,7 +139,7 @@ class DiskGrowthService
                 'days_until_full' => null,
                 'full_at' => null,
                 'trend' => 'insufficient_data',
-                'confidence' => 'low',
+                'confidence' => null,
                 'message' => 'Collecting history — need a few more daily samples.',
             ];
 
@@ -299,7 +304,23 @@ class DiskGrowthService
         $fs = strtolower((string) ($row['fs'] ?? ''));
         $size = (float) ($row['size_gb'] ?? 0);
 
-        if ($mount === '' || $size < 0.5) {
+        return $this->isForecastMount($mount, $fs, $size);
+    }
+
+    /**
+     * Mounts worth forecasting for fill risk (skip boot/EFI and other noise).
+     */
+    public function isForecastMount(string $mount, string $fs, float $sizeGb): bool
+    {
+        $mount = $this->normalizeMount($mount);
+        $fs = strtolower($fs);
+
+        if ($mount === '' || $sizeGb < 0.5) {
+            return false;
+        }
+
+        // Fixed firmware/boot partitions — almost never the capacity risk we care about.
+        if (preg_match('#^/(boot|efi|boot/efi)(/|$)#', $mount)) {
             return false;
         }
 
@@ -314,6 +335,12 @@ class DiskGrowthService
         }
 
         if (str_contains($fs, 'overlay') || str_contains($mount, '/docker/overlay')) {
+            return false;
+        }
+
+        // vfat EFI partitions often report as /dev/sda15 with mount /boot/efi (already skipped),
+        // but also reject tiny vfat volumes used only for firmware.
+        if (($fs === 'vfat' || $fs === 'fat32' || str_contains($fs, 'vfat')) && $sizeGb <= 2.0) {
             return false;
         }
 

@@ -332,10 +332,10 @@
                             <td class="px-4 py-2.5 hidden md:table-cell">
                                 <span class="text-[10px] uppercase tracking-wider
                                     {{ $trend === 'growing' ? 'text-amber-300' : ($trend === 'shrinking' ? 'text-emerald-400' : 'text-slate-500') }}">
-                                    {{ str_replace('_', ' ', $trend) }}
+                                    {{ $trend === 'insufficient_data' ? 'Collecting' : str_replace('_', ' ', $trend) }}
                                 </span>
-                                @if(! empty($g['confidence']))
-                                    <span class="ml-1 text-[10px] text-slate-600">{{ $g['confidence'] }}</span>
+                                @if(! empty($g['confidence']) && $trend !== 'insufficient_data')
+                                    <span class="ml-1 text-[10px] text-slate-600">· {{ $g['confidence'] }}</span>
                                 @endif
                             </td>
                             <td class="px-4 py-2.5 text-slate-500 hidden lg:table-cell max-w-xs">
@@ -1585,7 +1585,12 @@ function dockerActionButtons(name) {
 async function dockerRunAction(action, container) {
     if (!dockerCanOperate || !container) return;
     const label = action.charAt(0).toUpperCase() + action.slice(1);
-    if (!confirm(`${label} container "${container}"?`)) return;
+    const typed = window.prompt(`Type "${container}" to ${action} this container:`);
+    if (typed === null) return;
+    if (typed !== container) {
+        dockerSetMsg('Confirmation did not match the container name.', 'error');
+        return;
+    }
     dockerSetMsg(`${label}ing ${container}…`);
     try {
         const res = await fetch(DOCKER_ACTION_URL, {
@@ -1595,7 +1600,7 @@ async function dockerRunAction(action, container) {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': CSRF,
             },
-            body: JSON.stringify({ action, container }),
+            body: JSON.stringify({ action, container, confirmation: typed }),
             signal: AbortSignal.timeout(90000),
         });
         const data = await res.json();

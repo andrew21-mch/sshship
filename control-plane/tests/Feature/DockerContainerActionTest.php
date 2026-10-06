@@ -50,11 +50,34 @@ class DockerContainerActionTest extends TestCase
             ->postJson(route('servers.docker.action', $server), [
                 'action' => 'restart',
                 'container' => 'web',
+                'confirmation' => 'web',
             ])
             ->assertOk()
             ->assertJsonPath('ok', true)
             ->assertJsonPath('action', 'restart')
             ->assertJsonPath('container', 'web');
+    }
+
+    public function test_rejects_mismatched_confirmation(): void
+    {
+        $user = User::factory()->create(['plan' => 'pro']);
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'name' => 'edge',
+            'host' => '192.0.2.54',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'FAKE',
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('servers.docker.action', $server), [
+                'action' => 'stop',
+                'container' => 'web',
+                'confirmation' => 'wrong',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false);
     }
 
     public function test_rejects_invalid_container_name(): void
@@ -73,6 +96,7 @@ class DockerContainerActionTest extends TestCase
             ->postJson(route('servers.docker.action', $server), [
                 'action' => 'restart',
                 'container' => 'web; rm -rf /',
+                'confirmation' => 'web; rm -rf /',
             ])
             ->assertStatus(422);
     }
@@ -109,6 +133,7 @@ class DockerContainerActionTest extends TestCase
         $this->postJson('/api/v1/servers/'.$server->id.'/runtime/docker-action', [
             'action' => 'restart',
             'container' => 'web',
+            'confirmation' => 'web',
         ])->assertForbidden();
 
         $this->app->instance(ExecutorClient::class, new class extends ExecutorClient {
@@ -124,6 +149,7 @@ class DockerContainerActionTest extends TestCase
         $this->postJson('/api/v1/servers/'.$server->id.'/runtime/docker-action', [
             'action' => 'stop',
             'container' => 'web',
+            'confirmation' => 'web',
         ])->assertOk()->assertJsonPath('action', 'stop');
     }
 }

@@ -24,6 +24,21 @@ function formatEta(days: number | null | undefined): string {
   return `${days.toFixed(1)} days`;
 }
 
+function trendLabel(trend: string | null | undefined): string {
+  switch (trend) {
+    case 'growing':
+      return 'Growing';
+    case 'stable':
+      return 'Stable';
+    case 'shrinking':
+      return 'Shrinking';
+    case 'insufficient_data':
+      return 'Collecting';
+    default:
+      return trend ? trend.replace(/_/g, ' ') : '—';
+  }
+}
+
 function etaClass(item: FleetDiskGrowthItem, alertEta: number): string {
   if (item.trend !== 'growing' || item.days_until_full == null) return 'text-slate-500';
   if (item.days_until_full <= 7) return 'text-red-300';
@@ -254,10 +269,10 @@ export function DiskGrowthPage() {
                               : 'text-slate-500'
                         }`}
                       >
-                        {(item.trend ?? '—').replace(/_/g, ' ')}
+                        {trendLabel(item.trend)}
                       </span>
-                      {item.confidence ? (
-                        <span className="ml-1 text-[10px] text-slate-600">{item.confidence}</span>
+                      {item.confidence && item.trend !== 'insufficient_data' ? (
+                        <span className="ml-1 text-[10px] text-slate-600">· {item.confidence}</span>
                       ) : null}
                     </td>
                     <td className="hidden px-4 py-3 text-slate-500 lg:table-cell">

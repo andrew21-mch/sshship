@@ -35,6 +35,18 @@ class DiskGrowthServiceTest extends TestCase
             'size_gb' => 40,
             'used_gb' => 20,
         ]));
+        $this->assertFalse($svc->isTrackableMount([
+            'mount' => '/boot',
+            'fs' => '/dev/sda16',
+            'size_gb' => 1,
+            'used_gb' => 0.2,
+        ]));
+        $this->assertFalse($svc->isTrackableMount([
+            'mount' => '/boot/efi',
+            'fs' => 'vfat',
+            'size_gb' => 1,
+            'used_gb' => 0.1,
+        ]));
     }
 
     public function test_records_and_forecasts_growing_mount(): void
