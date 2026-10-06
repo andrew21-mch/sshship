@@ -36,8 +36,18 @@ function etaColor(days: number | null | undefined, trend: string | null | undefi
 }
 
 function trendLabel(trend: string | null | undefined): string {
-  if (!trend) return '—';
-  return trend.replace(/_/g, ' ');
+  switch (trend) {
+    case 'growing':
+      return 'Growing';
+    case 'stable':
+      return 'Stable';
+    case 'shrinking':
+      return 'Shrinking';
+    case 'insufficient_data':
+      return 'Collecting';
+    default:
+      return trend ? trend.replace(/_/g, ' ') : '—';
+  }
 }
 
 function sortMounts(mounts: FilesystemMount[]): FilesystemMount[] {
@@ -133,7 +143,9 @@ export function FilesystemPanel({ serverRef, refreshMs }: Props) {
                     {m.avail_gb != null ? <span>{formatGb(m.avail_gb)} available</span> : null}
                     {hasGrowth ? (
                       <>
-                        <span className="text-slate-500">{formatGrowth(m.growth_gb_per_day)}</span>
+                        {m.growth_gb_per_day != null ? (
+                          <span className="text-slate-500">{formatGrowth(m.growth_gb_per_day)}</span>
+                        ) : null}
                         <span style={{ color: etaColor(m.days_until_full ?? null, m.trend) }}>
                           {m.trend === 'growing' && m.days_until_full != null
                             ? `~${formatEta(m.days_until_full)} to full`
@@ -142,12 +154,12 @@ export function FilesystemPanel({ serverRef, refreshMs }: Props) {
                         {m.full_at && m.trend === 'growing' ? (
                           <span className="text-slate-600">~{m.full_at}</span>
                         ) : null}
-                        {m.confidence ? (
-                          <span className="uppercase tracking-wider text-slate-700">{m.confidence}</span>
+                        {m.confidence && m.trend !== 'insufficient_data' ? (
+                          <span className="uppercase tracking-wider text-slate-700">· {m.confidence}</span>
                         ) : null}
                       </>
                     ) : (
-                      <span className="text-slate-700">growth: collecting daily history…</span>
+                      <span className="text-slate-700">Collecting daily history…</span>
                     )}
                   </div>
                   {m.message && m.trend === 'growing' ? (

@@ -47,6 +47,12 @@ class DiskGrowthServiceTest extends TestCase
             'size_gb' => 1,
             'used_gb' => 0.1,
         ]));
+        $this->assertFalse($svc->isTrackableMount([
+            'mount' => '/var/lib/docker/rootfs/overlayfs/abc123',
+            'fs' => 'overlay',
+            'size_gb' => 100,
+            'used_gb' => 40,
+        ]));
     }
 
     public function test_records_and_forecasts_growing_mount(): void

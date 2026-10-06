@@ -51,6 +51,22 @@ class ObservatoryDashboardsAndFilesystemsTest extends TestCase
                     'avail_gb' => 20,
                     'use_percent' => 90,
                 ],
+                [
+                    'fs' => '/dev/sda16',
+                    'mount' => '/boot',
+                    'size_gb' => 1,
+                    'used_gb' => 0.2,
+                    'avail_gb' => 0.8,
+                    'use_percent' => 15,
+                ],
+                [
+                    'fs' => 'overlay',
+                    'mount' => '/var/lib/docker/rootfs/overlayfs/abc123',
+                    'size_gb' => 100,
+                    'used_gb' => 40,
+                    'avail_gb' => 60,
+                    'use_percent' => 40,
+                ],
             ],
             'recorded_at' => now(),
         ]);

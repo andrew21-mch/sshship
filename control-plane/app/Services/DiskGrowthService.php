@@ -334,7 +334,13 @@ class DiskGrowthService
             return false;
         }
 
-        if (str_contains($fs, 'overlay') || str_contains($mount, '/docker/overlay')) {
+        // Docker/container rootfs views mirror the host disk — noise for capacity UI.
+        if (
+            str_contains($fs, 'overlay')
+            || str_contains($mount, '/docker/overlay')
+            || str_contains($mount, '/var/lib/docker/')
+            || preg_match('#/(overlay2?|overlayfs)(/|$)#', $mount)
+        ) {
             return false;
         }
 

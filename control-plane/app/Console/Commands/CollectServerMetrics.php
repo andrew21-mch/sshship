@@ -80,7 +80,7 @@ echo "DISK_READ_KBPS=$DISK_READ_KBPS"
 echo "DISK_WRITE_KBPS=$DISK_WRITE_KBPS"
 
 # Structured extras (base64 so we can keep them single-line)
-FS_B64=$(df -P -BG -x tmpfs -x devtmpfs | tail -n +2 | base64 -w0 || true)
+FS_B64=$(df -P -BG -x tmpfs -x devtmpfs -x overlay -x squashfs -x fuse.portal 2>/dev/null | tail -n +2 | base64 -w0 || true)
 TOP_B64=$(ps -eo pid,comm,%cpu,%mem --sort=-%cpu | head -n 6 | base64 -w0 || true)
 if command -v systemctl >/dev/null 2>&1; then
   FAILED_B64=$(systemctl --no-pager --plain --state=failed --type=service 2>/dev/null | base64 -w0 || true)
@@ -986,7 +986,7 @@ BASH;
                 continue;
             }
             [$fs, $size, $used, $avail, $usePct, $mount] = array_slice($parts, 0, 6);
-            $rows[] = [
+            $row = [
                 'fs' => $fs,
                 'size_gb' => (float) str_replace('G', '', $size),
                 'used_gb' => (float) str_replace('G', '', $used),
@@ -994,6 +994,10 @@ BASH;
                 'use_percent' => (float) str_replace('%', '', $usePct),
                 'mount' => $mount,
             ];
+            if (! app(DiskGrowthService::class)->isTrackableMount($row)) {
+                continue;
+            }
+            $rows[] = $row;
         }
         return $rows ?: null;
     }
