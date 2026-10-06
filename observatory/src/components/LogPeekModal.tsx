@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 interface Props {
   open: boolean;
@@ -16,23 +17,29 @@ export function LogPeekModal({ open, title, logs, loading, error, onClose, onRef
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b0c0e]/80 p-3 backdrop-blur-sm sm:items-center">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0b0c0e]/85 p-3 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#2a2d33] bg-[#0f1114] shadow-2xl"
+        className="flex max-h-[min(85vh,720px)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#2a2d33] bg-[#0f1114] shadow-2xl"
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#2a2d33] px-4 py-3">
           <div className="min-w-0">
@@ -62,6 +69,7 @@ export function LogPeekModal({ open, title, logs, loading, error, onClose, onRef
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

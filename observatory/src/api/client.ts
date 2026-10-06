@@ -268,6 +268,17 @@ export async function fetchDockerLogs(
   return request<RuntimeLogsResponse>(`/api/v1/servers/${serverRef}/runtime/docker-logs?${qs}`);
 }
 
+export async function runDockerAction(
+  serverRef: ServerRef,
+  action: 'restart' | 'start' | 'stop',
+  container: string,
+): Promise<{ ok: boolean; action: string; container: string; output?: string; message?: string | null }> {
+  return request(`/api/v1/servers/${serverRef}/runtime/docker-action`, {
+    method: 'POST',
+    body: JSON.stringify({ action, container }),
+  });
+}
+
 export async function fetchPm2Logs(
   serverRef: ServerRef,
   process: string,

@@ -663,10 +663,13 @@
                             <th class="px-3 py-2 text-left hidden md:table-cell">Image</th>
                             <th class="px-3 py-2 text-left">State</th>
                             <th class="px-3 py-2 text-left hidden lg:table-cell">Status</th>
+                            @if($canOperateServer ?? false)
+                            <th class="px-3 py-2 text-right">Actions</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody id="docker-table" class="divide-y divide-slate-800/50">
-                        <tr><td class="px-3 py-3 text-slate-500" colspan="4">Click Refresh to load containers over SSH.</td></tr>
+                        <tr><td class="px-3 py-3 text-slate-500" colspan="{{ ($canOperateServer ?? false) ? 5 : 4 }}">Click Refresh to load containers over SSH.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1555,6 +1558,57 @@ function logAlertTargetPicked() {
 @if($limits->can('docker_monitoring'))
 // ── Docker UI (executor / SSH) ────────────────────────────────────────────────
 let dockerContainers = [];
+const dockerCanOperate = {{ ($canOperateServer ?? false) ? 'true' : 'false' }};
+const DOCKER_ACTION_URL = @json(route('servers.docker.action', $server));
+
+function dockerEscapeHtml(s) {
+    return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function dockerActionButtons(name) {
+    if (!dockerCanOperate || !name) return '';
+    const safe = dockerEscapeHtml(name);
+    return `<td class="px-3 py-2 text-right whitespace-nowrap">
+        <button type="button" onclick="dockerRunAction('restart', ${JSON.stringify(name)})"
+                class="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300 hover:bg-slate-800">Restart</button>
+        <button type="button" onclick="dockerRunAction('start', ${JSON.stringify(name)})"
+                class="ml-1 rounded border border-slate-700 px-2 py-0.5 text-[10px] text-emerald-300/90 hover:bg-slate-800">Start</button>
+        <button type="button" onclick="dockerRunAction('stop', ${JSON.stringify(name)})"
+                class="ml-1 rounded border border-slate-700 px-2 py-0.5 text-[10px] text-amber-300/90 hover:bg-slate-800">Stop</button>
+    </td>`;
+}
+
+async function dockerRunAction(action, container) {
+    if (!dockerCanOperate || !container) return;
+    const label = action.charAt(0).toUpperCase() + action.slice(1);
+    if (!confirm(`${label} container "${container}"?`)) return;
+    dockerSetMsg(`${label}ing ${container}…`);
+    try {
+        const res = await fetch(DOCKER_ACTION_URL, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': CSRF,
+            },
+            body: JSON.stringify({ action, container }),
+            signal: AbortSignal.timeout(90000),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            dockerSetMsg(data.message || data.output || `${label} failed.`, 'error');
+            return;
+        }
+        dockerSetMsg(`${label}ed ${container}.`, 'ok');
+        dockerRefresh();
+    } catch (e) {
+        dockerSetMsg(`${label} failed.`, 'error');
+    }
+}
 let dockerStream = null;
 
 function dockerSetMsg(text, kind = 'info') {
@@ -1569,6 +1623,7 @@ function dockerRender() {
     const sel = document.getElementById('docker-container');
     const tbody = document.getElementById('docker-table');
     if (!sel || !tbody) return;
+    const colSpan = dockerCanOperate ? 5 : 4;
 
     sel.innerHTML = '';
     if (!dockerContainers.length) {
@@ -1584,18 +1639,20 @@ function dockerRender() {
 
     tbody.innerHTML = '';
     if (!dockerContainers.length) {
-        tbody.innerHTML = '<tr><td class="px-3 py-3 text-slate-500" colspan="4">No containers found.</td></tr>';
+        tbody.innerHTML = `<tr><td class="px-3 py-3 text-slate-500" colspan="${colSpan}">No containers found.</td></tr>`;
         return;
     }
 
     dockerContainers.forEach(c => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-800/20';
+        const name = (c.name || '').replace(/^\//, '');
         tr.innerHTML = `
-            <td class="px-3 py-2 text-slate-200 font-mono">${(c.name || '—')}</td>
-            <td class="px-3 py-2 text-slate-500 hidden md:table-cell">${(c.image || '—')}</td>
-            <td class="px-3 py-2 text-slate-400">${(c.state || '—')}</td>
-            <td class="px-3 py-2 text-slate-500 hidden lg:table-cell">${(c.status || '—')}</td>
+            <td class="px-3 py-2 text-slate-200 font-mono">${dockerEscapeHtml(name || '—')}</td>
+            <td class="px-3 py-2 text-slate-500 hidden md:table-cell">${dockerEscapeHtml(c.image || '—')}</td>
+            <td class="px-3 py-2 text-slate-400">${dockerEscapeHtml(c.state || '—')}</td>
+            <td class="px-3 py-2 text-slate-500 hidden lg:table-cell">${dockerEscapeHtml(c.status || '—')}</td>
+            ${dockerActionButtons(name)}
         `;
         tbody.appendChild(tr);
     });

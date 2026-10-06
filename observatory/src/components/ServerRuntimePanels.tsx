@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState, type ReactNode } from 'react';
-import { fetchDockerLogs, fetchPm2Logs, fetchServerRuntime } from '../api/client';
+import { fetchDockerLogs, fetchPm2Logs, fetchServerRuntime, runDockerAction } from '../api/client';
 import type { ServerRuntimeResponse } from '../api/types';
+import { useAuth } from '../context/AuthContext';
 import { DashboardPanel } from './DashboardPanel';
 import { LogPeekModal } from './LogPeekModal';
 
@@ -26,14 +27,24 @@ type PeekTarget =
   | { kind: 'pm2'; name: string }
   | null;
 
+type DockerAction = 'restart' | 'start' | 'stop';
+
 function RuntimeTables({
   data,
+  canActDocker,
+  actingKey,
+  actionError,
   onPeekDocker,
   onPeekPm2,
+  onDockerAction,
 }: {
   data: ServerRuntimeResponse;
+  canActDocker: boolean;
+  actingKey: string | null;
+  actionError: string | null;
   onPeekDocker: (name: string) => void;
   onPeekPm2: (name: string) => void;
+  onDockerAction: (action: DockerAction, name: string) => void;
 }) {
   const statsByName = new Map(
     (data.docker.stats ?? []).map((s) => [(s.name ?? '').replace(/^\//, ''), s]),
@@ -53,24 +64,30 @@ function RuntimeTables({
         }
         accent="io"
       >
+        {actionError ? (
+          <p className="mb-2 rounded border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] text-red-300">
+            {actionError}
+          </p>
+        ) : null}
         {!data.docker.installed || data.docker.items.length === 0 ? (
           <Empty>{data.docker.installed ? 'No containers' : 'Docker not available on this host'}</Empty>
         ) : (
           <TableShell>
-            <table className="w-full min-w-[420px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[480px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wide text-slate-500">
                   <th className="px-2 py-2 font-medium">Name</th>
                   <th className="px-2 py-2 font-medium">State</th>
                   <th className="px-2 py-2 font-medium">CPU</th>
                   <th className="px-2 py-2 font-medium">Mem</th>
-                  <th className="px-2 py-2 font-medium" />
+                  <th className="px-2 py-2 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {data.docker.items.map((c, i) => {
                   const name = (c.name ?? '').replace(/^\//, '');
                   const st = statsByName.get(name);
+                  const busy = actingKey?.startsWith(`${name}:`) ?? false;
                   return (
                     <tr key={c.id ?? `${name}-${i}`} className="border-b border-slate-800/60">
                       <td className="px-2 py-2">
@@ -80,7 +97,7 @@ function RuntimeTables({
                       <td className={`px-2 py-2 font-medium ${statusTone(c.state)}`}>{c.state ?? c.status ?? '—'}</td>
                       <td className="px-2 py-2 font-mono text-slate-300">{st?.cpu ?? '—'}</td>
                       <td className="px-2 py-2 font-mono text-slate-300">{st?.mem ?? '—'}</td>
-                      <td className="px-2 py-2 text-right">
+                      <td className="px-2 py-2 text-right whitespace-nowrap">
                         {canPeek && name ? (
                           <button
                             type="button"
@@ -89,6 +106,23 @@ function RuntimeTables({
                           >
                             Logs
                           </button>
+                        ) : null}
+                        {canActDocker && name ? (
+                          <>
+                            {(['restart', 'start', 'stop'] as const).map((action) => (
+                              <button
+                                key={action}
+                                type="button"
+                                disabled={busy}
+                                className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 disabled:opacity-40"
+                                onClick={() => onDockerAction(action, name)}
+                              >
+                                {actingKey === `${name}:${action}`
+                                  ? '…'
+                                  : action.charAt(0).toUpperCase() + action.slice(1)}
+                              </button>
+                            ))}
+                          </>
                         ) : null}
                       </td>
                     </tr>
@@ -240,7 +274,16 @@ interface Props {
 }
 
 export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
+  const { session, features } = useAuth();
+  const queryClient = useQueryClient();
   const [peek, setPeek] = useState<PeekTarget>(null);
+  const [actingKey, setActingKey] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const abilities = session?.abilities ?? [];
+  const canActDocker =
+    Boolean(features?.docker_monitoring) &&
+    (abilities.includes('*') || abilities.includes('deploy') || abilities.includes('admin'));
 
   const runtime = useQuery({
     queryKey: ['runtime', serverRef],
@@ -261,7 +304,33 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
     retry: false,
   });
 
+  const actionMutation = useMutation({
+    mutationFn: ({ action, name }: { action: DockerAction; name: string }) =>
+      runDockerAction(serverRef, action, name),
+    onMutate: ({ action, name }) => {
+      setActionError(null);
+      setActingKey(`${name}:${action}`);
+    },
+    onSuccess: async () => {
+      setActingKey(null);
+      await queryClient.invalidateQueries({ queryKey: ['runtime', serverRef] });
+    },
+    onError: (err) => {
+      setActingKey(null);
+      setActionError((err as Error).message || 'Docker action failed');
+    },
+  });
+
   const closePeek = useCallback(() => setPeek(null), []);
+
+  const onDockerAction = useCallback(
+    (action: DockerAction, name: string) => {
+      const label = action.charAt(0).toUpperCase() + action.slice(1);
+      if (!window.confirm(`${label} container "${name}"?`)) return;
+      actionMutation.mutate({ action, name });
+    },
+    [actionMutation],
+  );
 
   if (runtime.isLoading) {
     return (
@@ -298,6 +367,7 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
           <p className="m-0 mt-0.5 text-xs text-slate-500">
             Containers, PM2 workers, systemd watches, and host processes
             {runtime.data.live ? ' · live SSH inspect' : ''}
+            {canActDocker ? ' · restart/start/stop enabled' : ''}
           </p>
         </div>
         {runtime.data.skip_reason ? (
@@ -306,8 +376,12 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
       </div>
       <RuntimeTables
         data={runtime.data}
+        canActDocker={canActDocker && Boolean(runtime.data.live && runtime.data.docker_monitoring)}
+        actingKey={actingKey}
+        actionError={actionError}
         onPeekDocker={(name) => setPeek({ kind: 'docker', name })}
         onPeekPm2={(name) => setPeek({ kind: 'pm2', name })}
+        onDockerAction={onDockerAction}
       />
 
       <LogPeekModal
@@ -317,7 +391,6 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
         loading={logsQuery.isFetching}
         error={logsQuery.error ? (logsQuery.error as Error).message : null}
         onClose={closePeek}
-        onRefresh={() => void logsQuery.refetch()}
       />
     </div>
   );

@@ -16,6 +16,7 @@ use App\Models\Migration;
 use App\Models\ProjectEnvVar;
 use App\Services\PlanLimits;
 use App\Services\DiskGrowthService;
+use App\Services\DockerContainerActionService;
 use App\Services\Executor\ExecutorClient;
 use App\Services\ProjectService;
 use App\Services\ServerAppDiscoveryService;
@@ -44,6 +45,7 @@ class ServerWebController extends Controller
         private readonly ServerNginxDiscoveryService $nginxDiscovery,
         private readonly ProjectService $projects,
         private readonly ServerGroupService $serverGroups,
+        private readonly DockerContainerActionService $dockerActions,
     ) {}
 
     public function index(Request $request)
@@ -812,6 +814,35 @@ BASH;
         }
 
         return response()->json(['ok' => true, 'docker' => true, 'items' => $items]);
+    }
+
+    public function dockerAction(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerOperate($request, $server);
+        if ($blocked = $this->rejectLiveInspectIfUnreachable($server)) {
+            return $blocked;
+        }
+
+        $data = $request->validate([
+            'action' => ['required', 'string', Rule::in(DockerContainerActionService::ACTIONS)],
+            'container' => ['required', 'string', 'max:200', 'regex:/^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$/'],
+        ]);
+
+        $result = $this->dockerActions->run($server, $data['action'], $data['container']);
+
+        AuditLog::record('server.docker_action', $server, [
+            'action' => $data['action'],
+            'container' => $data['container'],
+            'ok' => (bool) ($result['ok'] ?? false),
+        ], $request->user());
+
+        return response()->json([
+            'ok' => (bool) ($result['ok'] ?? false),
+            'action' => $data['action'],
+            'container' => $data['container'],
+            'output' => $result['output'] ?? '',
+            'message' => $result['message'] ?? null,
+        ], ($result['ok'] ?? false) ? 200 : 422);
     }
 
     public function dockerLogsJson(Request $request, Server $server): JsonResponse

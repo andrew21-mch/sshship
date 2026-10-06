@@ -109,6 +109,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::middleware('ability:deploy,admin')->group(function (): void {
             Route::post('projects/{project}/artifact',    [ProjectArtifactController::class, 'store']);
             Route::post('projects/{project}/deployments', [DeploymentController::class, 'store']);
+            Route::post('servers/{server}/runtime/docker-action', [MonitoringController::class, 'dockerAction']);
         });
 
         // ── Admin endpoints (require 'admin' / wildcard) ──

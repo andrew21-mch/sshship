@@ -364,6 +364,7 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     // Docker / systemd / log-pattern alerts (pro+)
     Route::middleware('plan:docker_monitoring')->group(function () {
         Route::get(   'servers/{server}/docker/containers.json',               [ServerWebController::class, 'dockerContainersJson'])->name('servers.docker.containers');
+        Route::post(  'servers/{server}/docker/action',                        [ServerWebController::class, 'dockerAction'])->name('servers.docker.action');
         Route::get(   'servers/{server}/docker/logs.json',                     [ServerWebController::class, 'dockerLogsJson'])->name('servers.docker.logs');
         Route::get(   'servers/{server}/docker/stats.json',                    [ServerWebController::class, 'dockerStatsJson'])->name('servers.docker.stats');
         Route::get(   'servers/{server}/docker/logs.stream',                   [ServerWebController::class, 'dockerLogsStream'])->name('servers.docker.logs.stream');

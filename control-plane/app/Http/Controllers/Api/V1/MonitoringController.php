@@ -5,21 +5,25 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Deployment;
 use App\Models\InAppNotification;
+use App\Models\AuditLog;
 use App\Models\Server;
 use App\Models\ServerMetric;
 use App\Services\PlanLimits;
 use App\Services\DiskGrowthService;
+use App\Services\DockerContainerActionService;
 use App\Services\ServerMetricsTimeseries;
 use App\Services\ServerRuntimeInspect;
 use App\Support\LatestServerMetricQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class MonitoringController extends Controller
 {
     public function __construct(
         private readonly ServerMetricsTimeseries $timeseries,
         private readonly ServerRuntimeInspect $runtime,
+        private readonly DockerContainerActionService $dockerActions,
         private readonly \App\Services\ServerService $serverService,
         private readonly \App\Services\ServerProviderDetector $providers,
     ) {}
@@ -472,6 +476,40 @@ class MonitoringController extends Controller
             'logs' => $result['logs'],
             'container' => $data['container'],
         ]);
+    }
+
+    public function dockerAction(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerOperate($request, $server);
+
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('docker_monitoring')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('docker_monitoring'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        $data = $request->validate([
+            'action' => ['required', 'string', Rule::in(DockerContainerActionService::ACTIONS)],
+            'container' => ['required', 'string', 'max:200', 'regex:/^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$/'],
+        ]);
+
+        $result = $this->dockerActions->run($server, $data['action'], $data['container']);
+
+        AuditLog::record('server.docker_action', $server, [
+            'action' => $data['action'],
+            'container' => $data['container'],
+            'ok' => (bool) ($result['ok'] ?? false),
+        ], $request->user());
+
+        return response()->json([
+            'ok' => (bool) ($result['ok'] ?? false),
+            'action' => $data['action'],
+            'container' => $data['container'],
+            'output' => $result['output'] ?? '',
+            'message' => $result['message'] ?? null,
+        ], ($result['ok'] ?? false) ? 200 : 422);
     }
 
     public function pm2Logs(Request $request, Server $server): JsonResponse
