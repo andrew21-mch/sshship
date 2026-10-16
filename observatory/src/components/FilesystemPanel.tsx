@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchServerFilesystems } from '../api/client';
-import type { FilesystemMount } from '../api/types';
+import { fetchServerFilesystems, fetchServerRuntime } from '../api/client';
+import type { FilesystemMount, RuntimeDockerItem } from '../api/types';
+import { useAuth } from '../context/AuthContext';
 import { usageColor } from '../lib/colors';
 import { DashboardPanel } from './DashboardPanel';
 
@@ -63,7 +64,14 @@ function sortMounts(mounts: FilesystemMount[]): FilesystemMount[] {
   });
 }
 
+function containerName(c: RuntimeDockerItem): string {
+  return (c.name ?? '').replace(/^\//, '') || '—';
+}
+
 export function FilesystemPanel({ serverRef, refreshMs }: Props) {
+  const { features } = useAuth();
+  const dockerMonitoring = Boolean(features?.docker_monitoring);
+
   const { data, isLoading, error } = useQuery({
     queryKey: ['filesystems', serverRef],
     queryFn: () => fetchServerFilesystems(serverRef),
@@ -72,10 +80,23 @@ export function FilesystemPanel({ serverRef, refreshMs }: Props) {
     staleTime: 30_000,
   });
 
+  const runtime = useQuery({
+    queryKey: ['runtime', serverRef],
+    queryFn: () => fetchServerRuntime(serverRef),
+    enabled: Boolean(serverRef && dockerMonitoring),
+    refetchInterval: refreshMs,
+    staleTime: 30_000,
+  });
+
   const mounts = sortMounts(data?.filesystems ?? []);
   const growingSoon = mounts.filter(
     (m) => m.trend === 'growing' && m.days_until_full != null && m.days_until_full <= 14,
   );
+
+  const dockerItems = runtime.data?.docker?.items ?? [];
+  const diskSummary = runtime.data?.docker?.disk_summary ?? [];
+  const showDockerDisk =
+    dockerMonitoring && runtime.data?.live && runtime.data.docker.installed && dockerItems.length > 0;
 
   return (
     <DashboardPanel
@@ -112,6 +133,7 @@ export function FilesystemPanel({ serverRef, refreshMs }: Props) {
             </div>
           ) : null}
 
+          <p className="mb-2 m-0 text-[10px] uppercase tracking-wider text-slate-600">Host mounts</p>
           <ul className="m-0 list-none space-y-3 p-0">
             {mounts.map((m, i) => {
               const pct = m.use_percent ?? 0;
@@ -169,6 +191,68 @@ export function FilesystemPanel({ serverRef, refreshMs }: Props) {
               );
             })}
           </ul>
+
+          {showDockerDisk ? (
+            <div className="mt-5 border-t border-[#2a2d33] pt-4">
+              <p className="m-0 text-[10px] uppercase tracking-wider text-slate-600">Docker containers</p>
+              <p className="mt-1 mb-3 m-0 text-[11px] leading-snug text-slate-500">
+                Containers share the host mounts above. Writable = unique data; virtual includes image layers
+                (shared, so totals can exceed the disk).
+              </p>
+
+              {diskSummary.length > 0 ? (
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {diskSummary.map((row) => (
+                    <div
+                      key={row.type}
+                      className="rounded-md border border-[#2a2d33] bg-[#0b0c0e]/80 px-2.5 py-1.5"
+                    >
+                      <p className="m-0 text-[10px] uppercase tracking-wider text-slate-600">{row.type}</p>
+                      <p className="m-0 mt-0.5 font-mono text-xs text-slate-200">{row.size ?? '—'}</p>
+                      {row.reclaimable ? (
+                        <p className="m-0 mt-0.5 text-[10px] text-slate-600">reclaim {row.reclaimable}</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="observatory-scroll overflow-x-auto">
+                <table className="w-full min-w-[420px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wide text-slate-500">
+                      <th className="px-1 py-2 font-medium">Container</th>
+                      <th className="px-1 py-2 font-medium">State</th>
+                      <th className="px-1 py-2 font-medium text-right">Writable</th>
+                      <th className="px-1 py-2 font-medium text-right">Virtual</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dockerItems.map((c, i) => {
+                      const name = containerName(c);
+                      return (
+                        <tr key={c.id ?? `${name}-${i}`} className="border-b border-slate-800/50">
+                          <td className="px-1 py-2">
+                            <div className="font-medium text-slate-200">{name}</div>
+                            <div className="truncate font-mono text-[10px] text-slate-600">{c.image ?? ''}</div>
+                          </td>
+                          <td className="px-1 py-2 text-slate-400">{c.state ?? c.status ?? '—'}</td>
+                          <td className="px-1 py-2 text-right font-mono tabular-nums text-slate-300">
+                            {c.size_rw ?? '—'}
+                          </td>
+                          <td className="px-1 py-2 text-right font-mono tabular-nums text-slate-500">
+                            {c.size_virtual ?? '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : dockerMonitoring && runtime.isFetching ? (
+            <p className="mt-4 m-0 text-[11px] text-slate-600">Loading container disk usage…</p>
+          ) : null}
         </>
       )}
     </DashboardPanel>

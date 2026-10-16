@@ -44,15 +44,43 @@ class Server extends Model
     protected static function booted(): void
     {
         static::creating(function (self $server): void {
-            if (! is_string($server->public_id) || trim($server->public_id) === '') {
-                $server->public_id = (string) Str::ulid();
+            $server->ensurePublicId();
+        });
+
+        static::retrieved(function (self $server): void {
+            if ($server->hasPublicId()) {
+                return;
             }
+
+            $server->ensurePublicId();
+            $server->saveQuietly();
         });
     }
 
     public function getRouteKeyName(): string
     {
         return 'public_id';
+    }
+
+    public function getRouteKey(): mixed
+    {
+        if ($this->hasPublicId()) {
+            return $this->public_id;
+        }
+
+        return $this->getKey();
+    }
+
+    public function hasPublicId(): bool
+    {
+        return is_string($this->public_id) && trim($this->public_id) !== '';
+    }
+
+    public function ensurePublicId(): void
+    {
+        if (! $this->hasPublicId()) {
+            $this->public_id = (string) Str::ulid();
+        }
     }
 
     public function resolveRouteBinding($value, $field = null)

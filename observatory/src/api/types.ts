@@ -488,6 +488,20 @@ export interface RuntimeDockerItem {
   status?: string | null;
   state?: string | null;
   ports?: string | null;
+  /** Writable layer size (human), from `docker ps -s`. */
+  size_rw?: string | null;
+  /** Virtual size including image layers (human). */
+  size_virtual?: string | null;
+  size_rw_bytes?: number | null;
+  size_virtual_bytes?: number | null;
+}
+
+export interface RuntimeDockerDiskSummary {
+  type: string;
+  total?: number | null;
+  active?: number | null;
+  size?: string | null;
+  reclaimable?: string | null;
 }
 
 export interface RuntimeDockerStat {
@@ -532,6 +546,7 @@ export interface ServerRuntimeResponse {
     installed: boolean;
     items: RuntimeDockerItem[];
     stats: RuntimeDockerStat[];
+    disk_summary?: RuntimeDockerDiskSummary[];
   };
   pm2: {
     installed: boolean;

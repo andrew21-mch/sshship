@@ -85,6 +85,7 @@ function RuntimeTables({
                   <th className="px-2 py-2 font-medium">State</th>
                   <th className="px-2 py-2 font-medium">CPU</th>
                   <th className="px-2 py-2 font-medium">Mem</th>
+                  <th className="px-2 py-2 font-medium">Disk</th>
                   <th className="px-2 py-2 font-medium text-right">Actions</th>
                 </tr>
               </thead>
@@ -102,6 +103,12 @@ function RuntimeTables({
                       <td className={`px-2 py-2 font-medium ${statusTone(c.state)}`}>{c.state ?? c.status ?? '—'}</td>
                       <td className="px-2 py-2 font-mono text-slate-300">{st?.cpu ?? '—'}</td>
                       <td className="px-2 py-2 font-mono text-slate-300">{st?.mem ?? '—'}</td>
+                      <td className="px-2 py-2 font-mono text-slate-400">
+                        {c.size_rw ?? '—'}
+                        {c.size_virtual ? (
+                          <span className="mt-0.5 block text-[10px] text-slate-600">virt {c.size_virtual}</span>
+                        ) : null}
+                      </td>
                       <td className="px-2 py-2 text-right whitespace-nowrap">
                         {canPeek && name ? (
                           <button

@@ -52,7 +52,7 @@ final class ServerRuntimeInspect
             'skip_reason' => null,
             'host' => $host,
             'systemd_watches' => $watches,
-            'docker' => ['installed' => false, 'items' => [], 'stats' => []],
+            'docker' => ['installed' => false, 'items' => [], 'stats' => [], 'disk_summary' => []],
             'pm2' => ['installed' => false, 'items' => []],
         ];
 
@@ -174,22 +174,87 @@ final class ServerRuntimeInspect
     }
 
     /**
-     * @return array{installed: bool, items: list<array<string, mixed>>, stats: list<array<string, mixed>>}
+     * Parse Docker `ps -s` Size field, e.g. "1.2GB (virtual 2.5GB)".
+     *
+     * @return array{size_rw: ?string, size_virtual: ?string, size_rw_bytes: ?int, size_virtual_bytes: ?int}
+     */
+    public static function parseDockerSize(?string $size): array
+    {
+        $empty = [
+            'size_rw' => null,
+            'size_virtual' => null,
+            'size_rw_bytes' => null,
+            'size_virtual_bytes' => null,
+        ];
+        $size = trim((string) $size);
+        if ($size === '') {
+            return $empty;
+        }
+
+        if (preg_match('/^([0-9.]+[KMGT]?i?B)\s*\(virtual\s+([0-9.]+[KMGT]?i?B)\)$/i', $size, $m)) {
+            return [
+                'size_rw' => $m[1],
+                'size_virtual' => $m[2],
+                'size_rw_bytes' => self::dockerSizeToBytes($m[1]),
+                'size_virtual_bytes' => self::dockerSizeToBytes($m[2]),
+            ];
+        }
+
+        if (preg_match('/^([0-9.]+[KMGT]?i?B)$/i', $size, $m)) {
+            $bytes = self::dockerSizeToBytes($m[1]);
+
+            return [
+                'size_rw' => $m[1],
+                'size_virtual' => null,
+                'size_rw_bytes' => $bytes,
+                'size_virtual_bytes' => null,
+            ];
+        }
+
+        return $empty;
+    }
+
+    public static function dockerSizeToBytes(string $human): ?int
+    {
+        $human = trim($human);
+        if ($human === '' || ! preg_match('/^([0-9.]+)\s*([KMGT]?i?B)$/i', $human, $m)) {
+            return null;
+        }
+        $n = (float) $m[1];
+        $unit = strtoupper($m[2]);
+        $mult = match ($unit) {
+            'B' => 1,
+            'KB', 'KIB' => 1024,
+            'MB', 'MIB' => 1024 ** 2,
+            'GB', 'GIB' => 1024 ** 3,
+            'TB', 'TIB' => 1024 ** 4,
+            default => null,
+        };
+        if ($mult === null) {
+            return null;
+        }
+
+        return (int) round($n * $mult);
+    }
+
+    /**
+     * @return array{installed: bool, items: list<array<string, mixed>>, stats: list<array<string, mixed>>, disk_summary: list<array<string, mixed>>}
      */
     private function inspectDocker(Server $server): array
     {
-        $containers = ['installed' => false, 'items' => [], 'stats' => []];
+        $containers = ['installed' => false, 'items' => [], 'stats' => [], 'disk_summary' => []];
 
+        // -s includes Size: writable layer + virtual (image) footprint.
         $script = <<<'BASH'
 set -euo pipefail
 if ! command -v docker >/dev/null 2>&1; then
   echo "NO_DOCKER=1"
   exit 0
 fi
-docker ps -a --no-trunc --format '{{json .}}'
+docker ps -a -s --no-trunc --format '{{json .}}'
 BASH;
 
-        $res = $this->executor->exec($server->executorSshPayload(), $script, 12);
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 20);
         if (! ($res['ok'] ?? false)) {
             return $containers;
         }
@@ -205,15 +270,28 @@ BASH;
             if (! is_array($row)) {
                 continue;
             }
+            $name = $row['Names'] ?? null;
+            if (is_string($name)) {
+                $name = ltrim(explode(',', $name)[0], '/');
+            }
+            $parsed = self::parseDockerSize(isset($row['Size']) ? (string) $row['Size'] : null);
             $containers['items'][] = [
                 'id' => $row['ID'] ?? null,
-                'name' => $row['Names'] ?? null,
+                'name' => $name,
                 'image' => $row['Image'] ?? null,
                 'status' => $row['Status'] ?? null,
                 'state' => $row['State'] ?? null,
                 'ports' => $row['Ports'] ?? null,
+                'size_rw' => $parsed['size_rw'],
+                'size_virtual' => $parsed['size_virtual'],
+                'size_rw_bytes' => $parsed['size_rw_bytes'],
+                'size_virtual_bytes' => $parsed['size_virtual_bytes'],
             ];
         }
+
+        usort($containers['items'], static function (array $a, array $b): int {
+            return ($b['size_rw_bytes'] ?? 0) <=> ($a['size_rw_bytes'] ?? 0);
+        });
 
         $statsScript = <<<'BASH'
 set -euo pipefail
@@ -238,6 +316,32 @@ BASH;
                     'mem_usage' => $row['MemUsage'] ?? null,
                     'net_io' => $row['NetIO'] ?? null,
                     'block_io' => $row['BlockIO'] ?? null,
+                ];
+            }
+        }
+
+        $dfScript = <<<'BASH'
+set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then exit 0; fi
+docker system df --format '{{json .}}' 2>/dev/null || true
+BASH;
+        $dfRes = $this->executor->exec($server->executorSshPayload(), $dfScript, 15);
+        if (($dfRes['ok'] ?? false)) {
+            foreach (preg_split("/\r?\n/", trim((string) ($dfRes['output'] ?? ''))) as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+                $row = json_decode($line, true);
+                if (! is_array($row) || empty($row['Type'])) {
+                    continue;
+                }
+                $containers['disk_summary'][] = [
+                    'type' => (string) $row['Type'],
+                    'total' => isset($row['TotalCount']) ? (int) $row['TotalCount'] : null,
+                    'active' => isset($row['Active']) ? (int) $row['Active'] : null,
+                    'size' => isset($row['Size']) ? (string) $row['Size'] : null,
+                    'reclaimable' => isset($row['Reclaimable']) ? (string) $row['Reclaimable'] : null,
                 ];
             }
         }

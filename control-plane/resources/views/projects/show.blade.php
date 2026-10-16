@@ -674,7 +674,7 @@ jobs:
                             Clear deploy directory
                         </button>
                     </form>
-                    <p class="text-[10px] text-slate-600 leading-relaxed">Paths with spaces or unusual characters are blocked here — use <a href="{{ route('servers.terminal', $project->server) }}" class="text-slate-500 hover:text-slate-300 underline">Terminal</a> instead.</p>
+                    <p class="text-[10px] text-slate-600 leading-relaxed">Paths with spaces or unusual characters are blocked here.@if ($project->server) Use <a href="{{ route('servers.terminal', $project->server) }}" class="text-slate-500 hover:text-slate-300 underline">Terminal</a> instead.@endif</p>
                 </div>
             </div>
             @endif

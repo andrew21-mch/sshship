@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Server;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -31,6 +32,28 @@ class ServerPublicIdRoutingTest extends TestCase
         $url = route('servers.terminal', $server);
         $this->assertStringContainsString('/servers/'.$server->public_id.'/terminal', $url);
         $this->assertStringNotContainsString('/servers/'.$server->id.'/terminal', $url);
+    }
+
+    public function test_missing_public_id_is_restored_before_route_generation(): void
+    {
+        $user = User::factory()->create();
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'Legacy',
+            'host' => '192.0.2.15',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'dummy-private-key',
+        ]);
+
+        DB::table('servers')->where('id', $server->id)->update(['public_id' => null]);
+
+        $loaded = Server::query()->findOrFail($server->id);
+
+        $this->assertNotSame('', trim((string) $loaded->public_id));
+        $url = route('servers.terminal', $loaded);
+        $this->assertStringContainsString('/servers/'.$loaded->public_id.'/terminal', $url);
     }
 
     public function test_legacy_numeric_web_server_links_still_resolve(): void
