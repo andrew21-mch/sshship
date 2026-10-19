@@ -28,7 +28,7 @@ This is an **engineering-grade** repo, but you *can* run the whole stack on a si
 ```bash
 sudo mkdir -p /var/www/sshship
 sudo chown -R "$USER":"$USER" /var/www/sshship
-git clone https://github.com/andrew21-mch/sshship.dev.git /var/www/sshship
+git clone https://github.com/andrew21-mch/sshship.cloud.git /var/www/sshship
 ```
 
 3) Run the installer (**first time only** — pass domain + DB password):
@@ -61,7 +61,7 @@ sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshsh
 # already pulled? add --no-pull
 ```
 
-That pulls `REPO_DIR` once (unless `--no-pull`), rsyncs into the app dir (keeps `.env` + `storage`), rebuilds Laravel + executor, migrates, and restarts services. It does **not** ask for a domain and does **not** wipe the database.
+That pulls `REPO_DIR` once (unless `--no-pull`), rsyncs into the app dir (keeps `.env` + `storage`), rebuilds Laravel + executor, publishes the `ship` CLI downloads under `/cli/`, migrates, and restarts services. It does **not** ask for a domain and does **not** wipe the database.
 
 Same two-dir flow with the full installer (heavier; also refreshes nginx/Docker services — pull the checkout yourself first):
 
@@ -87,7 +87,52 @@ php artisan stackpilot:admin you@example.com --password='your-password' --name='
 - **Control plane** (`control-plane/`): Laravel 12 — auth, CRUD, encrypted secrets, queue jobs, billing, calls the executor over HTTP with a shared secret.
 - **Execution engine** (`executor/`): Go service — SSH to customer VPS, unified **Source → Prepare → Execute** pipeline, structured JSON logs, retries, concurrency limits.
 
-Customers use sshship.cloud as a **hosted web app**; they connect **their** servers over SSH. This repo is for engineering, operations, and contributors — not an end-user install guide.
+Customers use sshship.cloud as a **hosted web app** and the **`ship` command**. They connect **their** servers over SSH. This repo is the source for that product, for self-hosting, and for contributors.
+
+## Command line (`ship`)
+
+`ship` is the terminal client. It talks to the control plane API with a token from **Settings → API tokens** (Starter and above on the hosted product).
+
+Install the hosted build:
+
+```bash
+curl -fsSL https://sshship.cloud/install.sh | sh
+ship login
+ship commands
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://sshship.cloud/install.ps1 | iex
+```
+
+| Command | What it does |
+| --- | --- |
+| `ship login` / `ship logout` / `ship whoami` | Save a token, forget it, or show the account |
+| `ship commands` | List every command |
+| `ship docs` | Print the docs address |
+| `ship servers` / `ship servers add` / `ship servers test NAME` | List, add, or test a VPS |
+| `ship status` | CPU, memory, and disk |
+| `ship alerts` / `ship alerts ack` | Recent alerts, or mark them read |
+| `ship projects` / `ship projects add` | List projects, or create a git project |
+| `ship deploy [PROJECT]` / `ship logs [PROJECT]` | Start a deploy and follow the log, or print a log |
+| `ship observatory [SERVER]` | Open Observatory in the browser, already signed in |
+| `ship update` | Replace this binary with the latest published build |
+| `ship version` | Print the CLI version |
+
+`ship` with no arguments prints the same list. `SSHSHIP_HOST` and `SSHSHIP_TOKEN` override the saved login, which is what CI should use.
+
+Self-hosted installs serve the same installer at `https://<your-domain>/install.sh` after `deploy/update-production.sh` runs `cli/release.sh`. Point the client at that control plane with `ship login --host https://<your-domain>`.
+
+Build from source:
+
+```bash
+cd cli
+go build -o ship .
+```
+
+**Releasing a CLI build:** set `cli/VERSION` (for example `0.2.0`), commit, and deploy. The deploy writes `https://<domain>/cli/latest.txt` and the archives `ship update` downloads. A git tag `ship-v0.2.0` on that same commit marks the release. Pushing the tag also runs [`.github/workflows/ship.yml`](.github/workflows/ship.yml), which attaches the same archives to a GitHub release.
 
 ## High-level architecture
 
@@ -151,7 +196,7 @@ Signed artifact download for the executor: `GET /internal/artifacts/{project}` (
 
 ### Observatory (standalone metrics UI)
 
-The [`observatory/`](observatory/) package is a separate **React + Vite** app (not embedded in Laravel) for Grafana-style server metrics. It uses the monitoring API above with Sanctum bearer tokens. See [observatory/README.md](observatory/README.md).
+The [`observatory/`](observatory/) package is a separate **React + Vite** app (not embedded in Laravel) for Grafana-style server metrics. It uses the monitoring API above with Sanctum bearer tokens. From a logged-in CLI, `ship observatory` opens it. See [observatory/README.md](observatory/README.md).
 
 #### Observatory production
 
@@ -270,6 +315,8 @@ Build: `go build -o sshship-executor ./cmd/executor`
 | --- | --- |
 | [`control-plane/`](control-plane/) | Laravel 12 app — dashboard, API, billing, queues |
 | [`executor/`](executor/) | Go service — SSH, deploy pipeline, metrics, web terminal |
+| [`cli/`](cli/) | `ship` command — login, servers, deploys, logs, Observatory |
+| [`observatory/`](observatory/) | React metrics UI, opened from the dashboard or `ship observatory` |
 | [`deploy/`](deploy/) | One-VPS installer, systemd units, nginx, Docker helpers |
 | [`openclaw/`](openclaw/) | Optional webhook receiver for external integrations |
 

@@ -11,7 +11,7 @@ From a fresh Ubuntu/Debian VPS:
 ```bash
 sudo mkdir -p /var/www/sshship
 sudo chown -R "$USER":"$USER" /var/www/sshship
-git clone https://github.com/andrew21-mch/sshship.dev.git /var/www/sshship
+git clone https://github.com/andrew21-mch/sshship.cloud.git /var/www/sshship
 cd /var/www/sshship
 sudo bash deploy/install-one-vps.sh --domain sshship.cloud --db-password 'your-strong-db-password'
 ```

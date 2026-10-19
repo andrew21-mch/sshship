@@ -9,6 +9,8 @@ Thank you for your interest in StackPilot (sshship.cloud). This project is open 
 3. Pick an area to work in:
    - [`control-plane/`](control-plane/) — Laravel app (API, dashboard, billing, queues)
    - [`executor/`](executor/) — Go SSH/deployment engine
+   - [`cli/`](cli/) — `ship` command-line client
+   - [`observatory/`](observatory/) — React metrics UI
    - [`deploy/`](deploy/) — install scripts, systemd, nginx, Docker helpers
    - [`openclaw/`](openclaw/) — optional webhook receiver
 
@@ -47,7 +49,7 @@ Set matching `EXECUTOR_URL` and `EXECUTOR_SHARED_SECRET` in `control-plane/.env`
 - Update documentation when you change behavior, config, or APIs.
 - Run relevant checks before opening a PR:
   - PHP: `./vendor/bin/pint` (if installed) and tests via `php artisan test`
-  - Go: `go test ./...` and `go vet ./...` from `executor/`
+  - Go: `go test ./...` and `go vet ./...` from `executor/` and from `cli/`
 
 ## License of contributions
 
