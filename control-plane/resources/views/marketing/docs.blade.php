@@ -502,6 +502,7 @@
             <x-docs-snippet class="mb-5">
                 <p>ship status</p>
                 <p>ship alerts</p>
+                <p>ship observatory</p>
                 <p>ship servers</p>
                 <p>ship deploy app</p>
                 <p>ship logs app</p>

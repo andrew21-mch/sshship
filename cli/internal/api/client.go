@@ -224,6 +224,24 @@ func (c *Client) Alerts(ctx context.Context) ([]Alert, error) {
 	return out.Alerts, err
 }
 
+func (c *Client) ObservatoryOpen(ctx context.Context, next string) (string, error) {
+	body := map[string]any{}
+	if strings.TrimSpace(next) != "" {
+		body["next"] = next
+	}
+	var out struct {
+		URL string `json:"url"`
+	}
+	err := c.do(ctx, http.MethodPost, "/api/v1/observatory/open", body, &out)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(out.URL) == "" {
+		return "", fmt.Errorf("observatory link was empty")
+	}
+	return out.URL, nil
+}
+
 func (c *Client) AckAlerts(ctx context.Context) (int, error) {
 	var out struct {
 		Acknowledged int `json:"acknowledged"`

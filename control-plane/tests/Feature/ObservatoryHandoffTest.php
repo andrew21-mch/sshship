@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ObservatoryHandoffTest extends TestCase
@@ -50,6 +52,28 @@ class ObservatoryHandoffTest extends TestCase
     {
         $this->postJson('/api/v1/auth/handoff', ['code' => 'nope'])
             ->assertStatus(422);
+    }
+
+    public function test_api_open_returns_a_one_time_link_with_token_abilities(): void
+    {
+        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        $user = User::factory()->create(['plan' => 'starter', 'email_verified_at' => now()]);
+        Sanctum::actingAs($user, ['read']);
+
+        $response = $this->postJson('/api/v1/observatory/open', ['next' => '/servers/01ABC']);
+        $response->assertOk();
+        $url = $response->json('url');
+        $this->assertStringStartsWith('https://observatory.example.test/auth/handoff?', $url);
+
+        parse_str(parse_url($url, PHP_URL_QUERY) ?: '', $query);
+        $this->assertSame('/servers/01ABC', $query['next'] ?? null);
+
+        $redeem = $this->postJson('/api/v1/auth/handoff', ['code' => $query['code']]);
+        $redeem->assertOk();
+
+        $token = PersonalAccessToken::findToken($redeem->json('token'));
+        $this->assertNotNull($token);
+        $this->assertSame(['read'], $token->abilities);
     }
 
     public function test_handoff_blocks_open_redirect_next(): void

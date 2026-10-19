@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -230,6 +231,52 @@ func TestCommandsDocsStatusAndAlerts(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "Marked 2 alerts as read.") {
 		t.Fatalf("ack output: %q", out.String())
+	}
+}
+
+func TestObservatoryOpensAServer(t *testing.T) {
+	var opened string
+	var gotNext string
+	previous := openBrowser
+	openBrowser = func(raw string) error {
+		opened = raw
+		return nil
+	}
+	t.Cleanup(func() { openBrowser = previous })
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/servers":
+			_, _ = w.Write([]byte(`{"data":[{"id":3,"public_id":"01ABC","name":"web","host":"203.0.113.10","port":22,"ssh_user":"deploy"}],"last_page":1}`))
+		case "/api/v1/observatory/open":
+			var body struct {
+				Next string `json:"next"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			gotNext = body.Next
+			_, _ = w.Write([]byte(`{"url":"https://observatory.sshship.cloud/auth/handoff?code=once"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("SSHSHIP_HOST", srv.URL)
+	t.Setenv("SSHSHIP_TOKEN", "test-token")
+	t.Setenv("SSHSHIP_CONFIG", filepath.Join(t.TempDir(), "missing.json"))
+
+	var out, errb bytes.Buffer
+	if code := RunContext(context.Background(), []string{"observatory", "web"}, &bytes.Buffer{}, &out, &errb); code != 0 {
+		t.Fatalf("observatory exit %d %s", code, errb.String())
+	}
+	if opened != "https://observatory.sshship.cloud/auth/handoff?code=once" {
+		t.Fatalf("opened %q", opened)
+	}
+	if gotNext != "/servers/01ABC?range=24h" {
+		t.Fatalf("next %q", gotNext)
+	}
+	if !strings.Contains(out.String(), "Opening Observatory") {
+		t.Fatalf("stdout %q", out.String())
 	}
 }
 

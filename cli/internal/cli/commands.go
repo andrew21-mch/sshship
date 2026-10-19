@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 
@@ -111,6 +113,57 @@ func cmdDocs(hostFlag, tokenFlag string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "%s/docs\n", host)
+	return 0
+}
+
+var openBrowser = func(raw string) error {
+	var command *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		command = exec.Command("open", raw)
+	case "windows":
+		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", raw)
+	default:
+		command = exec.Command("xdg-open", raw)
+	}
+	return command.Start()
+}
+
+func cmdObservatory(ctx context.Context, hostFlag, tokenFlag string, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 1 {
+		fmt.Fprintln(stderr, "Usage: ship observatory [SERVER|/path]")
+		return 2
+	}
+	client, _, err := clientFrom(hostFlag, tokenFlag)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	next := ""
+	if len(args) == 1 {
+		arg := strings.TrimSpace(args[0])
+		if strings.HasPrefix(arg, "/") {
+			next = arg
+		} else {
+			servers, err := client.Servers(ctx)
+			if err != nil {
+				return fail(stderr, err)
+			}
+			server, err := matchServer(servers, arg)
+			if err != nil {
+				return fail(stderr, err)
+			}
+			next = "/servers/" + server.Ref() + "?range=24h"
+		}
+	}
+	link, err := client.ObservatoryOpen(ctx, next)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	fmt.Fprintln(stdout, "Opening Observatory")
+	if err := openBrowser(link); err != nil {
+		fmt.Fprintf(stderr, "ship: could not open a browser. Open this link within the next minute:\n%s\n", link)
+		return 1
+	}
 	return 0
 }
 

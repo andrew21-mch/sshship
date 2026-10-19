@@ -174,7 +174,12 @@ class AuthController extends Controller
             ]);
         }
 
-        return $this->tokenResponse($user, 'observatory_handoff', $request, notify: false);
+        $abilities = ['*'];
+        if (isset($payload['abilities']) && is_array($payload['abilities']) && $payload['abilities'] !== []) {
+            $abilities = array_values(array_filter($payload['abilities'], 'is_string'));
+        }
+
+        return $this->tokenResponse($user, 'observatory_handoff', $request, notify: false, abilities: $abilities);
     }
 
     public function me(Request $request): JsonResponse
@@ -264,9 +269,12 @@ class AuthController extends Controller
         ];
     }
 
-    private function tokenResponse(User $user, string $via, Request $request, int $status = 200, bool $notify = true): JsonResponse
+    /**
+     * @param  list<string>  $abilities
+     */
+    private function tokenResponse(User $user, string $via, Request $request, int $status = 200, bool $notify = true, array $abilities = ['*']): JsonResponse
     {
-        $token = $user->createToken('observatory', ['*'])->plainTextToken;
+        $token = $user->createToken('observatory', $abilities)->plainTextToken;
 
         try {
             AuditLog::record('auth.login', $user, ['via' => $via], $user);

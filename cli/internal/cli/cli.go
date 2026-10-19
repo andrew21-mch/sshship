@@ -32,6 +32,7 @@ var catalog = []catalogEntry{
 	{"ship whoami", "Show the account for the current token"},
 	{"ship commands", "List every command"},
 	{"ship docs", "Print the docs address"},
+	{"ship observatory [SERVER]", "Open Observatory in the browser"},
 	{"ship servers", "List servers"},
 	{"ship servers add", "Add a Linux VPS over SSH"},
 	{"ship servers test NAME", "Test the SSH connection"},
@@ -94,6 +95,8 @@ func RunContext(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		return cmdWhoami(ctx, hostFlag, tokenFlag, stdout, stderr)
 	case "docs":
 		return cmdDocs(hostFlag, tokenFlag, stdout, stderr)
+	case "observatory":
+		return cmdObservatory(ctx, hostFlag, tokenFlag, sub, stdout, stderr)
 	case "status":
 		return cmdStatus(ctx, hostFlag, tokenFlag, stdout, stderr)
 	case "alerts":

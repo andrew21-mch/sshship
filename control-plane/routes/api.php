@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\InternalTerminalController;
+use App\Http\Controllers\Dashboard\ObservatoryHandoffController;
 use App\Http\Controllers\Api\OpenclawController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeploymentController;
@@ -65,6 +66,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('teams/{team}/sso/test', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'test']);
             Route::delete('teams/{team}/sso', [\App\Http\Controllers\Api\V1\TeamSsoApiController::class, 'destroy']);
 
+            Route::post('observatory/open', [ObservatoryHandoffController::class, 'open']);
             Route::get('monitoring/overview',                          [MonitoringController::class, 'overview']);
             Route::get('monitoring/disk-growth',                       [MonitoringController::class, 'diskGrowth']);
             Route::get('monitoring/alerts/recent',                      [MonitoringController::class, 'recentAlerts']);
