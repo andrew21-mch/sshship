@@ -456,6 +456,46 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        const snippetCopy = target.closest('[data-copy-snippet]');
+        if (snippetCopy) {
+            event.preventDefault();
+            const body = snippetCopy.closest('[data-docs-snippet]')?.querySelector('[data-snippet-body]');
+            const text = (body?.innerText || '')
+                .replace(/\u00a0/g, '')
+                .replace(/[ \t]+\n/g, '\n')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+            if (!text) return;
+            const mark = (label) => {
+                snippetCopy.textContent = label;
+                window.setTimeout(() => {
+                    snippetCopy.textContent = 'Copy';
+                }, 1600);
+            };
+            const fallbackCopy = () => {
+                const area = document.createElement('textarea');
+                area.value = text + '\n';
+                area.setAttribute('readonly', '');
+                area.style.position = 'fixed';
+                area.style.left = '-9999px';
+                document.body.appendChild(area);
+                area.select();
+                const ok = document.execCommand('copy');
+                area.remove();
+                return ok;
+            };
+            const finish = (ok) => mark(ok ? 'Copied' : 'Failed');
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text + '\n').then(
+                    () => finish(true),
+                    () => finish(fallbackCopy())
+                );
+            } else {
+                finish(fallbackCopy());
+            }
+            return;
+        }
+
         const copyTokenBtn = target.closest('[data-copy-token]');
         if (copyTokenBtn) {
             event.preventDefault();

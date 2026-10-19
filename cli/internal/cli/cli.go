@@ -20,33 +20,44 @@ import (
 // Version is the CLI release. The release build overwrites it.
 var Version = "0.1.0"
 
-const usage = `ship — sshship from the terminal
+type catalogEntry struct {
+	Use  string
+	Desc string
+}
 
-Usage:
-  ship login
-  ship logout
-  ship whoami
-  ship servers
-  ship servers add --name NAME --host HOST --user USER --key FILE
-  ship servers test NAME
-  ship projects
-  ship projects add --name NAME --server SERVER --repo URL --path PATH
-  ship deploy [PROJECT]
-  ship logs [PROJECT]
-  ship version
+// catalog is the list `ship commands` prints.
+var catalog = []catalogEntry{
+	{"ship login", "Save an API token on this machine"},
+	{"ship logout", "Forget the saved token"},
+	{"ship whoami", "Show the account for the current token"},
+	{"ship commands", "List every command"},
+	{"ship docs", "Print the docs address"},
+	{"ship servers", "List servers"},
+	{"ship servers add", "Add a Linux VPS over SSH"},
+	{"ship servers test NAME", "Test the SSH connection"},
+	{"ship status", "CPU, memory, and disk for each server"},
+	{"ship alerts", "Show recent alerts"},
+	{"ship alerts ack", "Mark every alert as read"},
+	{"ship projects", "List projects"},
+	{"ship projects add", "Create a git project"},
+	{"ship deploy [PROJECT]", "Start a deploy and follow the log"},
+	{"ship logs [PROJECT]", "Print a deploy log"},
+	{"ship version", "Print the CLI version"},
+}
 
-Login:
-  Create a token in Settings → API tokens (Starter and above), then:
-    ship login
-  The token is saved to ~/.config/sshship/config.json.
-
-  SSHSHIP_TOKEN and SSHSHIP_HOST override the saved login.
-  Pass --host and --token on any command to override both.
-
-Servers, projects, and deploys use the same API as the dashboard.
-A read token can list and follow logs. Adding a server or deploying
-needs a deploy or admin token.
-`
+func writeUsage(w io.Writer) {
+	fmt.Fprintln(w, "ship — sshship from the terminal")
+	fmt.Fprintln(w)
+	rows := make([][]string, len(catalog))
+	for i, entry := range catalog {
+		rows[i] = []string{entry.Use, entry.Desc}
+	}
+	printTable(w, []string{"COMMAND", "WHAT IT DOES"}, rows)
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Create a token in Settings → API tokens (Starter and above), then run ship login.")
+	fmt.Fprintln(w, "SSHSHIP_TOKEN and SSHSHIP_HOST override the saved login.")
+	fmt.Fprintln(w, "A read token can list, follow logs, and see status. Adding a server or deploying needs a deploy or admin token.")
+}
 
 // PollInterval is how often deploy logs are fetched. Tests shorten it.
 var PollInterval = time.Second
@@ -65,8 +76,8 @@ func RunContext(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		fmt.Fprintf(stderr, "ship: %s\n", err)
 		return 2
 	}
-	if len(rest) == 0 || rest[0] == "help" || rest[0] == "-h" || rest[0] == "--help" {
-		fmt.Fprint(stdout, usage)
+	if len(rest) == 0 || rest[0] == "help" || rest[0] == "commands" || rest[0] == "-h" || rest[0] == "--help" {
+		writeUsage(stdout)
 		return 0
 	}
 
@@ -81,6 +92,12 @@ func RunContext(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		return cmdLogout(stdout, stderr)
 	case "whoami":
 		return cmdWhoami(ctx, hostFlag, tokenFlag, stdout, stderr)
+	case "docs":
+		return cmdDocs(hostFlag, tokenFlag, stdout, stderr)
+	case "status":
+		return cmdStatus(ctx, hostFlag, tokenFlag, stdout, stderr)
+	case "alerts":
+		return cmdAlerts(ctx, hostFlag, tokenFlag, sub, stdout, stderr)
 	case "servers":
 		return cmdServers(ctx, hostFlag, tokenFlag, sub, stdin, stdout, stderr)
 	case "projects":
@@ -91,7 +108,7 @@ func RunContext(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		return cmdLogs(ctx, hostFlag, tokenFlag, sub, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "ship: unknown command %q\n\n", cmd)
-		fmt.Fprint(stderr, usage)
+		writeUsage(stderr)
 		return 2
 	}
 }

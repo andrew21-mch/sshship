@@ -105,6 +105,113 @@ func cmdWhoami(ctx context.Context, hostFlag, tokenFlag string, stdout, stderr i
 	return 0
 }
 
+func cmdDocs(hostFlag, tokenFlag string, stdout, stderr io.Writer) int {
+	host, _, err := credentials(hostFlag, tokenFlag)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	fmt.Fprintf(stdout, "%s/docs\n", host)
+	return 0
+}
+
+func cmdStatus(ctx context.Context, hostFlag, tokenFlag string, stdout, stderr io.Writer) int {
+	client, _, err := clientFrom(hostFlag, tokenFlag)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	overview, err := client.Overview(ctx)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if len(overview.Servers) == 0 {
+		fmt.Fprintln(stdout, "No servers yet.")
+		return 0
+	}
+	rows := make([][]string, len(overview.Servers))
+	for i, server := range overview.Servers {
+		cpu, ram, disk := "—", "—", "—"
+		if server.Latest != nil {
+			cpu = fmt.Sprintf("%.0f%%", server.Latest.CPU)
+			ram = fmt.Sprintf("%.0f%%", server.Latest.RAM)
+			disk = fmt.Sprintf("%.0f%%", server.Latest.Disk)
+		}
+		rows[i] = []string{server.Name, server.Host, cpu, ram, disk}
+	}
+	printTable(stdout, []string{"NAME", "HOST", "CPU", "RAM", "DISK"}, rows)
+	if !overview.MetricsEnabled {
+		fmt.Fprintln(stderr, "Metrics are off on this plan. Server names are listed without CPU, memory, or disk.")
+	}
+	return 0
+}
+
+func cmdAlerts(ctx context.Context, hostFlag, tokenFlag string, args []string, stdout, stderr io.Writer) int {
+	action := "list"
+	rest := args
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		action, rest = args[0], args[1:]
+	}
+	if action == "ack" {
+		if len(rest) > 0 {
+			fmt.Fprintln(stderr, "Usage: ship alerts ack")
+			return 2
+		}
+		client, _, err := clientFrom(hostFlag, tokenFlag)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		n, err := client.AckAlerts(ctx)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		fmt.Fprintf(stdout, "Marked %d alerts as read.\n", n)
+		return 0
+	}
+	if action != "list" {
+		fmt.Fprintf(stderr, "ship: unknown alerts command %q\n", action)
+		return 2
+	}
+	if len(rest) > 0 {
+		fmt.Fprintln(stderr, "Usage: ship alerts")
+		return 2
+	}
+	client, _, err := clientFrom(hostFlag, tokenFlag)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	alerts, err := client.Alerts(ctx)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if len(alerts) == 0 {
+		fmt.Fprintln(stdout, "No alerts.")
+		return 0
+	}
+	rows := make([][]string, len(alerts))
+	for i, alert := range alerts {
+		title := alert.Title
+		if title == "" {
+			title = alert.Body
+		}
+		rows[i] = []string{shortTime(alert.CreatedAt), alert.Type, title}
+	}
+	printTable(stdout, []string{"WHEN", "TYPE", "ALERT"}, rows)
+	return 0
+}
+
+func shortTime(value string) string {
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		if len(value) > 16 {
+			return value[:16]
+		}
+		if value == "" {
+			return "—"
+		}
+		return value
+	}
+	return parsed.Local().Format("2006-01-02 15:04")
+}
+
 func cmdServers(ctx context.Context, hostFlag, tokenFlag string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	action := "list"
 	rest := args

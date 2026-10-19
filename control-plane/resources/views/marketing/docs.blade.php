@@ -128,7 +128,7 @@
             <div class="space-y-5">
                 <div>
                     <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Generate a new key pair (recommended)</p>
-                    <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 leading-7 overflow-x-auto">
+                    <x-docs-snippet>
                         <p><span class="text-slate-500"># Run this on your local machine</span></p>
                         <p>ssh-keygen -t ed25519 -C "sshship-deploy" -f ~/.ssh/sshship_deploy</p>
                         <p>&nbsp;</p>
@@ -137,7 +137,7 @@
                         <p>&nbsp;</p>
                         <p><span class="text-slate-500"># Print the private key to paste into sshship</span></p>
                         <p>cat ~/.ssh/sshship_deploy</p>
-                    </div>
+                    </x-docs-snippet>
                 </div>
 
                 <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-300 space-y-1">
@@ -237,13 +237,13 @@
             <div class="space-y-5">
                 <div>
                     <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Repository URL format</p>
-                    <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 leading-7">
+                    <x-docs-snippet>
                         <p><span class="text-slate-500"># SSH (recommended for private repos)</span></p>
                         <p>git@github.com:<span class="text-amber-300">your-org/your-repo</span>.git</p>
                         <p>&nbsp;</p>
                         <p><span class="text-slate-500"># HTTPS (works for public repos)</span></p>
                         <p>https://github.com/<span class="text-amber-300">your-org/your-repo</span>.git</p>
-                    </div>
+                    </x-docs-snippet>
                 </div>
 
                 <div>
@@ -251,9 +251,9 @@
                     <p class="text-xs text-slate-400 leading-relaxed mb-3">
                         For private repositories, generate a separate key pair for the deploy key:
                     </p>
-                    <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 leading-7 overflow-x-auto">
+                    <x-docs-snippet>
                         <p>ssh-keygen -t ed25519 -C "sshship-repo-deploy" -f ~/.ssh/repo_deploy -N ""</p>
-                    </div>
+                    </x-docs-snippet>
                     <p class="mt-3 text-xs text-slate-400 leading-relaxed">
                         Paste the <strong class="text-slate-200">private key</strong> (<code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/repo_deploy</code>) into the
                         <em>SSH deploy key</em> field in sshship.<br>
@@ -319,7 +319,7 @@
                 ] as [$label, $color, $code])
                 <div>
                     <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">{{ $label }}</p>
-                    <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 leading-7 overflow-x-auto whitespace-pre">{{ $code }}</div>
+                    <x-docs-snippet body-class="whitespace-pre">{{ $code }}</x-docs-snippet>
                 </div>
                 @endforeach
             </div>
@@ -488,16 +488,24 @@
                 <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship</code>
                 is the terminal client. It installs on your computer and talks to your sshship account.
                 You still need an API token from <strong class="text-slate-200">Settings → API tokens</strong> (Starter and above).
+                <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship commands</code>
+                prints the full list.
             </p>
-            <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 leading-7 overflow-x-auto mb-5">
+            <x-docs-snippet class="mb-5">
                 <p><span class="text-slate-500"># macOS and Linux</span></p>
                 <p>curl -fsSL https://sshship.cloud/install.sh | sh</p>
                 <p class="mt-3"><span class="text-slate-500"># Windows PowerShell</span></p>
                 <p>irm https://sshship.cloud/install.ps1 | iex</p>
                 <p class="mt-3">ship login</p>
+                <p>ship commands</p>
+            </x-docs-snippet>
+            <x-docs-snippet class="mb-5">
+                <p>ship status</p>
+                <p>ship alerts</p>
                 <p>ship servers</p>
                 <p>ship deploy app</p>
-            </div>
+                <p>ship logs app</p>
+            </x-docs-snippet>
             <p class="leading-relaxed text-slate-400">
                 The installer puts <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship</code>
                 in <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">~/.local/bin</code>.
@@ -519,12 +527,12 @@
                 Create an API token from <strong class="text-slate-200">Settings → API Tokens</strong> and pass it as a Bearer token.
                 API tokens are available on the <strong class="text-slate-200">Starter plan</strong> and above.
             </p>
-            <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 leading-7 overflow-x-auto mb-5">
+            <x-docs-snippet class="mb-5">
                 <p><span class="text-slate-500"># Trigger a deployment from CI</span></p>
                 <p>curl -X POST https://your-domain.com/api/v1/projects/<span class="text-amber-300">{project-id}</span>/deployments \</p>
                 <p>  -H "Authorization: Bearer <span class="text-amber-300">sp_your_token_here</span>" \</p>
                 <p>  -H "Content-Type: application/json"</p>
-            </div>
+            </x-docs-snippet>
             <div class="overflow-x-auto rounded-xl border border-slate-800">
                 <table class="w-full text-xs">
                     <thead class="border-b border-slate-800">

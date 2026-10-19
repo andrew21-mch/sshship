@@ -185,6 +185,53 @@ func (c *Client) Deployments(ctx context.Context, projectID int) ([]Deployment, 
 	return getAll[Deployment](ctx, c, fmt.Sprintf("/api/v1/projects/%d/deployments", projectID))
 }
 
+type Overview struct {
+	MetricsEnabled bool             `json:"metrics_enabled"`
+	Plan           string           `json:"plan"`
+	Servers        []OverviewServer `json:"servers"`
+}
+
+type OverviewServer struct {
+	Name   string `json:"name"`
+	Host   string `json:"host"`
+	Latest *struct {
+		CPU  float64 `json:"cpu"`
+		RAM  float64 `json:"ram_pct"`
+		Disk float64 `json:"disk_pct"`
+	} `json:"latest"`
+}
+
+type Alert struct {
+	ID        int    `json:"id"`
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	ReadAt    string `json:"read_at"`
+	CreatedAt string `json:"created_at"`
+}
+
+func (c *Client) Overview(ctx context.Context) (Overview, error) {
+	var out Overview
+	err := c.do(ctx, http.MethodGet, "/api/v1/monitoring/overview", nil, &out)
+	return out, err
+}
+
+func (c *Client) Alerts(ctx context.Context) ([]Alert, error) {
+	var out struct {
+		Alerts []Alert `json:"alerts"`
+	}
+	err := c.do(ctx, http.MethodGet, "/api/v1/monitoring/alerts/recent", nil, &out)
+	return out.Alerts, err
+}
+
+func (c *Client) AckAlerts(ctx context.Context) (int, error) {
+	var out struct {
+		Acknowledged int `json:"acknowledged"`
+	}
+	err := c.do(ctx, http.MethodPost, "/api/v1/monitoring/alerts/ack-all", map[string]any{}, &out)
+	return out.Acknowledged, err
+}
+
 func getAll[T any](ctx context.Context, c *Client, path string) ([]T, error) {
 	var all []T
 	for page := 1; page <= 20; page++ {

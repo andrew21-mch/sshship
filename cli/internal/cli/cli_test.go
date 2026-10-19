@@ -168,6 +168,71 @@ func TestLoginSavesToken(t *testing.T) {
 	}
 }
 
+func TestCommandsDocsStatusAndAlerts(t *testing.T) {
+	var out, errb bytes.Buffer
+	if code := RunContext(context.Background(), []string{"commands"}, &bytes.Buffer{}, &out, &errb); code != 0 {
+		t.Fatal(errb.String())
+	}
+	for _, want := range []string{"ship commands", "ship status", "ship alerts ack", "ship deploy [PROJECT]"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("commands output missing %q:\n%s", want, out.String())
+		}
+	}
+
+	t.Setenv("SSHSHIP_TOKEN", "")
+	t.Setenv("SSHSHIP_HOST", "")
+	t.Setenv("SSHSHIP_CONFIG", filepath.Join(t.TempDir(), "missing.json"))
+	out.Reset()
+	if code := RunContext(context.Background(), []string{"docs"}, &bytes.Buffer{}, &out, &errb); code != 0 {
+		t.Fatal(errb.String())
+	}
+	if strings.TrimSpace(out.String()) != "https://sshship.cloud/docs" {
+		t.Fatalf("docs = %q", out.String())
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/monitoring/overview":
+			_, _ = w.Write([]byte(`{"metrics_enabled":true,"plan":"Pro","servers":[{"name":"web","host":"203.0.113.10","latest":{"cpu":12.2,"ram_pct":40,"disk_pct":61}}]}`))
+		case "/api/v1/monitoring/alerts/recent":
+			_, _ = w.Write([]byte(`{"alerts":[{"id":1,"type":"critical","title":"Disk above 90%","created_at":"2026-10-19T11:00:00Z"}]}`))
+		case "/api/v1/monitoring/alerts/ack-all":
+			_, _ = w.Write([]byte(`{"ok":true,"acknowledged":2}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("SSHSHIP_HOST", srv.URL)
+	t.Setenv("SSHSHIP_TOKEN", "test-token")
+
+	out.Reset()
+	errb.Reset()
+	if code := RunContext(context.Background(), []string{"status"}, &bytes.Buffer{}, &out, &errb); code != 0 {
+		t.Fatalf("status: %s", errb.String())
+	}
+	if !strings.Contains(out.String(), "web") || !strings.Contains(out.String(), "12%") || !strings.Contains(out.String(), "61%") {
+		t.Fatalf("status output:\n%s", out.String())
+	}
+
+	out.Reset()
+	if code := RunContext(context.Background(), []string{"alerts"}, &bytes.Buffer{}, &out, &errb); code != 0 {
+		t.Fatalf("alerts: %s", errb.String())
+	}
+	if !strings.Contains(out.String(), "Disk above 90%") || !strings.Contains(out.String(), "critical") {
+		t.Fatalf("alerts output:\n%s", out.String())
+	}
+
+	out.Reset()
+	if code := RunContext(context.Background(), []string{"alerts", "ack"}, &bytes.Buffer{}, &out, &errb); code != 0 {
+		t.Fatalf("ack: %s", errb.String())
+	}
+	if !strings.Contains(out.String(), "Marked 2 alerts as read.") {
+		t.Fatalf("ack output: %q", out.String())
+	}
+}
+
 func TestNotLoggedIn(t *testing.T) {
 	t.Setenv("SSHSHIP_TOKEN", "")
 	t.Setenv("SSHSHIP_HOST", "")
