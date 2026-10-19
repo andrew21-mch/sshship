@@ -51,6 +51,7 @@ executor/.cache/
 executor/.go-cache/
 cli/ship
 cli/*.exe
+control-plane/public/cli/
 
 # Accidental Go distribution checkout (do not commit)
 go/

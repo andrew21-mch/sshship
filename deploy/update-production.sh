@@ -211,6 +211,12 @@ fi
 "$GO_BIN" build -buildvcs=false -o "$EX_DIR/sshship-executor" ./cmd/executor
 chown www-data:www-data "$EX_DIR/sshship-executor" 2>/dev/null || true
 
+echo "==> Publish ship CLI"
+if [[ -f "$APP_DIR/cli/release.sh" ]]; then
+  PATH="$(dirname "$GO_BIN"):$PATH" SHIP_DIST="$CP_DIR/public/cli" sh "$APP_DIR/cli/release.sh"
+  chown -R www-data:www-data "$CP_DIR/public/cli" 2>/dev/null || true
+fi
+
 DOMAIN="$(resolve_domain)"
 API_BASE_URL="https://${DOMAIN}"
 

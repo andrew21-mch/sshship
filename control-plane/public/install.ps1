@@ -2,8 +2,7 @@
 #   irm https://sshship.cloud/install.ps1 | iex
 $ErrorActionPreference = "Stop"
 
-$Repo = "andrew21-mch/sshship.dev"
-$Prefix = "ship-v"
+$Base = if ($env:SHIP_BASE_URL) { $env:SHIP_BASE_URL.TrimEnd("/") } else { "https://sshship.cloud" }
 
 $Arch = if ($env:SHIP_ARCH) { $env:SHIP_ARCH } elseif ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
 if ($Arch -ne "amd64" -and $Arch -ne "arm64") {
@@ -12,23 +11,15 @@ if ($Arch -ne "amd64" -and $Arch -ne "arm64") {
 
 if ($env:SHIP_VERSION) {
     $Version = $env:SHIP_VERSION
-    $Tag = "$Prefix$Version"
 } else {
-    $headers = @{
-        "Accept"     = "application/vnd.github+json"
-        "User-Agent" = "ship-install"
-    }
-    $releases = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$Repo/releases?per_page=30"
-    $match = $releases | Where-Object { $_.tag_name -like "$Prefix*" } | Select-Object -First 1
-    if (-not $match) {
-        throw "ship: no release tagged $Prefix* on $Repo yet"
-    }
-    $Tag = $match.tag_name
-    $Version = $Tag.Substring($Prefix.Length)
+    $Version = (Invoke-RestMethod -Uri "$Base/cli/latest.txt").Trim()
+}
+if (-not $Version) {
+    throw "ship: empty version from $Base/cli/latest.txt"
 }
 
-$Archive = "ship_${Version}_windows_${Arch}.zip"
-$Url = "https://github.com/$Repo/releases/download/$Tag/$Archive"
+$Archive = "ship_${Version}_windows_${Arch}.tar.gz"
+$Url = "$Base/cli/$Archive"
 
 if ($env:SHIP_DRY_RUN -eq "1") {
     Write-Output $Url
@@ -43,7 +34,7 @@ New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
 try {
     Write-Output "Downloading $Archive"
     Invoke-WebRequest -Uri $Url -OutFile (Join-Path $Tmp $Archive)
-    $sums = Invoke-WebRequest -Uri "https://github.com/$Repo/releases/download/$Tag/checksums.txt"
+    $sums = Invoke-WebRequest -Uri "$Base/cli/checksums.txt"
     $want = $null
     foreach ($line in ($sums.Content -split "`n")) {
         $parts = $line.Trim() -split "\s+"
@@ -59,7 +50,7 @@ try {
     if ($got -ne $want.ToLower()) {
         throw "ship: checksum mismatch for $Archive"
     }
-    Expand-Archive -Path (Join-Path $Tmp $Archive) -DestinationPath $Tmp -Force
+    tar -xzf (Join-Path $Tmp $Archive) -C $Tmp
     Copy-Item -Force (Join-Path $Tmp "ship.exe") (Join-Path $Dest "ship.exe")
 } finally {
     Remove-Item -Recurse -Force $Tmp

@@ -3,8 +3,8 @@
 #   curl -fsSL https://sshship.cloud/install.sh | sh
 set -eu
 
-repo="andrew21-mch/sshship.dev"
-prefix="ship-v"
+base="${SHIP_BASE_URL:-https://sshship.cloud}"
+base=${base%/}
 
 os=$(printf '%s' "${SHIP_OS:-$(uname -s)}" | tr '[:upper:]' '[:lower:]')
 case "$os" in
@@ -26,31 +26,26 @@ case "$raw_arch" in
     ;;
 esac
 
+if ! command -v curl >/dev/null 2>&1; then
+  echo "ship: curl is required" >&2
+  exit 1
+fi
+
 if [ -n "${SHIP_VERSION:-}" ]; then
   version="$SHIP_VERSION"
-  tag="${prefix}${version}"
 else
-  if ! command -v curl >/dev/null 2>&1; then
-    echo "ship: curl is required" >&2
-    exit 1
-  fi
-  body=$(curl -fsSL \
-    -H "Accept: application/vnd.github+json" \
-    -H "User-Agent: ship-install" \
-    "https://api.github.com/repos/${repo}/releases?per_page=30") || {
-    echo "ship: could not reach GitHub releases for ${repo}" >&2
+  version=$(curl -fsSL "${base}/cli/latest.txt" | tr -d '[:space:]') || {
+    echo "ship: could not read ${base}/cli/latest.txt" >&2
     exit 1
   }
-  tag=$(printf '%s\n' "$body" | sed -n 's/.*"tag_name": *"\(ship-v[^"]*\)".*/\1/p' | head -n 1)
-  if [ -z "$tag" ]; then
-    echo "ship: no release tagged ${prefix}* on ${repo} yet" >&2
-    exit 1
-  fi
-  version=${tag#"$prefix"}
+fi
+if [ -z "$version" ]; then
+  echo "ship: empty version from ${base}/cli/latest.txt" >&2
+  exit 1
 fi
 
 archive="ship_${version}_${os}_${arch}.tar.gz"
-url="https://github.com/${repo}/releases/download/${tag}/${archive}"
+url="${base}/cli/${archive}"
 
 if [ "${SHIP_DRY_RUN:-}" = "1" ]; then
   printf '%s\n' "$url"
@@ -76,7 +71,7 @@ trap 'rm -rf "$tmpdir"' EXIT
 
 echo "Downloading ${archive}"
 curl -fsSL "$url" -o "${tmpdir}/${archive}"
-curl -fsSL "https://github.com/${repo}/releases/download/${tag}/checksums.txt" -o "${tmpdir}/checksums.txt"
+curl -fsSL "${base}/cli/checksums.txt" -o "${tmpdir}/checksums.txt"
 
 want=$(awk -v file="$archive" '$2 == file { print $1; exit }' "${tmpdir}/checksums.txt")
 if [ -z "$want" ]; then
