@@ -498,6 +498,7 @@
                 <p>irm https://sshship.cloud/install.ps1 | iex</p>
                 <p class="mt-3">ship login</p>
                 <p>ship commands</p>
+                <p>ship update</p>
             </x-docs-snippet>
             <x-docs-snippet class="mb-5">
                 <p>ship status</p>

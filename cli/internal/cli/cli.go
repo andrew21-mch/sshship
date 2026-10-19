@@ -44,6 +44,7 @@ var catalog = []catalogEntry{
 	{"ship deploy [PROJECT]", "Start a deploy and follow the log"},
 	{"ship logs [PROJECT]", "Print a deploy log"},
 	{"ship version", "Print the CLI version"},
+	{"ship update", "Install the latest ship on this machine"},
 }
 
 func writeUsage(w io.Writer) {
@@ -87,6 +88,8 @@ func RunContext(ctx context.Context, args []string, stdin io.Reader, stdout, std
 	case "version", "--version", "-v":
 		fmt.Fprintln(stdout, Version)
 		return 0
+	case "update":
+		return cmdUpdate(ctx, hostFlag, tokenFlag, sub, stdout, stderr)
 	case "login":
 		return cmdLogin(ctx, hostFlag, tokenFlag, stdin, stdout, stderr)
 	case "logout":
