@@ -5,28 +5,25 @@
 
 @section('content')
 
-{{-- Hero --}}
-<section class="relative border-b border-slate-800 overflow-hidden" data-motion-hero>
-    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
-    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
-        <h1 class="font-display text-3xl sm:text-5xl font-bold text-slate-50 tracking-tight" data-motion-item>
-            Monitor your servers and deploy<br>
-            <span class="text-emerald-400">from one product</span>
+<section class="relative isolate overflow-hidden border-b border-slate-800 bg-black" data-motion-hero>
+    <img src="{{ asset('marketing/hero-bg.png') }}" alt=""
+         class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right">
+    <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-black/20"></div>
+    <div class="relative mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
+        <h1 class="max-w-4xl font-display text-4xl font-medium leading-[1.05] tracking-tight text-white sm:text-6xl" data-motion-item>
+            Monitor the server.<br>Ship the app.
         </h1>
-        <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto" data-motion-item>
-            Metrics, alerts, logs, and deploy automation in one dashboard.
-            You bring the VPS; sshship helps you ship and keep an eye on health.
+        <p class="mt-6 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg" data-motion-item>
+            Metrics, alerts, logs, and deploys in one place. You bring the VPS.
         </p>
     </div>
 </section>
 
-{{-- Full feature list --}}
-<section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20" data-motion-section>
-    <div class="grid md:grid-cols-2 gap-8">
-        @php $sections = [
+<section data-motion-section>
+    @php
+        $sections = [
             [
-                'heading' => 'Monitoring & alerts',
-                'color'   => 'sky',
+                'heading' => 'Monitoring and alerts',
                 'items'   => [
                     'Scheduled health checks for CPU, memory, and disk (plan-dependent)',
                     'Threshold alerts and optional log watches on higher plans',
@@ -36,7 +33,6 @@
             ],
             [
                 'heading' => 'Server management',
-                'color'   => 'emerald',
                 'items'   => [
                     'Add any Linux VPS with hostname, port, and SSH user',
                     'SSH keys only — stored securely for your account',
@@ -46,7 +42,6 @@
             ],
             [
                 'heading' => 'Git deployments',
-                'color'   => 'sky',
                 'items'   => [
                     'Deploy from GitHub, GitLab, or any Git remote',
                     'Per-project deploy keys for private repos',
@@ -55,8 +50,7 @@
                 ],
             ],
             [
-                'heading' => '.zip artifact deployments',
-                'color'   => 'blue',
+                'heading' => '.zip deployments',
                 'items'   => [
                     'Upload a .zip from the dashboard',
                     'Kept private to your account',
@@ -66,7 +60,6 @@
             ],
             [
                 'heading' => 'Build pipeline',
-                'color'   => 'amber',
                 'items'   => [
                     'Ordered shell commands per project',
                     'Commands run one after another on your server',
@@ -76,64 +69,49 @@
             ],
             [
                 'heading' => 'Webhook triggers',
-                'color'   => 'rose',
                 'items'   => [
                     'Verified GitHub webhooks you configure once',
                     'Secret shown once — keep it in your repo settings',
-                    'Push to your branch → deploy starts automatically',
+                    'Push to your branch and the deploy starts',
                     'No manual click required for routine releases',
                 ],
             ],
             [
                 'heading' => 'Security',
-                'color'   => 'cyan',
                 'items'   => [
                     'SSH key-based access only — no passwords stored',
                     'Keys stay with your account and are used only for your deploys and SSH features',
-                    'We connect out to your VPS — you do not open a special public deploy port for us',
+                    'We connect out to your VPS — you do not open a special public deploy port',
                     'Upload deploys use short-lived, project-scoped download links',
                 ],
             ],
-        ]; @endphp
+        ];
+    @endphp
 
-        @foreach ($sections as $section)
-        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-6" data-motion-reveal>
-            <h2 class="text-base font-semibold text-slate-100 mb-4 flex items-center gap-2">
-                <span class="inline-block h-2 w-2 rounded-full
-                    @if($section['color']==='emerald') bg-emerald-400
-                    @elseif($section['color']==='sky')  bg-sky-400
-                    @elseif($section['color']==='blue') bg-blue-400
-                    @elseif($section['color']==='amber') bg-amber-400
-                    @elseif($section['color']==='rose')  bg-rose-400
-                    @elseif($section['color']==='indigo') bg-indigo-400
-                    @else bg-cyan-400 @endif"></span>
-                {{ $section['heading'] }}
-            </h2>
-            <ul class="space-y-2.5">
-                @foreach ($section['items'] as $item)
-                <li class="flex items-start gap-2.5 text-sm text-slate-400">
-                    <span class="mt-0.5 flex-shrink-0 h-4 w-4 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center text-[10px]">✓</span>
-                    {{ $item }}
-                </li>
-                @endforeach
-            </ul>
+    @foreach ($sections as $section)
+        <div class="border-b border-slate-800" data-motion-reveal>
+            <div class="mx-auto grid max-w-7xl gap-6 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-12">
+                <h2 class="m-0 font-display text-2xl font-medium tracking-tight text-slate-50 lg:col-span-4 lg:text-3xl">{{ $section['heading'] }}</h2>
+                <ul class="m-0 list-none space-y-3 p-0 lg:col-span-7 lg:col-start-6">
+                    @foreach ($section['items'] as $item)
+                        <li class="text-base leading-relaxed text-slate-400">{{ $item }}</li>
+                    @endforeach
+                </ul>
+            </div>
         </div>
-        @endforeach
-    </div>
+    @endforeach
 </section>
 
-{{-- CTA --}}
-<section class="relative border-t border-slate-800 bg-slate-900/30 overflow-hidden" data-motion-section>
-    <div class="pointer-events-none absolute inset-0 blue-sprinkle" aria-hidden="true"></div>
-    <div class="relative mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-20 text-center" data-motion-reveal>
-        <h2 class="text-2xl font-bold text-slate-50">Ready to monitor and deploy?</h2>
-        <div class="mt-6 flex items-center justify-center gap-4">
+<section class="border-b border-slate-800" data-motion-section>
+    <div class="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28" data-motion-reveal>
+        <h2 class="m-0 max-w-3xl font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl">Ready when you are.</h2>
+        <div class="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
             <a href="{{ route('register') }}"
-               class="btn-primary">
-                Get started free
+               class="inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
+                Get started
             </a>
             <a href="{{ route('docs') }}"
-               class="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-6 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors">
+               class="text-sm text-slate-300 underline-offset-4 hover:text-slate-50 hover:underline">
                 Read the docs
             </a>
         </div>

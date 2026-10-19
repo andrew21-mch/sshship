@@ -6,7 +6,7 @@
 @section('content')
 
 <div class="space-y-2 mb-8">
-    <h1 class="text-2xl font-bold text-slate-50">Set new password</h1>
+    <h1 class="font-display text-4xl font-medium tracking-tight text-slate-50">Set a new password</h1>
     <p class="text-sm text-slate-400">Choose a strong password for your account.</p>
 </div>
 
@@ -47,7 +47,7 @@
     </div>
 
     <button type="submit"
-            class="btn-primary w-full">
+            class="inline-flex w-full items-center justify-center bg-slate-50 px-4 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
         Reset password
     </button>
 </form>

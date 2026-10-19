@@ -6,7 +6,7 @@
 @section('content')
 
 <div class="space-y-2 mb-8">
-    <h1 class="text-2xl font-bold text-slate-50">Sign in with SSO</h1>
+    <h1 class="font-display text-4xl font-medium tracking-tight text-slate-50">Sign in with SSO</h1>
     <p class="text-sm text-slate-400">Use your work email or workspace slug to continue to your identity provider.</p>
 </div>
 
@@ -50,7 +50,7 @@
         <p class="text-[11px] text-slate-500">Required when multiple workspaces share your email domain.</p>
     </div>
 
-    <button type="submit" class="btn-primary w-full">
+    <button type="submit" class="inline-flex w-full items-center justify-center bg-slate-50 px-4 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
         Continue to identity provider
     </button>
 </form>

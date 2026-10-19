@@ -6,16 +6,15 @@
 @section('content')
 
 {{-- Hero (matches docs) --}}
-<section class="relative border-b border-slate-800 overflow-hidden" data-motion-hero>
-    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
-    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
+<section class="border-b border-slate-800" data-motion-hero>
+    <div class="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mb-4" data-motion-item>
             <a href="{{ route('terms') }}" class="text-slate-500 hover:text-slate-300 transition-colors">Terms of Service</a>
             <span class="text-slate-600" aria-hidden="true">·</span>
             <span class="font-medium text-slate-200">Privacy Policy</span>
         </div>
-        <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Legal</p>
-        <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
+        <p class="m-0 text-sm text-slate-500" data-motion-item>Legal</p>
+        <h1 class="mt-4 font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl" data-motion-item>
             Privacy Policy
         </h1>
         <p class="mt-3 text-slate-400 max-w-xl leading-relaxed" data-motion-item>
@@ -56,13 +55,8 @@
                 @endforeach
             </nav>
 
-            <div class="mt-8 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-                <p class="text-xs text-emerald-300 font-medium mb-1">Questions?</p>
-                <p class="text-xs text-slate-400 mb-3 leading-relaxed">Reach us by email or from the contact page.</p>
-                <a href="{{ route('contact') }}"
-                   class="block text-center btn-primary-sm">
-                    Contact
-                </a>
+            <div class="mt-8 border-t border-slate-800 pt-6">
+                <a href="{{ route('contact') }}" class="text-sm text-slate-300 hover:text-slate-50 hover:underline">Contact</a>
             </div>
         </div>
     </aside>
@@ -141,15 +135,15 @@
             </div>
             <p class="leading-relaxed text-slate-400 mb-4">We may share information in limited cases:</p>
             <ul class="space-y-3">
-                <li class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <li class="flex gap-6 border-b border-slate-800 py-4">
                     <span class="flex-shrink-0 text-xs font-semibold text-emerald-400 w-28 mt-0.5">Service providers</span>
                     <p class="text-xs text-slate-400 leading-relaxed">Hosting, email delivery, error monitoring, and payment processors (e.g. Stripe) as needed to operate the Service.</p>
                 </li>
-                <li class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <li class="flex gap-6 border-b border-slate-800 py-4">
                     <span class="flex-shrink-0 text-xs font-semibold text-sky-400 w-28 mt-0.5">Legal</span>
                     <p class="text-xs text-slate-400 leading-relaxed">To comply with lawful requests or protect rights, safety, and security.</p>
                 </li>
-                <li class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <li class="flex gap-6 border-b border-slate-800 py-4">
                     <span class="flex-shrink-0 text-xs font-semibold text-violet-400 w-28 mt-0.5">Business</span>
                     <p class="text-xs text-slate-400 leading-relaxed">In connection with a merger, acquisition, or asset sale (you will be notified where required).</p>
                 </li>

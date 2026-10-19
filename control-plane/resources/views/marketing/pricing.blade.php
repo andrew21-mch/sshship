@@ -5,44 +5,34 @@
 
 @section('content')
 
-<section class="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 overflow-hidden"
+<section class="px-5 py-16 sm:px-8 sm:py-24"
          data-pricing-page
          data-billing-scope
          data-billing-default-mode="monthly"
          data-billing-plan-codes="starter,pro,business"
          data-motion-hero>
-    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
 
-    <div class="relative mx-auto max-w-7xl">
+    <div class="mx-auto max-w-7xl">
 
         {{-- Header --}}
-        <div class="text-center mb-12 sm:mb-16">
-            <div class="mb-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-700 bg-slate-800/60 px-4 py-1.5 text-xs text-slate-300"
-                 data-motion-item>
-                <span class="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse"></span>
-                Free forever tier · No credit card required
-                <span class="text-slate-600">·</span>
-                <span id="currency-badge" class="text-slate-400">Prices in USD</span>
-            </div>
-            <h1 class="font-display text-4xl sm:text-5xl font-bold text-slate-50 tracking-tight" data-motion-item>
-                Start free.<br class="hidden sm:block">
-                <span class="text-sky-300">Grow when you're ready.</span>
+        <div class="mb-14 sm:mb-20">
+            <h1 class="max-w-3xl font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl" data-motion-item>
+                Start free.
             </h1>
-            <p class="mt-5 text-lg text-slate-400 max-w-2xl mx-auto" data-motion-item>
-                Deploy to your own VPS on every plan; <strong class="text-slate-300 font-medium">metrics and alerts from Starter up</strong>.
-                You only pay for your servers, not ours.
+            <p class="mt-6 max-w-xl text-base leading-relaxed text-slate-400 sm:text-lg" data-motion-item>
+                Deploy to your own VPS on every plan. Metrics and alerts start on Starter.
+                You pay for your servers, not ours.
+                <span id="currency-badge" class="text-slate-500">Prices in USD</span>
             </p>
 
-            {{-- Billing toggle --}}
-            <div class="mt-8 inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 p-1 text-sm max-w-full overflow-x-auto">
+            <div class="mt-8 flex items-center gap-6 text-sm">
                 <button type="button" data-billing-mode="monthly"
-                        class="rounded-full px-5 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">
+                        class="font-medium text-slate-50 transition-colors">
                     Monthly
                 </button>
                 <button type="button" data-billing-mode="yearly"
-                        class="rounded-full px-5 py-1.5 font-medium transition-colors text-slate-400 hover:text-slate-200">
-                    Yearly
-                    <span class="ml-1.5 rounded-full bg-sky-500/20 px-2 py-0.5 text-[11px] text-sky-300 font-semibold">–20%</span>
+                        class="font-medium text-slate-500 transition-colors hover:text-slate-200">
+                    Yearly · 20% off
                 </button>
             </div>
         </div>
@@ -51,7 +41,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 max-w-6xl mx-auto">
 
             {{-- Free --}}
-            <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 flex flex-col">
+            <div class="flex flex-col border border-slate-800 p-6">
                 <div>
                     <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Free</p>
                     <div class="mt-3 flex items-baseline gap-1">
@@ -90,7 +80,7 @@
             </div>
 
             {{-- Starter --}}
-            <div class="rounded-2xl border border-slate-700 bg-slate-900/60 p-6 flex flex-col">
+            <div class="flex flex-col border border-slate-800 p-6">
                 <div>
                     <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Starter</p>
                     <div class="mt-3 flex items-baseline gap-1">
@@ -133,12 +123,10 @@
             </div>
 
             {{-- Pro (highlighted) --}}
-            <div class="rounded-2xl border border-sky-500/40 bg-slate-900 p-6 flex flex-col relative shadow-xl shadow-black/30">
-                <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-sky-500 px-4 py-1 text-[11px] font-bold text-slate-950 uppercase tracking-wider whitespace-nowrap">
-                    Most popular
-                </div>
+            <div class="relative flex flex-col border border-slate-500 p-6">
                 <div>
-                    <p class="text-xs font-semibold text-sky-300 uppercase tracking-wider">Pro</p>
+                    <p class="text-xs font-medium text-slate-400">Most popular</p>
+                    <p class="mt-2 text-xs font-semibold uppercase tracking-wider text-slate-300">Pro</p>
                     <div class="mt-3 flex items-baseline gap-1">
                         <span class="monthly-price text-4xl font-bold text-slate-50">$12</span>
                         <span class="yearly-price hidden text-4xl font-bold text-slate-50">$9</span>
@@ -175,17 +163,17 @@
                 </ul>
 
                 <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'monthly']) : route('register') }}"
-                   class="pro-monthly-btn btn-primary w-full mt-7">
+                   class="pro-monthly-btn mt-7 block w-full bg-slate-50 px-4 py-2.5 text-center text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
                     Subscribe
                 </a>
                 <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'yearly']) : route('register') }}"
-                   class="pro-yearly-btn hidden btn-primary w-full mt-7">
+                   class="pro-yearly-btn mt-7 hidden block w-full bg-slate-50 px-4 py-2.5 text-center text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
                     Subscribe
                 </a>
             </div>
 
             {{-- Business --}}
-            <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 flex flex-col">
+            <div class="flex flex-col border border-slate-800 p-6">
                 <div>
                     <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Business</p>
                     <div class="mt-3 flex items-baseline gap-1">
@@ -324,7 +312,7 @@
                     ['What happens if I cancel?',
                      'You drop to the Free plan limits immediately. Your data is kept for 30 days on the paid tier before being reduced to Free plan constraints.'],
                 ] as [$q, $a])
-                <details class="group rounded-xl border border-slate-800 bg-slate-900/60 px-5 py-4 cursor-pointer">
+                <details class="group cursor-pointer border-b border-slate-800 py-4">
                     <summary class="flex items-center justify-between text-sm font-medium text-slate-200 list-none select-none">
                         {{ $q }}
                         <svg class="h-4 w-4 text-slate-500 shrink-0 ml-4 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
@@ -340,9 +328,8 @@
             <h2 class="text-2xl font-bold text-slate-50">Ready to deploy?</h2>
             <p class="mt-3 text-slate-400">Start on the free plan. No card. No commitment.</p>
             <a href="{{ route('register') }}"
-               class="mt-6 btn-primary">
+               class="mt-6 inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
                 Create free account
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
             </a>
         </div>
 

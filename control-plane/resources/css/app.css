@@ -333,7 +333,7 @@ html[data-theme='light'] .border-amber-500\/30 {
 }
 
 html[data-theme='light'] header.fixed {
-    background-color: rgb(248 250 252 / 0.94) !important;
+    background-color: #f8fafc !important;
 }
 
 html[data-theme='light'] .sshship-toast--success,

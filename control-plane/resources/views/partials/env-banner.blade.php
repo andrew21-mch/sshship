@@ -13,12 +13,12 @@
 
 @if ($show)
     <div class="w-full border-b border-amber-500/30 bg-amber-500/10 text-amber-200">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
-            <div class="flex items-center gap-2">
+        <div class="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-1.5 px-4 py-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:text-sm lg:px-8">
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
                 <span class="inline-flex items-center rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-amber-200">
                     TEST MODE
                 </span>
-                <span class="text-amber-100/90">
+                <span class="min-w-0 basis-full text-amber-100/90 sm:basis-auto">
                     Payments are not live. Do not enter real card details.
                 </span>
             </div>

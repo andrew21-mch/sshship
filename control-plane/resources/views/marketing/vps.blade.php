@@ -5,11 +5,10 @@
 
 @section('content')
 
-<section class="relative border-b border-slate-800 overflow-hidden" data-motion-hero>
-    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
-    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
-        <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Bring your own server</p>
-        <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight max-w-3xl" data-motion-item>
+<section class="border-b border-slate-800" data-motion-hero>
+    <div class="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
+        <p class="m-0 text-sm text-slate-500" data-motion-item>Bring your own server</p>
+        <h1 class="mt-4 max-w-3xl font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl" data-motion-item>
             Where to buy a VPS
         </h1>
         <p class="mt-4 text-lg text-slate-400 max-w-2xl leading-relaxed" data-motion-item>
@@ -44,8 +43,8 @@
 
 <section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 space-y-16">
     @foreach ($catalog['providers'] ?? [] as $p)
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 overflow-hidden">
-            <div class="border-b border-slate-800 bg-slate-900/80 px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="border-t border-slate-800">
+            <div class="flex flex-col gap-3 py-6 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <h2 class="text-lg font-semibold text-slate-100">{{ $p['name'] }}</h2>
                     @if (!empty($p['pricing_note']))
@@ -129,7 +128,7 @@
         </div>
     @endforeach
 
-    <div class="rounded-xl border border-slate-800 overflow-hidden">
+    <div class="border-t border-slate-800">
         <table class="w-full text-sm">
             <thead>
                 <tr class="border-b border-slate-800 bg-slate-900/80 text-left">

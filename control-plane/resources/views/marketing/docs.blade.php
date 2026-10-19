@@ -6,11 +6,10 @@
 @section('content')
 
 {{-- Docs hero --}}
-<section class="relative border-b border-slate-800 overflow-hidden" data-motion-hero>
-    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
-    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-        <p class="text-xs font-semibold text-sky-400 uppercase tracking-widest mb-3" data-motion-item>Documentation</p>
-        <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight" data-motion-item>
+<section class="border-b border-slate-800" data-motion-hero>
+    <div class="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
+        <p class="m-0 text-sm text-slate-500" data-motion-item>Documentation</p>
+        <h1 class="mt-4 max-w-4xl font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl" data-motion-item>
             Monitor and deploy in minutes
         </h1>
         <p class="mt-3 text-slate-400 max-w-xl" data-motion-item>
@@ -43,6 +42,7 @@
                         '#monitoring'    => 'Monitoring',
                         '#uptime'        => 'Uptime checks',
                         '#status-pages'  => 'Status pages',
+                        '#cli'           => 'Command line',
                         '#api'           => 'REST API',
                         '#plans'         => 'Plan limits',
                     ];
@@ -56,12 +56,11 @@
                 @endforeach
             </nav>
 
-            <div class="mt-8 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-                <p class="text-xs text-emerald-300 font-medium mb-1">Ready to deploy?</p>
-                <p class="text-xs text-slate-400 mb-3">Create your free account and connect your first server in minutes.</p>
+            <div class="mt-8 border-t border-slate-800 pt-6">
+                <p class="text-sm text-slate-300">Ready to deploy?</p>
                 <a href="{{ route('register') }}"
-                   class="block text-center btn-primary-sm">
-                    Get started free
+                   class="mt-3 inline-flex bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-950 hover:bg-slate-200">
+                    Get started
                 </a>
             </div>
         </div>
@@ -181,7 +180,7 @@
                     ['SSH private key', 'Paste the full private key (OpenSSH / PEM). It is stored encrypted for your account and never logged.'],
                     ['Label',           'A friendly name shown in the dashboard. E.g. "Production EU", "Staging".'],
                 ] as [$field, $desc])
-                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <div class="flex gap-6 border-b border-slate-800 py-4">
                     <code class="flex-shrink-0 text-xs text-violet-300 w-32 mt-0.5">{{ $field }}</code>
                     <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
                 </div>
@@ -214,7 +213,7 @@
                     ['NGINX',           'Optional: let sshship write an NGINX vhost config and optionally obtain an SSL certificate via Certbot.'],
                     ['Process restart', 'Optional: a command to restart your app after deploy, e.g. systemctl restart my-app or pm2 restart all.'],
                 ] as [$field, $desc])
-                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <div class="flex gap-6 border-b border-slate-800 py-4">
                     <code class="flex-shrink-0 text-xs text-amber-300 w-36 mt-0.5">{{ $field }}</code>
                     <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
                 </div>
@@ -385,7 +384,7 @@
                     ['Env variables','Each environment gets its own variables; on deploy we write them into your application’s environment file on the server before build commands run (many PHP frameworks use a .env file there, not sshship’s settings).'],
                     ['Deploy path',  'Different path per environment, e.g. /var/www/my-app-staging vs /var/www/my-app.'],
                 ] as [$field, $desc])
-                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <div class="flex gap-6 border-b border-slate-800 py-4">
                     <code class="flex-shrink-0 text-xs text-teal-300 w-32 mt-0.5">{{ $field }}</code>
                     <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
                 </div>
@@ -414,7 +413,7 @@
                     ['Docker & systemd (Pro+)', 'Container and service lists, journal/logs, live streams, on the server page when your plan includes it.'],
                     ['Infra health notifications (Pro+)', 'Container and systemd failure digests are grouped per account email to reduce spam.'],
                 ] as [$label, $desc])
-                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <div class="flex gap-6 border-b border-slate-800 py-4">
                     <code class="flex-shrink-0 text-xs text-emerald-300 w-44 mt-0.5">{{ $label }}</code>
                     <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
                 </div>
@@ -442,7 +441,7 @@
                     ['Graphs', 'The check detail page includes a 24-hour status history bar and an average latency chart.'],
                     ['Pagination', 'The results table on /uptime/{id} is paginated so you can browse older results.'],
                 ] as [$label, $desc])
-                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <div class="flex gap-6 border-b border-slate-800 py-4">
                     <code class="flex-shrink-0 text-xs text-sky-300 w-44 mt-0.5">{{ $label }}</code>
                     <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
                 </div>
@@ -469,7 +468,7 @@
                     ['Public URL', 'Public pages are available at /status/{slug}. Private pages require a token query parameter.'],
                     ['What users see', 'Overall status, per-service status, SLO (7/30/90 days), recent incidents, and a 24h history sparkline per service.'],
                 ] as [$label, $desc])
-                <div class="flex gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+                <div class="flex gap-6 border-b border-slate-800 py-4">
                     <code class="flex-shrink-0 text-xs text-violet-300 w-44 mt-0.5">{{ $label }}</code>
                     <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
                 </div>
@@ -479,10 +478,39 @@
 
         <div class="border-t border-slate-800/60"></div>
 
+        {{-- Command line --}}
+        <section id="cli" class="scroll-mt-20">
+            <div class="flex items-center gap-3 mb-5">
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold">13</span>
+                <h2 class="text-xl font-bold text-slate-50">Command line</h2>
+            </div>
+            <p class="leading-relaxed text-slate-400 mb-5">
+                <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship</code>
+                is the terminal client. It installs on your computer and talks to your sshship account.
+                You still need an API token from <strong class="text-slate-200">Settings → API tokens</strong> (Starter and above).
+            </p>
+            <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 leading-7 overflow-x-auto mb-5">
+                <p><span class="text-slate-500"># macOS and Linux</span></p>
+                <p>curl -fsSL https://sshship.cloud/install.sh | sh</p>
+                <p class="mt-3"><span class="text-slate-500"># Windows PowerShell</span></p>
+                <p>irm https://sshship.cloud/install.ps1 | iex</p>
+                <p class="mt-3">ship login</p>
+                <p>ship servers</p>
+                <p>ship deploy app</p>
+            </div>
+            <p class="leading-relaxed text-slate-400">
+                The installer puts <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship</code>
+                in <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">~/.local/bin</code>.
+                A self-hosted control plane uses the same binary: <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship login --host https://your-domain</code>.
+            </p>
+        </section>
+
+        <div class="border-t border-slate-800/60"></div>
+
         {{-- REST API --}}
         <section id="api" class="scroll-mt-20">
             <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-pink-500/15 text-pink-400 text-xs font-bold">13</span>
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-pink-500/15 text-pink-400 text-xs font-bold">14</span>
                 <h2 class="text-xl font-bold text-slate-50">REST API</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">
@@ -534,7 +562,7 @@
         {{-- Plan limits --}}
         <section id="plans" class="scroll-mt-20">
             <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-700 text-slate-300 text-xs font-bold">14</span>
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-700 text-slate-300 text-xs font-bold">15</span>
                 <h2 class="text-xl font-bold text-slate-50">Plan limits</h2>
             </div>
             <p class="leading-relaxed text-slate-400 mb-5">

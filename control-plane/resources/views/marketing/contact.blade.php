@@ -4,17 +4,13 @@
 @section('description', 'Get help with sshship: open a support ticket from your account or reach us by email.')
 
 @section('content')
-<section class="relative mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24 overflow-hidden" data-motion-hero>
-    @include('partials.marketing-hero-backdrop', ['heroIntensity' => 'soft'])
-    <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-500/40 to-transparent"></div>
-
-    <div class="relative">
-    <h1 class="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-50" data-motion-item>Contact & support</h1>
-    <p class="mt-4 text-slate-400 leading-relaxed" data-motion-item>
-        Questions about billing, deployments, or your servers? We are here to help.
+<section class="mx-auto max-w-3xl px-5 py-16 sm:px-8 sm:py-24" data-motion-hero>
+    <h1 class="font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl" data-motion-item>Contact</h1>
+    <p class="mt-6 max-w-xl text-base leading-relaxed text-slate-400 sm:text-lg" data-motion-item>
+        Questions about billing, deployments, or your servers.
     </p>
 
-    <div class="mt-10 space-y-6 rounded-xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8" data-motion-item>
+    <div class="mt-12 space-y-10 border-t border-slate-800 pt-10" data-motion-item>
         @auth
             <div>
                 <h2 class="text-sm font-semibold text-slate-200">Signed in as {{ auth()->user()->email }}</h2>
@@ -22,11 +18,8 @@
                     Open a ticket from the dashboard. You will get a thread you can reply to, and we can follow up by email.
                 </p>
                 <a href="{{ route('support.index') }}"
-                   class="mt-4 btn-primary">
+                   class="mt-4 inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
                     Go to support tickets
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                    </svg>
                 </a>
             </div>
         @else
@@ -37,11 +30,11 @@
                 </p>
                 <div class="mt-4 flex flex-wrap gap-3">
                     <a href="{{ route('register') }}"
-                       class="btn-primary">
+                       class="inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
                         Get started
                     </a>
                     <a href="{{ route('login') }}"
-                       class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/60 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors">
+                       class="inline-flex items-center px-6 py-3 text-sm text-slate-300 hover:text-slate-50">
                         Sign in
                     </a>
                 </div>
@@ -58,7 +51,6 @@
                 </p>
             </div>
         @endif
-    </div>
     </div>
 </section>
 @endsection

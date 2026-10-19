@@ -230,13 +230,11 @@ function applyBillingMode(scope, mode) {
     const monthlyBtn = scope.querySelector('[data-billing-mode="monthly"]');
     const yearlyBtn = scope.querySelector('[data-billing-mode="yearly"]');
 
-    monthlyBtn?.classList.toggle('bg-slate-700', !yearly);
     monthlyBtn?.classList.toggle('text-slate-50', !yearly);
-    monthlyBtn?.classList.toggle('text-slate-400', yearly);
+    monthlyBtn?.classList.toggle('text-slate-500', yearly);
 
-    yearlyBtn?.classList.toggle('bg-slate-700', yearly);
     yearlyBtn?.classList.toggle('text-slate-50', yearly);
-    yearlyBtn?.classList.toggle('text-slate-400', !yearly);
+    yearlyBtn?.classList.toggle('text-slate-500', !yearly);
 
     const planCodes = (scope.dataset.billingPlanCodes || '')
         .split(',')

@@ -16,7 +16,13 @@ export default defineConfig({
     server: {
         cors: true,
         watch: {
-            ignored: ['**/storage/framework/views/**'],
+            // vendor/ alone is larger than the inotify watcher limit (ENOSPC).
+            ignored: [
+                '**/vendor/**',
+                '**/storage/**',
+                '**/bootstrap/cache/**',
+                '**/public/build/**',
+            ],
         },
     },
 });
