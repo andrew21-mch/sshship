@@ -24,7 +24,7 @@ class LoginAlertMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '['.config('app.name', 'StackPilot').'] New sign-in to your account',
+            subject: '['.config('app.name', 'sshship').'] New sign-in to your account',
         );
     }
 

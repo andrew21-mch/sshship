@@ -1,6 +1,6 @@
-# Contributing to StackPilot
+# Contributing to sshship
 
-Thank you for your interest in StackPilot (sshship.cloud). This project is open source under the [GNU Affero General Public License v3.0](LICENSE).
+Thank you for your interest in sshship. This project is open source under the [GNU Affero General Public License v3.0](LICENSE).
 
 ## Getting started
 

@@ -93,7 +93,7 @@
     </div>
 
     <p class="shrink-0 text-xs text-slate-600">
-        Need different folders exposed here? Ask whoever hosts or administers this StackPilot instance.
+        Need different folders exposed here? Ask whoever hosts or administers this sshship instance.
         @if($limits->can('ssh_terminal'))
             Full shell: <a href="{{ route('servers.terminal', $server) }}" class="text-emerald-400 hover:underline">Terminal</a>.
         @endif

@@ -81,7 +81,7 @@ final class SecretsEncrypted implements CastsAttributes
         if ($raw === false || strlen($raw) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
             throw new RuntimeException(
                 'stackpilot.secrets.key (STACKPILOT_SECRETS_KEY) must be base64-encoded exactly '.
-                SODIUM_CRYPTO_SECRETBOX_KEYBYTES.' bytes. Generate with: php artisan stackpilot:generate-secrets-key'
+                SODIUM_CRYPTO_SECRETBOX_KEYBYTES.' bytes. Generate with: php artisan sshship:generate-secrets-key'
             );
         }
 

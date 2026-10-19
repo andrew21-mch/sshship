@@ -151,7 +151,7 @@ async function connectTerminal() {
     };
 
     ws.onerror = (err) => {
-        term.writeln('\r\n\x1b[31m✗ WebSocket error. The SSH terminal service may be down or unreachable — try again or contact whoever runs this StackPilot instance.\x1b[0m');
+        term.writeln('\r\n\x1b[31m✗ WebSocket error. The SSH terminal service may be down or unreachable — try again or contact whoever runs this sshship instance.\x1b[0m');
         setStatus('error');
     };
 

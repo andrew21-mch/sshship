@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Edit – '.$project->name)
-@section('description', 'Update configuration for project '.$project->name.' on StackPilot.')
+@section('description', 'Update configuration for project '.$project->name.' on sshship.')
 
 @section('breadcrumb')
     <a href="{{ route('projects.index') }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Projects</a>

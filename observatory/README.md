@@ -1,6 +1,6 @@
 # Observatory
 
-Standalone React app for StackPilot / sshship **server metrics** — Grafana-style charts and multi-server overview. It talks to the Laravel control plane over `/api/v1` (Sanctum bearer tokens). The dashboard “Open Observatory” button and `ship observatory` both open this app through a one-time sign-in link.
+Standalone React app for sshship **server metrics** — Grafana-style charts and multi-server overview. It talks to the Laravel control plane over `/api/v1` (Sanctum bearer tokens). The dashboard “Open Observatory” button and `ship observatory` both open this app through a one-time sign-in link.
 
 ## Prerequisites
 
@@ -142,4 +142,4 @@ Shared building blocks live under `src/components/`: `DashboardPanel`, `StatPane
 
 ## License
 
-AGPL-3.0-or-later (same as the StackPilot monorepo).
+AGPL-3.0-or-later (same as the rest of sshship).

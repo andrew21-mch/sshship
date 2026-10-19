@@ -19,7 +19,7 @@
             Every deploy still updates <strong class="text-slate-400">all</strong> servers; the balancer proxies HTTP to your other VPSes on the backend port (default 80).
             Requires <strong class="text-slate-400">NGINX enabled</strong>, the same app reachable on every VPS at the backend port, and the balancer able to reach each backend host/port (open security groups / firewalls).
             With <strong class="text-slate-400">SSL</strong>, the first deploy uses HTTP on the balancer plus a small <strong class="text-slate-400">ACME-only folder</strong> (default <code class="text-slate-500">/var/www/stackpilot-acme</code>, configurable via <code class="text-slate-500">STACKPILOT_LB_ACME_WEBROOT</code>) so Let's Encrypt can verify the domain — this is <strong class="text-slate-400">not</strong> your app's deploy directory; your code still lives under each VPS’s deploy path and is reached via the backend port.
-            After StackPilot has recorded certificate info (<strong class="text-slate-400">Check certificate</strong>), later deploys embed HTTPS on the balancer automatically.
+            After sshship has recorded certificate info (<strong class="text-slate-400">Check certificate</strong>), later deploys embed HTTPS on the balancer automatically.
         </p>
     </div>
 

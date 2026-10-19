@@ -9,11 +9,13 @@ use Illuminate\Support\Str;
 
 class MakeAdminCommand extends Command
 {
-    protected $signature = 'stackpilot:admin
+    protected $signature = 'sshship:admin
                             {email : The user\'s email address}
                             {--revoke : Remove admin access instead of granting it}
                             {--password= : Password when creating a new user (min 8 characters); omit to be prompted interactively}
                             {--name= : Display name when creating a new user (default: derived from email)}';
+
+    protected $aliases = ['stackpilot:admin'];
 
     protected $description = 'Grant or revoke admin panel access. Creates the user as admin + verified email if they do not exist.';
 

@@ -1,6 +1,6 @@
 Hi {{ $user->name ?: 'there' }},
 
-Your {{ config('app.name', 'StackPilot') }} account was just used to sign in.
+Your {{ config('app.name', 'sshship') }} account was just used to sign in.
 
 When: {{ $loggedInAt }}
 Method: {{ $via }}

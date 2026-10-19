@@ -28,9 +28,9 @@
 <div class="w-full space-y-6">
 
     <div class="rounded-xl border border-sky-500/25 bg-sky-500/5 px-4 py-3 text-sm text-sky-100/90">
-        <p class="font-medium text-sky-100">Scheduled backups run from your StackPilot server</p>
+        <p class="font-medium text-sky-100">Scheduled backups run from your sshship server</p>
         <p class="mt-1 text-[13px] text-sky-200/80 leading-relaxed">
-            They are <strong>not</strong> cron jobs on the app VPS alone. On the machine hosting StackPilot (control plane), add a system cron entry that runs every minute:
+            They are <strong>not</strong> cron jobs on the app VPS alone. On the machine hosting sshship (control plane), add a system cron entry that runs every minute:
             <code class="mx-1 rounded bg-slate-950/60 px-1.5 py-0.5 text-[12px] font-mono text-sky-100">* * * * * cd {{ base_path() }} && php artisan schedule:run >> /dev/null 2>&1</code>
             Each backup must be <strong>enabled</strong>, have a valid schedule (e.g. daily at 2am), and the target server needs <code class="font-mono text-[12px]">mysqldump</code> or <code class="font-mono text-[12px]">pg_dump</code> installed. Dockerized databases are supported through <code class="font-mono text-[12px]">docker exec</code> / <code class="font-mono text-[12px]">docker compose exec</code>. Test with “Run now”, then check <code class="font-mono text-[12px]">last run</code> below.
         </p>
@@ -147,7 +147,7 @@
                     <label class="text-xs font-medium text-slate-300">Docker container name</label>
                     <input name="docker_container" type="text" placeholder="stackpilot-postgres"
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
-                    <p class="text-[11px] text-slate-500">StackPilot will run the dump with <code class="text-slate-400">docker exec &lt;container&gt;</code> on the target server.</p>
+                    <p class="text-[11px] text-slate-500">sshship will run the dump with <code class="text-slate-400">docker exec &lt;container&gt;</code> on the target server.</p>
                 </div>
                 <div id="docker-project-path-field" class="hidden space-y-1.5 md:col-span-2">
                     <label class="text-xs font-medium text-slate-300">Project path on server (for .env)</label>
@@ -267,7 +267,7 @@
                         <input type="radio" name="storage_type" value="storage_service"
                                onchange="onStorageTypeChange('storage_service')"
                                class="text-emerald-500">
-                        <span class="text-sm text-slate-300">StackPilot Storage</span>
+                        <span class="text-sm text-slate-300">sshship Storage</span>
                         <span class="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] text-emerald-400 font-medium">New</span>
                     </label>
                     @endif
@@ -309,7 +309,7 @@
                     </div>
                 </div>
 
-                {{-- StackPilot Storage Service fields --}}
+                {{-- sshship Storage Service fields --}}
                 @if (isset($storageServices) && $storageServices->isNotEmpty())
                 <div id="storage-service-fields" class="hidden space-y-3">
                     <div class="grid md:grid-cols-2 gap-4">

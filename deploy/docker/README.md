@@ -1,6 +1,6 @@
 # Dockerized DB + Redis (Option A)
 
-Part of [StackPilot / sshship.cloud](../../README.md). Licensed under [AGPL-3.0-or-later](../../LICENSE).
+Part of [sshship](../../README.md). Licensed under [AGPL-3.0-or-later](../../LICENSE).
 
 This runs **Postgres + Redis** in Docker, while you run nginx + PHP-FPM + the Go executor on the host (systemd).
 

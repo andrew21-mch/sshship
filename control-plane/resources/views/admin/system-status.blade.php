@@ -8,7 +8,7 @@
         <div>
             <h1 class="text-xl font-semibold text-slate-50">Platform health</h1>
             <p class="mt-1 text-sm text-slate-400">
-                Internal checks for StackPilot production (database, queue, executor, mail, billing). Staff only.
+                Internal checks for sshship production (database, queue, executor, mail, billing). Staff only.
             </p>
         </div>
         <a href="{{ route('admin.dashboard') }}" class="text-xs text-slate-500 hover:text-slate-300 transition-colors shrink-0">← Admin dashboard</a>

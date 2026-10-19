@@ -11,8 +11,8 @@ return [
     | webhook secrets, env var values, and backup credentials. Stored separately
     | from APP_KEY (e.g. only in your secret manager / env on app workers).
     |
-    | Generate: php artisan stackpilot:generate-secrets-key
-    | After setting: php artisan stackpilot:reencrypt-secrets
+    | Generate: php artisan sshship:generate-secrets-key
+    | After setting: php artisan sshship:reencrypt-secrets
     |
     */
     'secrets' => [

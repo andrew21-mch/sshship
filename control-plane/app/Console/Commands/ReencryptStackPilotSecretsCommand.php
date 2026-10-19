@@ -10,8 +10,10 @@ use Illuminate\Console\Command;
 
 class ReencryptStackPilotSecretsCommand extends Command
 {
-    protected $signature = 'stackpilot:reencrypt-secrets
+    protected $signature = 'sshship:reencrypt-secrets
                             {--dry-run : Show counts only, do not write}';
+
+    protected $aliases = ['stackpilot:reencrypt-secrets'];
 
     protected $description = 'Re-save secret columns with the current encryption (sp2 + STACKPILOT_SECRETS_KEY when set)';
 

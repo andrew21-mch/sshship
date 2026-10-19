@@ -1,506 +1,424 @@
 @extends('layouts.marketing')
 
-@section('title', 'Documentation – sshship')
+@section('title', 'Documentation')
 @section('description', 'sshship documentation: connect your VPS, monitoring and alerts, deploy from Git or .zip, webhooks, environments, and automation.')
 
 @section('content')
 
-{{-- Docs hero --}}
-<section class="border-b border-slate-800" data-motion-hero>
-    <div class="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
-        <p class="m-0 text-sm text-slate-500" data-motion-item>Documentation</p>
-        <h1 class="mt-4 max-w-4xl font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl" data-motion-item>
-            Monitor and deploy in minutes
+@php
+    $toc = [
+        '#quickstart'    => 'Quick start',
+        '#ssh-key'       => 'SSH key setup',
+        '#servers'       => 'Servers',
+        '#projects'      => 'Projects',
+        '#git-deploy'    => 'Git deployments',
+        '#zip-deploy'    => '.zip deployments',
+        '#build-cmds'    => 'Build commands',
+        '#webhooks'      => 'Webhooks',
+        '#environments'  => 'Environments',
+        '#monitoring'    => 'Monitoring',
+        '#uptime'        => 'Uptime checks',
+        '#status-pages'  => 'Status pages',
+        '#cli'           => 'Command line',
+        '#api'           => 'REST API',
+        '#plans'         => 'Plan limits',
+    ];
+@endphp
+
+<section class="relative isolate overflow-hidden border-b border-slate-800 bg-black" data-motion-hero>
+    <img src="{{ asset('marketing/hero-bg.png') }}" alt=""
+         class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right">
+    <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-black/20"></div>
+    <div class="relative mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
+        <h1 class="max-w-4xl font-display text-4xl font-medium leading-[1.05] tracking-tight text-white sm:text-6xl" data-motion-item>
+            Monitor and deploy<br>in minutes.
         </h1>
-        <p class="mt-3 text-slate-400 max-w-xl" data-motion-item>
-            Connect your VPS for metrics and alerts, point sshship at your Git repo or upload a
-            <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">.zip</code>,
-            and deploy with one click, or automatically on every push.
+        <p class="mt-6 max-w-xl text-base leading-relaxed text-white sm:text-lg" data-motion-item>
+            Connect your VPS, point sshship at a Git repo or a .zip, and ship with one click or on every push.
         </p>
     </div>
 </section>
 
-{{-- Two-column docs layout --}}
-<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:grid lg:grid-cols-[240px_1fr] lg:gap-10">
+<nav class="border-b border-slate-800 lg:hidden" aria-label="On this page">
+    <div class="mx-auto flex max-w-7xl gap-x-6 gap-y-2 overflow-x-auto px-5 py-4 text-sm text-slate-400 sm:px-8">
+        @foreach ($toc as $href => $label)
+            <a href="{{ $href }}" class="shrink-0 hover:text-slate-50">{{ $label }}</a>
+        @endforeach
+    </div>
+</nav>
 
-    {{-- Sticky sidebar TOC --}}
+<div class="mx-auto max-w-7xl px-5 sm:px-8 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
+
     <aside class="hidden lg:block">
-        <div class="sticky top-20">
-            <p class="mb-3 text-[11px] font-semibold uppercase tracking-widest text-slate-500">On this page</p>
-            <nav class="space-y-0.5 text-sm">
-                @php
-                    $toc = [
-                        '#quickstart'    => 'Quick start',
-                        '#ssh-key'       => 'SSH key setup',
-                        '#servers'       => 'Servers',
-                        '#projects'      => 'Projects',
-                        '#git-deploy'    => 'Git deployments',
-                        '#zip-deploy'    => '.zip deployments',
-                        '#build-cmds'    => 'Build commands',
-                        '#webhooks'      => 'Webhooks',
-                        '#environments'  => 'Environments',
-                        '#monitoring'    => 'Monitoring',
-                        '#uptime'        => 'Uptime checks',
-                        '#status-pages'  => 'Status pages',
-                        '#cli'           => 'Command line',
-                        '#api'           => 'REST API',
-                        '#plans'         => 'Plan limits',
-                    ];
-                @endphp
+        <div class="sticky top-20 py-10">
+            <p class="m-0 text-[11px] uppercase tracking-widest text-slate-500">On this page</p>
+            <nav class="mt-4 border-t border-slate-800">
                 @foreach ($toc as $href => $label)
                     <a href="{{ $href }}"
-                       class="group flex items-center gap-2 rounded-lg px-3 py-1.5 text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition-colors text-sm">
-                        <span class="h-1 w-1 rounded-full bg-slate-700 group-hover:bg-emerald-500 transition-colors flex-shrink-0"></span>
+                       class="block border-b border-slate-800 py-2.5 text-sm text-slate-400 transition-colors hover:text-slate-50">
                         {{ $label }}
                     </a>
                 @endforeach
             </nav>
-
-            <div class="mt-8 border-t border-slate-800 pt-6">
-                <p class="text-sm text-slate-300">Ready to deploy?</p>
-                <a href="{{ route('register') }}"
-                   class="mt-3 inline-flex bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-950 hover:bg-slate-200">
-                    Get started
-                </a>
-            </div>
+            <a href="{{ route('register') }}"
+               class="mt-8 inline-flex bg-slate-50 px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
+                Get started
+            </a>
         </div>
     </aside>
 
-    {{-- Content --}}
-    <article class="min-w-0 space-y-16 text-sm text-slate-300">
+    <article class="min-w-0 py-4 lg:py-6">
 
-        {{-- Quick start --}}
-        <section id="quickstart" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold">01</span>
-                <h2 class="text-xl font-bold text-slate-50">Quick start</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-6">
-                sshship is a <strong class="text-slate-200">hosted platform</strong>. You don’t install our app on your VPS.
-                Sign up, add your server keys, and deploy. The product (dashboard, API, queue, billing) runs with us; your apps run on the servers you connect.
+        <section id="quickstart" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">01</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Quick start</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                sshship is a hosted platform. You don’t install our app on your VPS.
+                Sign up, add your server keys, and deploy. The dashboard, API, queue, and billing run with us. Your apps run on the servers you connect.
             </p>
-
-            <ol class="space-y-5">
+            <ol class="m-0 mt-10 list-none border-t border-slate-800 p-0">
                 @foreach([
-                    ['Create an account',      'emerald', 'Sign up for an account. The Free plan gives you 1 server and 3 projects, no credit card required.'],
-                    ['Add your VPS',           'sky',     'Go to Servers → Add server. Paste your SSH private key (PEM format). sshship encrypts it immediately and never logs it. Use Test SSH to verify connectivity.'],
-                    ['Create a project',       'violet',  'Go to Projects → Create project. Choose a server, deploy path (e.g. /var/www/my-app), and deployment type (Git or .zip upload).'],
-                    ['Set build commands',     'amber',   'Add the shell commands that prepare your app — npm install, composer install, etc. They run in order; a failure stops the deploy.'],
-                    ['Deploy',                 'rose',    'Click Deploy now from the project page. Watch the live log stream as sshship clones your repo, runs your commands, and restarts your process.'],
-                ] as $i => [$step, $color, $desc])
-                <li class="flex items-start gap-4">
-                    <span class="flex-shrink-0 h-7 w-7 rounded-full bg-{{ $color }}-500/15 border border-{{ $color }}-500/30 flex items-center justify-center text-[11px] font-bold text-{{ $color }}-400 mt-0.5">{{ $i + 1 }}</span>
-                    <div>
-                        <p class="text-sm font-semibold text-slate-200">{{ $step }}</p>
-                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">{{ $desc }}</p>
+                    ['Create an account', 'Sign up. The Free plan gives you 1 server and 3 projects. No credit card.'],
+                    ['Add your VPS', 'Go to Servers, then Add server. Paste your SSH private key in PEM format. sshship encrypts it immediately and never logs it. Use Test SSH to verify connectivity.'],
+                    ['Create a project', 'Go to Projects, then Create project. Choose a server, a deploy path such as /var/www/my-app, and a deployment type: Git or .zip upload.'],
+                    ['Set build commands', 'Add the shell commands that prepare your app, such as npm install or composer install. They run in order. A failure stops the deploy.'],
+                    ['Deploy', 'Click Deploy now on the project page. Watch the live log as sshship clones your repo, runs your commands, and restarts your process.'],
+                ] as $i => [$step, $desc])
+                <li class="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4 border-b border-slate-800 py-5">
+                    <span class="font-display text-slate-500">{{ $i + 1 }}</span>
+                    <div class="min-w-0">
+                        <p class="m-0 text-base text-slate-50">{{ $step }}</p>
+                        <p class="mt-1 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                     </div>
                 </li>
                 @endforeach
             </ol>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- SSH key setup --}}
-        <section id="ssh-key" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 text-xs font-bold">02</span>
-                <h2 class="text-xl font-bold text-slate-50">SSH key setup</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                sshship is the <strong class="text-slate-200">main platform</strong> you log into; your VPS is where the app runs.
-                We connect using SSH key authentication only. No passwords.
-                You use a key pair where the <strong class="text-slate-200">private key</strong> is saved in your sshship account
-                and the <strong class="text-slate-200">public key</strong> is in <code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/authorized_keys</code> on your VPS.
+        <section id="ssh-key" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">02</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">SSH key setup</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                sshship is the platform you log into. Your VPS is where the app runs.
+                We connect with SSH keys only. No passwords.
+                The private key is saved in your sshship account.
+                The public key goes in <span class="font-mono text-[0.92em] text-slate-200">~/.ssh/authorized_keys</span> on your VPS.
             </p>
 
-            <div class="rounded-xl border border-sky-500/20 bg-sky-500/5 px-4 py-3 text-xs text-sky-200/90 space-y-2 mb-5">
-                <p class="font-semibold text-sky-300">What happens to my SSH keys?</p>
-                <p class="text-slate-400 leading-relaxed">
-                    They are stored <strong class="text-slate-200">encrypted at rest</strong> in sshship (per-account, isolated from other customers).
-                    They are <strong class="text-slate-200">decrypted only inside our systems</strong> when you trigger a deploy, test SSH, terminal, metrics, or similar, then passed to our execution layer over a private channel to open an
-                    <strong class="text-slate-200">outbound SSH session to your server’s IP</strong>.
-                    They are <strong class="text-slate-200">not</strong> exposed in deploy logs, <strong class="text-slate-200">not</strong> reusable by other accounts, and you can rotate or delete them anytime from the dashboard.
+            <div class="mt-8 border border-slate-800 px-5 py-5">
+                <p class="m-0 text-[11px] uppercase tracking-widest text-slate-500">What happens to my SSH keys</p>
+                <p class="mt-3 text-sm leading-relaxed text-slate-400">
+                    They are stored encrypted at rest, isolated from other accounts.
+                    They are decrypted only inside our systems when you trigger a deploy, test SSH, open a terminal, collect metrics, or run a similar action, then passed to the execution layer over a private channel to open an outbound SSH session to your server’s IP.
+                    They are not written into deploy logs, they are not reusable by other accounts, and you can rotate or delete them from the dashboard.
                     This is the same trust model as any hosted CI/CD or server panel: the platform holds secrets so it can act on your infrastructure when you ask it to.
                 </p>
             </div>
 
-            <div class="space-y-5">
-                <div>
-                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Generate a new key pair (recommended)</p>
-                    <x-docs-snippet>
-                        <p><span class="text-slate-500"># Run this on your local machine</span></p>
-                        <p>ssh-keygen -t ed25519 -C "sshship-deploy" -f ~/.ssh/sshship_deploy</p>
-                        <p>&nbsp;</p>
-                        <p><span class="text-slate-500"># Copy the public key to your VPS</span></p>
-                        <p>ssh-copy-id -i ~/.ssh/sshship_deploy.pub user@your-vps-ip</p>
-                        <p>&nbsp;</p>
-                        <p><span class="text-slate-500"># Print the private key to paste into sshship</span></p>
-                        <p>cat ~/.ssh/sshship_deploy</p>
-                    </x-docs-snippet>
-                </div>
+            <p class="mb-3 mt-10 text-[11px] uppercase tracking-widest text-slate-500">Generate a new key pair</p>
+            <x-docs-snippet>
+                <p><span class="text-slate-500"># Run this on your local machine</span></p>
+                <p>ssh-keygen -t ed25519 -C "sshship-deploy" -f ~/.ssh/sshship_deploy</p>
+                <p>&nbsp;</p>
+                <p><span class="text-slate-500"># Copy the public key to your VPS</span></p>
+                <p>ssh-copy-id -i ~/.ssh/sshship_deploy.pub user@your-vps-ip</p>
+                <p>&nbsp;</p>
+                <p><span class="text-slate-500"># Print the private key to paste into sshship</span></p>
+                <p>cat ~/.ssh/sshship_deploy</p>
+            </x-docs-snippet>
 
-                <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-300 space-y-1">
-                    <p><strong class="font-semibold">Key requirements:</strong></p>
-                    <ul class="list-disc list-inside space-y-0.5 text-amber-200/80">
-                        <li>PEM format (starts with <code>-----BEGIN ... PRIVATE KEY-----</code>)</li>
-                        <li>No passphrase. sshship cannot decrypt passphrase-protected keys</li>
-                        <li>RSA, Ed25519, and ECDSA are all supported</li>
-                    </ul>
-                </div>
-
-                <div>
-                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Using an existing key</p>
-                    <p class="text-xs text-slate-400 leading-relaxed">
-                        If you already have a key on your server (e.g. the one you use to SSH in yourself), you can paste the same private key.
-                        Just make sure its public counterpart is in <code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/authorized_keys</code>
-                        for the user sshship will connect as.
-                    </p>
-                </div>
+            <div class="mt-6 border border-slate-800 px-5 py-5">
+                <p class="m-0 text-[11px] uppercase tracking-widest text-slate-500">Key requirements</p>
+                <ul class="m-0 mt-3 list-none space-y-2 p-0 text-sm text-slate-400">
+                    <li>PEM format, starting with <span class="font-mono text-[0.92em] text-slate-200">-----BEGIN ... PRIVATE KEY-----</span></li>
+                    <li>No passphrase. sshship cannot decrypt a passphrase-protected key.</li>
+                    <li>RSA, Ed25519, and ECDSA are supported.</li>
+                </ul>
             </div>
+
+            <p class="mb-3 mt-10 text-[11px] uppercase tracking-widest text-slate-500">Using an existing key</p>
+            <p class="max-w-2xl text-sm leading-relaxed text-slate-400">
+                If you already have a key on your server, you can paste that same private key.
+                Its public counterpart must be in <span class="font-mono text-[0.92em] text-slate-200">~/.ssh/authorized_keys</span>
+                for the user sshship will connect as.
+            </p>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Servers --}}
-        <section id="servers" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 text-xs font-bold">03</span>
-                <h2 class="text-xl font-bold text-slate-50">Servers</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                A "server" is any Linux VPS you want to deploy to: Hetzner, DigitalOcean, Vultr, Contabo, or your own hardware.
-                sshship connects via SSH to run your deployment pipeline.
+        <section id="servers" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">03</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Servers</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                A server is any Linux VPS you want to deploy to: Hetzner, DigitalOcean, Vultr, Contabo, or your own hardware.
+                sshship connects over SSH and runs the deployment there.
             </p>
-            <div class="space-y-2">
+            <div class="mt-8 border-t border-slate-800">
                 @foreach([
-                    ['Host',            'IP address or hostname of the VPS.'],
-                    ['Port',            'SSH port. Defaults to 22.'],
-                    ['SSH user',        'The remote user (e.g. deploy, ubuntu, root). Use a dedicated deploy user for best security.'],
-                    ['SSH private key', 'Paste the full private key (OpenSSH / PEM). It is stored encrypted for your account and never logged.'],
-                    ['Label',           'A friendly name shown in the dashboard. E.g. "Production EU", "Staging".'],
+                    ['Host', 'IP address or hostname of the VPS.'],
+                    ['Port', 'SSH port. Defaults to 22.'],
+                    ['SSH user', 'The remote user, such as deploy, ubuntu, or root. A dedicated deploy user is the safer choice.'],
+                    ['SSH private key', 'Paste the full private key in OpenSSH or PEM form. It is stored encrypted for your account and never logged.'],
+                    ['Label', 'A name shown in the dashboard, such as Production EU or Staging.'],
                 ] as [$field, $desc])
-                <div class="flex gap-6 border-b border-slate-800 py-4">
-                    <code class="flex-shrink-0 text-xs text-violet-300 w-32 mt-0.5">{{ $field }}</code>
-                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $field }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                 </div>
                 @endforeach
             </div>
-            <div class="mt-4 rounded-xl border border-sky-500/20 bg-sky-500/5 px-4 py-3 text-xs text-sky-300">
-                <strong class="font-semibold">Tip:</strong> Always use <em>Test SSH connection</em> after saving a server.
-                If it fails, check that the public key is in <code>~/.ssh/authorized_keys</code> and the port is open.
-            </div>
+            <p class="mt-6 text-sm leading-relaxed text-slate-400">
+                Use Test SSH connection after saving a server.
+                If it fails, check that the public key is in <span class="font-mono text-[0.92em] text-slate-200">~/.ssh/authorized_keys</span> and that the port is open.
+            </p>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Projects --}}
-        <section id="projects" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400 text-xs font-bold">04</span>
-                <h2 class="text-xl font-bold text-slate-50">Projects</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                A project links a code source (Git repo or .zip) to a target server, a deploy path, and a build pipeline.
+        <section id="projects" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">04</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Projects</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                A project links a code source, a Git repo or a .zip, to a target server, a deploy path, and a build pipeline.
             </p>
-            <div class="space-y-2">
+            <div class="mt-8 border-t border-slate-800">
                 @foreach([
-                    ['Name',            'A human-readable identifier.'],
-                    ['Server',          'Which VPS to deploy to.'],
-                    ['Deploy path',     'Absolute path on the VPS where code is placed, e.g. /var/www/my-app or /opt/apps/api.'],
-                    ['Type',            'git or upload. Determines where code comes from.'],
-                    ['Build commands',  'Shell commands run after code is prepared. See the Build commands section.'],
-                    ['NGINX',           'Optional: let sshship write an NGINX vhost config and optionally obtain an SSL certificate via Certbot.'],
-                    ['Process restart', 'Optional: a command to restart your app after deploy, e.g. systemctl restart my-app or pm2 restart all.'],
+                    ['Name', 'A human-readable identifier.'],
+                    ['Server', 'Which VPS to deploy to.'],
+                    ['Deploy path', 'Absolute path on the VPS where code is placed, such as /var/www/my-app or /opt/apps/api.'],
+                    ['Type', 'git or upload. This is where the code comes from.'],
+                    ['Build commands', 'Shell commands run after the code is prepared. See Build commands.'],
+                    ['NGINX', 'Optional. sshship can write an NGINX vhost and obtain an SSL certificate with Certbot.'],
+                    ['Process restart', 'Optional command to restart your app after deploy, such as systemctl restart my-app or pm2 restart all.'],
                 ] as [$field, $desc])
-                <div class="flex gap-6 border-b border-slate-800 py-4">
-                    <code class="flex-shrink-0 text-xs text-amber-300 w-36 mt-0.5">{{ $field }}</code>
-                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $field }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                 </div>
                 @endforeach
             </div>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Git deployments --}}
-        <section id="git-deploy" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400 text-xs font-bold">05</span>
-                <h2 class="text-xl font-bold text-slate-50">Git deployments</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                Choose <strong class="text-slate-200">deployment type: git</strong>, provide a repository URL and branch.
-                The first deploy clones the repo; subsequent deploys run <code class="text-slate-300 bg-slate-800 px-1 rounded">git pull</code>.
+        <section id="git-deploy" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">05</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Git deployments</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Choose deployment type git, then give a repository URL and a branch.
+                The first deploy clones the repo. Later deploys run <span class="font-mono text-[0.92em] text-slate-200">git pull</span>.
             </p>
 
-            <div class="space-y-5">
-                <div>
-                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Repository URL format</p>
-                    <x-docs-snippet>
-                        <p><span class="text-slate-500"># SSH (recommended for private repos)</span></p>
-                        <p>git@github.com:<span class="text-amber-300">your-org/your-repo</span>.git</p>
-                        <p>&nbsp;</p>
-                        <p><span class="text-slate-500"># HTTPS (works for public repos)</span></p>
-                        <p>https://github.com/<span class="text-amber-300">your-org/your-repo</span>.git</p>
-                    </x-docs-snippet>
-                </div>
+            <p class="mb-3 mt-10 text-[11px] uppercase tracking-widest text-slate-500">Repository URL</p>
+            <x-docs-snippet>
+                <p><span class="text-slate-500"># SSH, recommended for private repos</span></p>
+                <p>git@github.com:your-org/your-repo.git</p>
+                <p>&nbsp;</p>
+                <p><span class="text-slate-500"># HTTPS, works for public repos</span></p>
+                <p>https://github.com/your-org/your-repo.git</p>
+            </x-docs-snippet>
 
-                <div>
-                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Private repos, SSH deploy key</p>
-                    <p class="text-xs text-slate-400 leading-relaxed mb-3">
-                        For private repositories, generate a separate key pair for the deploy key:
-                    </p>
-                    <x-docs-snippet>
-                        <p>ssh-keygen -t ed25519 -C "sshship-repo-deploy" -f ~/.ssh/repo_deploy -N ""</p>
-                    </x-docs-snippet>
-                    <p class="mt-3 text-xs text-slate-400 leading-relaxed">
-                        Paste the <strong class="text-slate-200">private key</strong> (<code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/repo_deploy</code>) into the
-                        <em>SSH deploy key</em> field in sshship.<br>
-                        Add the <strong class="text-slate-200">public key</strong> (<code class="text-slate-300 bg-slate-800 px-1 rounded">~/.ssh/repo_deploy.pub</code>) as a read-only
-                        <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys" class="text-emerald-400 hover:text-emerald-300" target="_blank">Deploy Key on GitHub</a>
-                        or GitLab. The key is encrypted at rest and injected only at deploy time. Never logged.
-                    </p>
-                </div>
-            </div>
+            <p class="mb-3 mt-10 text-[11px] uppercase tracking-widest text-slate-500">Private repos</p>
+            <p class="mb-3 max-w-2xl text-sm leading-relaxed text-slate-400">
+                Generate a separate key pair for the deploy key.
+            </p>
+            <x-docs-snippet>
+                <p>ssh-keygen -t ed25519 -C "sshship-repo-deploy" -f ~/.ssh/repo_deploy -N ""</p>
+            </x-docs-snippet>
+            <p class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-400">
+                Paste the private key, <span class="font-mono text-[0.92em] text-slate-200">~/.ssh/repo_deploy</span>, into the SSH deploy key field.
+                Add the public key, <span class="font-mono text-[0.92em] text-slate-200">~/.ssh/repo_deploy.pub</span>, as a read-only
+                <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys" class="text-slate-50 underline decoration-slate-600 underline-offset-4 hover:decoration-slate-50" target="_blank" rel="noreferrer">deploy key on GitHub</a>
+                or GitLab. The key is encrypted at rest and injected only at deploy time. It is never logged.
+            </p>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- .zip deployments --}}
-        <section id="zip-deploy" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 text-xs font-bold">06</span>
-                <h2 class="text-xl font-bold text-slate-50">.zip deployments</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                Choose <strong class="text-slate-200">deployment type: upload</strong>.
-                From the project page, upload a <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">.zip</code> of your built artefact.
+        <section id="zip-deploy" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">06</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">.zip deployments</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Choose deployment type upload.
+                From the project page, upload a .zip of your built artefact.
                 Useful for compiled binaries, pre-built frontends, or any workflow where you build locally or in CI.
             </p>
-            <ol class="space-y-4">
+            <ol class="m-0 mt-8 list-none border-t border-slate-800 p-0">
                 @foreach([
-                    ['Upload',      'Drop or select your .zip from the project page. Max 100 MB.'],
-                    ['Secure store','The archive is stored privately, not publicly accessible.'],
-                    ['Deploy',      'Click Deploy now. sshship transfers the archive to your VPS and extracts it into the deploy path.'],
-                    ['Build',       'Your build commands run as normal after extraction.'],
+                    ['Upload', 'Drop or select your .zip from the project page. Max 100 MB.'],
+                    ['Secure store', 'The archive is stored privately and is not publicly accessible.'],
+                    ['Deploy', 'Click Deploy now. sshship transfers the archive to your VPS and extracts it into the deploy path.'],
+                    ['Build', 'Your build commands run as usual after extraction.'],
                 ] as $i => [$step, $desc])
-                <li class="flex items-start gap-3">
-                    <span class="flex-shrink-0 h-6 w-6 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[11px] font-semibold text-slate-400 mt-0.5">{{ $i + 1 }}</span>
-                    <div>
-                        <p class="text-sm font-medium text-slate-200">{{ $step }}</p>
-                        <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">{{ $desc }}</p>
+                <li class="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4 border-b border-slate-800 py-5">
+                    <span class="font-display text-slate-500">{{ $i + 1 }}</span>
+                    <div class="min-w-0">
+                        <p class="m-0 text-base text-slate-50">{{ $step }}</p>
+                        <p class="mt-1 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                     </div>
                 </li>
                 @endforeach
             </ol>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Build commands --}}
-        <section id="build-cmds" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-rose-500/15 text-rose-400 text-xs font-bold">07</span>
-                <h2 class="text-xl font-bold text-slate-50">Build commands</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
+        <section id="build-cmds" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">07</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Build commands</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
                 Each command runs in order inside your deploy path. One command per line.
                 A non-zero exit code stops the pipeline and marks the deployment as failed.
+                Commands already run in the deploy path, so you do not need to <span class="font-mono text-[0.92em] text-slate-200">cd</span> into it.
             </p>
-
-            <div class="space-y-5">
+            <div class="mt-10 space-y-8">
                 @foreach([
-                    ['Laravel / PHP', 'violet', "composer install --no-dev --optimize-autoloader\nphp artisan migrate --force\nphp artisan config:cache\nphp artisan route:cache\nphp artisan view:cache"],
-                    ['Node.js / Next.js', 'sky', "npm ci\nnpm run build"],
-                    ['Static HTML / plain site', 'emerald', "# No build needed. Files are served as-is\necho \"Deployed!\""],
-                    ['Python / Django', 'amber', "pip install -r requirements.txt\npython manage.py migrate --noinput\npython manage.py collectstatic --noinput"],
-                    ['Docker Compose (Starter+)', 'teal', "docker compose pull\ndocker compose up --build -d\ndocker compose exec app php artisan migrate --force"],
-                ] as [$label, $color, $code])
+                    ['Laravel / PHP', "composer install --no-dev --optimize-autoloader\nphp artisan migrate --force\nphp artisan config:cache\nphp artisan route:cache\nphp artisan view:cache"],
+                    ['Node.js / Next.js', "npm ci\nnpm run build"],
+                    ['Static HTML', "# No build needed. Files are served as-is\necho \"Deployed!\""],
+                    ['Python / Django', "pip install -r requirements.txt\npython manage.py migrate --noinput\npython manage.py collectstatic --noinput"],
+                    ['Docker Compose', "docker compose pull\ndocker compose up --build -d\ndocker compose exec app php artisan migrate --force"],
+                ] as [$label, $code])
                 <div>
-                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">{{ $label }}</p>
+                    <p class="mb-3 text-[11px] uppercase tracking-widest text-slate-500">{{ $label }}</p>
                     <x-docs-snippet body-class="whitespace-pre">{{ $code }}</x-docs-snippet>
                 </div>
                 @endforeach
             </div>
-
-            <div class="mt-5 rounded-xl border border-sky-500/20 bg-sky-500/5 px-4 py-3 text-xs text-sky-300">
-                <strong class="font-semibold">Working directory:</strong>
-                Commands run with your deploy path as the working directory.
-                You do not need to <code>cd</code> into it.
-            </div>
+            <p class="mt-6 text-sm text-slate-500">Docker Compose deploys are on Starter and above.</p>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Webhooks --}}
-        <section id="webhooks" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 text-xs font-bold">08</span>
-                <h2 class="text-xl font-bold text-slate-50">Webhooks</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                Git projects automatically get a webhook URL. Add it to GitHub or GitLab so every push to your branch
-                triggers a deploy automatically. No manual action needed.
+        <section id="webhooks" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">08</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Webhooks</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Git projects get a webhook URL. Add it to GitHub or GitLab so every push to your branch starts a deploy.
             </p>
-            <div class="space-y-4">
-                <div class="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-4 space-y-3 text-xs">
-                    @foreach([
-                        ['Payload URL',   'Shown on your project page. Looks like: https://your-domain.com/api/v1/webhooks/github/{project-id}'],
-                        ['Content type',  'application/json'],
-                        ['Secret',        'Shown once at project creation. Copy it immediately. Paste it into GitHub/GitLab so webhook deliveries can be verified.'],
-                        ['Events',        'Just the Push event is needed.'],
-                    ] as [$key, $val])
-                    <div class="flex gap-4">
-                        <span class="text-slate-500 w-28 flex-shrink-0">{{ $key }}</span>
-                        <span class="text-slate-300">{{ $val }}</span>
-                    </div>
-                    @endforeach
-                </div>
-                <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-300">
-                    <strong class="font-semibold">GitLab webhooks</strong> are available on the Starter plan and above.
-                    GitHub webhooks are included on all plans.
-                </div>
-            </div>
-        </section>
-
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Environments --}}
-        <section id="environments" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-teal-500/15 text-teal-400 text-xs font-bold">09</span>
-                <h2 class="text-xl font-bold text-slate-50">Environments <span class="ml-2 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5">Pro</span></h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                Environments let you maintain separate configurations for the same project. For example
-                <strong class="text-slate-200">staging</strong> (deploy on every push) and
-                <strong class="text-slate-200">production</strong> (deploy manually or on a release tag).
-            </p>
-            <div class="space-y-2">
+            <div class="mt-8 border-t border-slate-800">
                 @foreach([
-                    ['Branch',       'Each environment can track a different branch, e.g. main → production, develop → staging.'],
-                    ['Server',       'Each environment deploys to a different server, or the same one at a different path.'],
-                    ['Env variables','Each environment gets its own variables; on deploy we write them into your application’s environment file on the server before build commands run (many PHP frameworks use a .env file there, not sshship’s settings).'],
-                    ['Deploy path',  'Different path per environment, e.g. /var/www/my-app-staging vs /var/www/my-app.'],
+                    ['Payload URL', 'Shown on your project page. It looks like https://your-domain.com/api/v1/webhooks/github/{project-id}'],
+                    ['Content type', 'application/json'],
+                    ['Secret', 'Shown once at project creation. Copy it immediately and paste it into GitHub or GitLab so deliveries can be verified.'],
+                    ['Events', 'Push is the only event you need.'],
+                ] as [$key, $val])
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $key }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $val }}</p>
+                </div>
+                @endforeach
+            </div>
+            <p class="mt-6 text-sm leading-relaxed text-slate-400">
+                GitHub webhooks are on every plan. GitLab webhooks are on Starter and above.
+            </p>
+        </section>
+
+        <section id="environments" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">09</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">
+                Environments
+                <span class="ml-3 align-middle text-[11px] font-sans font-normal uppercase tracking-widest text-slate-500">Pro</span>
+            </h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Environments keep separate configurations for the same project.
+                Staging can deploy on every push. Production can deploy by hand or on a release tag.
+            </p>
+            <div class="mt-8 border-t border-slate-800">
+                @foreach([
+                    ['Branch', 'Each environment can track a different branch, such as main for production and develop for staging.'],
+                    ['Server', 'Each environment can deploy to a different server, or to the same server at a different path.'],
+                    ['Env variables', 'Each environment has its own variables. On deploy they are written into your application’s environment file on the server before build commands run. Many PHP frameworks use a .env file there, not sshship’s settings.'],
+                    ['Deploy path', 'A different path per environment, such as /var/www/my-app-staging and /var/www/my-app.'],
                 ] as [$field, $desc])
-                <div class="flex gap-6 border-b border-slate-800 py-4">
-                    <code class="flex-shrink-0 text-xs text-teal-300 w-32 mt-0.5">{{ $field }}</code>
-                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $field }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                 </div>
                 @endforeach
             </div>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Monitoring --}}
-        <section id="monitoring" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold">10</span>
-                <h2 class="text-xl font-bold text-slate-50">Monitoring</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                <strong class="text-slate-200">Starter</strong> is for shipping code and basic health: server metrics, threshold alerts, web SSH terminal, and log viewer.
-                <strong class="text-slate-200">Pro</strong> adds Docker and systemd monitoring (containers, journals, live streams, log-pattern alerts) and related infra notifications.
-                Free plan is focused on deployments.
+        <section id="monitoring" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">10</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Monitoring</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Starter is for shipping code and basic health: server metrics, threshold alerts, a web SSH terminal, and a log viewer.
+                Pro adds Docker and systemd monitoring, including containers, journals, live streams, and log-pattern alerts.
+                The Free plan is focused on deployments.
             </p>
-
-            <div class="space-y-2">
+            <div class="mt-8 border-t border-slate-800">
                 @foreach([
-                    ['Server metrics', 'CPU, RAM, disk, swap, load, plus I/O metrics (network RX/TX, disk read/write, CPU iowait/steal).'],
-                    ['Alerts', 'Threshold and windowed alert rules. Alerts can notify via in-app + email + Slack/Discord.'],
-                    ['Docker & systemd (Pro+)', 'Container and service lists, journal/logs, live streams, on the server page when your plan includes it.'],
-                    ['Infra health notifications (Pro+)', 'Container and systemd failure digests are grouped per account email to reduce spam.'],
+                    ['Server metrics', 'CPU, RAM, disk, swap, and load, plus network RX/TX, disk read/write, and CPU iowait and steal.'],
+                    ['Alerts', 'Threshold and windowed alert rules. Notifications can go in-app, by email, and to Slack or Discord.'],
+                    ['Docker and systemd', 'Container and service lists, journals, and live streams on the server page. Pro and above.'],
+                    ['Infra notifications', 'Container and systemd failure digests are grouped per account email so they do not flood the inbox. Pro and above.'],
                 ] as [$label, $desc])
-                <div class="flex gap-6 border-b border-slate-800 py-4">
-                    <code class="flex-shrink-0 text-xs text-emerald-300 w-44 mt-0.5">{{ $label }}</code>
-                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $label }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                 </div>
                 @endforeach
             </div>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Uptime --}}
-        <section id="uptime" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 text-xs font-bold">11</span>
-                <h2 class="text-xl font-bold text-slate-50">Uptime checks</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                Uptime checks continuously test your endpoints (HTTP) or ports (TCP) and record results over time.
-                Incidents are opened when checks fail and resolved when they recover.
+        <section id="uptime" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">11</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Uptime checks</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Uptime checks test HTTP endpoints or TCP ports and keep the results.
+                An incident opens when a check fails and closes when it recovers.
             </p>
-
-            <div class="space-y-2">
+            <div class="mt-8 border-t border-slate-800">
                 @foreach([
-                    ['Create checks', 'Dashboard → Uptime → Create. Choose HTTP (URL + expected status) or TCP (host + port).'],
-                    ['History + incidents', 'Each check has an incident list and a recent checks table.'],
-                    ['Graphs', 'The check detail page includes a 24-hour status history bar and an average latency chart.'],
-                    ['Pagination', 'The results table on /uptime/{id} is paginated so you can browse older results.'],
+                    ['Create checks', 'Dashboard, then Uptime, then Create. Choose HTTP with a URL and expected status, or TCP with a host and port.'],
+                    ['History', 'Each check has an incident list and a table of recent results.'],
+                    ['Graphs', 'The check page includes a 24-hour status bar and an average latency chart.'],
+                    ['Pagination', 'The results table on a check page is paginated so older results stay reachable.'],
                 ] as [$label, $desc])
-                <div class="flex gap-6 border-b border-slate-800 py-4">
-                    <code class="flex-shrink-0 text-xs text-sky-300 w-44 mt-0.5">{{ $label }}</code>
-                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $label }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                 </div>
                 @endforeach
             </div>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Status pages --}}
-        <section id="status-pages" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 text-xs font-bold">12</span>
-                <h2 class="text-xl font-bold text-slate-50">Status pages <span class="ml-2 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5">Pro</span></h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                Status pages let you publish selected uptime checks on a clean, shareable page.
-                Creating and managing status pages is available on the <strong class="text-slate-200">Pro plan</strong> and above.
+        <section id="status-pages" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">12</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">
+                Status pages
+                <span class="ml-3 align-middle text-[11px] font-sans font-normal uppercase tracking-widest text-slate-500">Pro</span>
+            </h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Publish selected uptime checks on a shareable page.
+                Creating and managing status pages is on the Pro plan and above.
             </p>
-
-            <div class="space-y-2">
+            <div class="mt-8 border-t border-slate-800">
                 @foreach([
-                    ['Manage pages', 'Dashboard → Uptime → Public status. Create a page, select checks, and choose public/private visibility.'],
-                    ['Public URL', 'Public pages are available at /status/{slug}. Private pages require a token query parameter.'],
-                    ['What users see', 'Overall status, per-service status, SLO (7/30/90 days), recent incidents, and a 24h history sparkline per service.'],
+                    ['Manage pages', 'Dashboard, then Uptime, then Public status. Create a page, select checks, and choose public or private.'],
+                    ['Public URL', 'Public pages live at /status/{slug}. Private pages need a token query parameter.'],
+                    ['What people see', 'Overall status, per-service status, a 7, 30, and 90 day SLO, recent incidents, and a 24-hour history for each service.'],
                 ] as [$label, $desc])
-                <div class="flex gap-6 border-b border-slate-800 py-4">
-                    <code class="flex-shrink-0 text-xs text-violet-300 w-44 mt-0.5">{{ $label }}</code>
-                    <p class="text-xs text-slate-400 leading-relaxed">{{ $desc }}</p>
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $label }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
                 </div>
                 @endforeach
             </div>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Command line --}}
-        <section id="cli" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold">13</span>
-                <h2 class="text-xl font-bold text-slate-50">Command line</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship</code>
-                is the terminal client. It installs on your computer and talks to your sshship account.
-                You still need an API token from <strong class="text-slate-200">Settings → API tokens</strong> (Starter and above).
-                <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship commands</code>
-                prints the full list.
+        <section id="cli" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">13</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Command line</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                <span class="font-mono text-[0.92em] text-slate-200">ship</span> is the terminal client.
+                It installs on your computer and talks to your sshship account.
+                You need an API token from Settings, then API tokens. Tokens are on Starter and above.
+                <span class="font-mono text-[0.92em] text-slate-200">ship commands</span> prints the full list.
             </p>
-            <x-docs-snippet class="mb-5">
+            <p class="mb-3 mt-10 text-[11px] uppercase tracking-widest text-slate-500">Install</p>
+            <x-docs-snippet>
                 <p><span class="text-slate-500"># macOS and Linux</span></p>
                 <p>curl -fsSL https://sshship.cloud/install.sh | sh</p>
-                <p class="mt-3"><span class="text-slate-500"># Windows PowerShell</span></p>
+                <p>&nbsp;</p>
+                <p><span class="text-slate-500"># Windows PowerShell</span></p>
                 <p>irm https://sshship.cloud/install.ps1 | iex</p>
-                <p class="mt-3">ship login</p>
+                <p>&nbsp;</p>
+                <p>ship login</p>
                 <p>ship commands</p>
                 <p>ship update</p>
             </x-docs-snippet>
-            <x-docs-snippet class="mb-5">
+            <p class="mb-3 mt-10 text-[11px] uppercase tracking-widest text-slate-500">Everyday commands</p>
+            <x-docs-snippet>
                 <p>ship status</p>
                 <p>ship alerts</p>
                 <p>ship observatory</p>
@@ -508,58 +426,79 @@
                 <p>ship deploy app</p>
                 <p>ship logs app</p>
             </x-docs-snippet>
-            <p class="leading-relaxed text-slate-400">
-                The installer puts <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship</code>
-                in <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">~/.local/bin</code>.
-                A self-hosted control plane uses the same binary: <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">ship login --host https://your-domain</code>.
+            <div class="mt-8 border-t border-slate-800">
+                @foreach([
+                    ['ship login', 'Save an API token on this machine'],
+                    ['ship logout', 'Forget the saved token'],
+                    ['ship whoami', 'Show the account for the current token'],
+                    ['ship commands', 'List every command'],
+                    ['ship docs', 'Print the docs address'],
+                    ['ship observatory [SERVER]', 'Open Observatory in the browser'],
+                    ['ship servers', 'List servers'],
+                    ['ship servers add', 'Add a Linux VPS over SSH'],
+                    ['ship servers test NAME', 'Test the SSH connection'],
+                    ['ship status', 'CPU, memory, and disk for each server'],
+                    ['ship alerts', 'Show recent alerts'],
+                    ['ship alerts ack', 'Mark every alert as read'],
+                    ['ship projects', 'List projects'],
+                    ['ship projects add', 'Create a git project'],
+                    ['ship deploy [PROJECT]', 'Start a deploy and follow the log'],
+                    ['ship logs [PROJECT]', 'Print a deploy log'],
+                    ['ship version', 'Print the CLI version'],
+                    ['ship update', 'Install the latest ship on this machine'],
+                ] as [$cmd, $desc])
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[16rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 font-mono text-[13px] text-slate-50">{{ $cmd }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
+                </div>
+                @endforeach
+            </div>
+            <p class="mt-6 max-w-2xl text-sm leading-relaxed text-slate-400">
+                The installer puts ship in <span class="font-mono text-[0.92em] text-slate-200">~/.local/bin</span>.
+                A self-hosted control plane uses the same binary: <span class="font-mono text-[0.92em] text-slate-200">ship login --host https://your-domain</span>.
+                A read token can list, follow logs, and see status. Adding a server or deploying needs a deploy or admin token.
             </p>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- REST API --}}
-        <section id="api" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-pink-500/15 text-pink-400 text-xs font-bold">14</span>
-                <h2 class="text-xl font-bold text-slate-50">REST API</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                All dashboard operations are available via REST API at
-                <code class="text-slate-300 bg-slate-800 px-1 py-0.5 rounded text-xs">https://your-domain.com/api/v1/*</code>.
-                Create an API token from <strong class="text-slate-200">Settings → API Tokens</strong> and pass it as a Bearer token.
-                API tokens are available on the <strong class="text-slate-200">Starter plan</strong> and above.
+        <section id="api" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">14</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">REST API</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Dashboard operations are available at <span class="font-mono text-[0.92em] text-slate-200">/api/v1</span>.
+                Create a token in Settings, then API tokens, and send it as a Bearer token.
+                API tokens are on the Starter plan and above.
             </p>
-            <x-docs-snippet class="mb-5">
-                <p><span class="text-slate-500"># Trigger a deployment from CI</span></p>
-                <p>curl -X POST https://your-domain.com/api/v1/projects/<span class="text-amber-300">{project-id}</span>/deployments \</p>
-                <p>  -H "Authorization: Bearer <span class="text-amber-300">sp_your_token_here</span>" \</p>
+            <p class="mb-3 mt-10 text-[11px] uppercase tracking-widest text-slate-500">Trigger a deploy from CI</p>
+            <x-docs-snippet>
+                <p>curl -X POST https://your-domain.com/api/v1/projects/{project-id}/deployments \</p>
+                <p>  -H "Authorization: Bearer sp_your_token_here" \</p>
                 <p>  -H "Content-Type: application/json"</p>
             </x-docs-snippet>
-            <div class="overflow-x-auto rounded-xl border border-slate-800">
-                <table class="w-full text-xs">
-                    <thead class="border-b border-slate-800">
-                        <tr>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-400 bg-slate-900/60">Endpoint</th>
-                            <th class="px-4 py-3 text-left font-semibold text-slate-400 bg-slate-900/60">Description</th>
+            <div class="mt-8 overflow-x-auto border-t border-slate-800">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-left text-[11px] uppercase tracking-widest text-slate-500">
+                            <th class="py-3 pr-6 font-medium">Endpoint</th>
+                            <th class="py-3 font-medium">What it does</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-800 bg-slate-950/40">
+                    <tbody>
                         @foreach([
-                            ['GET    /api/v1/servers',                               'List your servers'],
-                            ['POST   /api/v1/servers',                               'Add a server'],
-                            ['POST   /api/v1/servers/{id}/test-ssh',                 'Test SSH connectivity'],
-                            ['GET    /api/v1/projects',                              'List projects'],
-                            ['POST   /api/v1/projects',                              'Create a project'],
-                            ['PUT    /api/v1/projects/{id}',                         'Update a project'],
-                            ['DELETE /api/v1/projects/{id}',                         'Delete a project'],
-                            ['POST   /api/v1/projects/{id}/deployments',             'Trigger a deployment'],
-                            ['GET    /api/v1/projects/{id}/deployments',             'List deployments'],
-                            ['GET    /api/v1/projects/{id}/deployments/{deployId}',  'Get deployment + logs'],
-                            ['POST   /api/v1/webhooks/github/{id}',                  'GitHub push webhook'],
+                            ['GET /api/v1/servers', 'List your servers'],
+                            ['POST /api/v1/servers', 'Add a server'],
+                            ['POST /api/v1/servers/{id}/test-ssh', 'Test SSH connectivity'],
+                            ['GET /api/v1/projects', 'List projects'],
+                            ['POST /api/v1/projects', 'Create a project'],
+                            ['PUT /api/v1/projects/{id}', 'Update a project'],
+                            ['DELETE /api/v1/projects/{id}', 'Delete a project'],
+                            ['POST /api/v1/projects/{id}/deployments', 'Trigger a deployment'],
+                            ['GET /api/v1/projects/{id}/deployments', 'List deployments'],
+                            ['GET /api/v1/projects/{id}/deployments/{deployId}', 'Get a deployment and its log'],
+                            ['POST /api/v1/webhooks/github/{id}', 'GitHub push webhook'],
                         ] as [$endpoint, $desc])
-                        <tr>
-                            <td class="px-4 py-3"><code class="text-sky-300 whitespace-nowrap">{{ $endpoint }}</code></td>
-                            <td class="px-4 py-3 text-slate-400">{{ $desc }}</td>
+                        <tr class="border-b border-slate-800">
+                            <td class="py-3 pr-6 font-mono text-[13px] text-slate-50 whitespace-nowrap">{{ $endpoint }}</td>
+                            <td class="py-3 text-slate-400">{{ $desc }}</td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -567,64 +506,59 @@
             </div>
         </section>
 
-        <div class="border-t border-slate-800/60"></div>
-
-        {{-- Plan limits --}}
-        <section id="plans" class="scroll-mt-20">
-            <div class="flex items-center gap-3 mb-5">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-700 text-slate-300 text-xs font-bold">15</span>
-                <h2 class="text-xl font-bold text-slate-50">Plan limits</h2>
-            </div>
-            <p class="leading-relaxed text-slate-400 mb-5">
-                All plans include Git and .zip deployments, NGINX, SSL, and environment variables.
-                Higher plans unlock more servers and advanced features.
+        <section id="plans" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">15</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Plan limits</h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Every plan includes Git and .zip deployments, NGINX, SSL, and environment variables.
+                Higher plans add servers and the features below.
             </p>
-            <div class="overflow-x-auto rounded-xl border border-slate-800">
-                <table class="w-full text-xs">
-                    <thead class="border-b border-slate-800">
-                        <tr>
-                            <th class="px-4 py-3 text-left font-medium text-slate-400 bg-slate-900/60 w-1/3">Feature</th>
+            <div class="mt-8 overflow-x-auto border-t border-slate-800">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-left text-[11px] uppercase tracking-widest text-slate-500">
+                            <th class="py-3 pr-6 font-medium">Feature</th>
                             @foreach(['Free', 'Starter', 'Pro', 'Business'] as $plan)
-                                <th class="px-4 py-3 text-center font-semibold bg-slate-900/60 {{ $plan === 'Pro' ? 'text-emerald-400' : 'text-slate-300' }}">{{ $plan }}</th>
+                                <th class="px-3 py-3 text-center font-medium">{{ $plan }}</th>
                             @endforeach
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-800/60 bg-slate-950/30">
+                    <tbody>
                         @php
                         $rows = [
-                            ['Servers',                 '1',     '5',     '∞',     '∞'],
-                            ['Projects',                '3',     '∞',     '∞',     '∞'],
-                            ['Deployments / month',     '50',    '∞',     '∞',     '∞'],
-                            ['Docker Compose',          false,   true,    true,    true],
-                            ['Server metrics & alerts', false,   true,    true,    true],
-                            ['Docker & systemd monitoring', false, false, true,    true],
-                            ['Web SSH terminal',        false,   true,    true,    true],
-                            ['Remote file browser',     false,   false,   true,    true],
-                            ['Deployment rollback',     false,   true,    true,    true],
-                            ['API tokens',              false,   true,    true,    true],
-                            ['GitLab webhooks',         false,   true,    true,    true],
-                            ['Cron job manager',        false,   true,    true,    true],
-                            ['Teams & roles',           false,   false,   true,    true],
-                            ['Multi-server deploy',     false,   false,   true,    true],
-                            ['Status pages',            false,   false,   true,    true],
-                            ['NGINX load balancing',    false,   false,   true,    true],
-                            ['Environments',            false,   false,   true,    true],
-                            ['Database backups',        false,   false,   true,    true],
-                            ['Audit log',               false,   false,   true,    true],
-                            ['Audit log export',        false,   false,   false,   true],
+                            ['Servers', '1', '5', '∞', '∞'],
+                            ['Projects', '3', '∞', '∞', '∞'],
+                            ['Deployments / month', '50', '∞', '∞', '∞'],
+                            ['Docker Compose', false, true, true, true],
+                            ['Server metrics and alerts', false, true, true, true],
+                            ['Docker and systemd monitoring', false, false, true, true],
+                            ['Web SSH terminal', false, true, true, true],
+                            ['Remote file browser', false, false, true, true],
+                            ['Deployment rollback', false, true, true, true],
+                            ['API tokens', false, true, true, true],
+                            ['GitLab webhooks', false, true, true, true],
+                            ['Cron job manager', false, true, true, true],
+                            ['Teams and roles', false, false, true, true],
+                            ['Multi-server deploy', false, false, true, true],
+                            ['Status pages', false, false, true, true],
+                            ['NGINX load balancing', false, false, true, true],
+                            ['Environments', false, false, true, true],
+                            ['Database backups', false, false, true, true],
+                            ['Audit log', false, false, true, true],
+                            ['Audit log export', false, false, false, true],
                         ];
                         @endphp
                         @foreach ($rows as [$label, $free, $starter, $pro, $biz])
-                        <tr class="hover:bg-slate-800/20 transition-colors">
-                            <td class="px-4 py-2.5 text-slate-400">{{ $label }}</td>
+                        <tr class="border-b border-slate-800">
+                            <td class="py-3 pr-6 text-slate-400">{{ $label }}</td>
                             @foreach([$free, $starter, $pro, $biz] as $val)
-                            <td class="px-4 py-2.5 text-center">
+                            <td class="px-3 py-3 text-center text-slate-50">
                                 @if ($val === true)
-                                    <svg class="h-3.5 w-3.5 text-emerald-400 mx-auto" viewBox="0 0 16 16" fill="currentColor"><path d="M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z"/></svg>
+                                    Yes
                                 @elseif ($val === false)
-                                    <svg class="h-3.5 w-3.5 text-slate-700 mx-auto" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 011.06 0L8 6.94l3.22-3.22a.75.75 0 111.06 1.06L9.06 8l3.22 3.22a.75.75 0 11-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 01-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 010-1.06z"/></svg>
+                                    <span class="text-slate-600">—</span>
                                 @else
-                                    <span class="text-slate-300 text-xs font-medium">{{ $val }}</span>
+                                    {{ $val }}
                                 @endif
                             </td>
                             @endforeach
@@ -633,8 +567,8 @@
                     </tbody>
                 </table>
             </div>
-            <p class="mt-4 text-xs text-slate-500 text-center">
-                <a href="{{ route('pricing') }}" class="text-emerald-400 hover:text-emerald-300 transition-colors">See full pricing →</a>
+            <p class="mt-8">
+                <a href="{{ route('pricing') }}" class="text-sm text-slate-50 underline decoration-slate-600 underline-offset-4 hover:decoration-slate-50">See pricing</a>
             </p>
         </section>
 

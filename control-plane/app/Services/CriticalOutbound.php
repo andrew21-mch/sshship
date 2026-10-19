@@ -188,7 +188,7 @@ final class CriticalOutbound
                 ],
             ];
             if ($link) {
-                $payload['links'] = [['href' => $link, 'text' => 'Open in StackPilot']];
+                $payload['links'] = [['href' => $link, 'text' => 'Open in sshship']];
             }
         }
 
@@ -340,6 +340,6 @@ final class CriticalOutbound
     {
         $plain = trim($title."\n".Str::limit(preg_replace('/\s+/', ' ', $body) ?? $body, 200, ''));
 
-        return 'StackPilot: '.$plain;
+        return 'sshship: '.$plain;
     }
 }

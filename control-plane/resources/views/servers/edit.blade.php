@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Edit – '.$server->name)
-@section('description', 'Update SSH connection details for server '.$server->name.' in StackPilot.')
+@section('description', 'Update SSH connection details for server '.$server->name.' in sshship.')
 
 @section('breadcrumb')
     <a href="{{ route('servers.index') }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Servers</a>

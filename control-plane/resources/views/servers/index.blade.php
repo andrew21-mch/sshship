@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Servers')
-@section('description', 'Manage the VPS servers connected to your StackPilot account.')
+@section('description', 'Manage the VPS servers connected to your sshship account.')
 
 @section('breadcrumb')
     <span class="text-sm text-slate-400">Servers</span>

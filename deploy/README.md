@@ -1,8 +1,8 @@
 # Deploy assets
 
-Install scripts, systemd units, nginx config, and Docker helpers for running StackPilot on your own infrastructure.
+Install scripts, systemd units, nginx config, and Docker helpers for running sshship on your own infrastructure.
 
-Part of [StackPilot / sshship.cloud](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
+Part of [sshship](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
 
 ## One-VPS install (recommended for self-hosting)
 

@@ -6,7 +6,9 @@ use Illuminate\Console\Command;
 
 class GenerateStackPilotSecretsKeyCommand extends Command
 {
-    protected $signature = 'stackpilot:generate-secrets-key';
+    protected $signature = 'sshship:generate-secrets-key';
+
+    protected $aliases = ['stackpilot:generate-secrets-key'];
 
     protected $description = 'Print a new base64 STACKPILOT_SECRETS_KEY (32 bytes) for libsodium secret encryption';
 
@@ -25,7 +27,7 @@ class GenerateStackPilotSecretsKeyCommand extends Command
         $this->line('STACKPILOT_SECRETS_KEY='.$key);
         $this->newLine();
         $this->components->warn('Production: prefer STACKPILOT_SECRETS_KMS_KEY_ID (envelope encryption).');
-        $this->components->warn('After adding a local key on a live DB with existing data, run: php artisan stackpilot:reencrypt-secrets');
+        $this->components->warn('After adding a local key on a live DB with existing data, run: php artisan sshship:reencrypt-secrets');
 
         return self::SUCCESS;
     }

@@ -1,8 +1,8 @@
 # OpenClaw (webhook receiver) deployment
 
-Optional integration: a small HTTPS service that StackPilot can send deployment events to.
+Optional integration: a small HTTPS service that sshship can send deployment events to.
 
-Part of [StackPilot / sshship.cloud](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
+Part of [sshship](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
 
 It implements:
 - `GET /health` (200 OK)

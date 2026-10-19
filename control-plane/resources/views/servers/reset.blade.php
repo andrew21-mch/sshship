@@ -52,7 +52,7 @@
         <ul class="mt-2 list-disc list-inside text-xs text-amber-200/70 space-y-1">
             <li>Reboot drops SSH until the machine is back (often 1–3 minutes).</li>
             <li>Reboot and Docker prune may need <code class="text-amber-100/90">sudo</code> without a password, or a root-capable user.</li>
-            <li>StackPilot does not power-cycle your provider VM — this runs commands over SSH only.</li>
+            <li>sshship does not power-cycle your provider VM — this runs commands over SSH only.</li>
         </ul>
     </div>
 

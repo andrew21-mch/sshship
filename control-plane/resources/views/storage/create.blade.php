@@ -12,7 +12,7 @@
 
     <div>
         <h1 class="text-xl font-semibold text-slate-50">Set up a storage server</h1>
-        <p class="mt-1 text-sm text-slate-400">StackPilot will install <span class="text-slate-300">MinIO</span> on your server — giving you a private S3-compatible object storage endpoint you can use from any code or tool.</p>
+        <p class="mt-1 text-sm text-slate-400">sshship will install <span class="text-slate-300">MinIO</span> on your server — giving you a private S3-compatible object storage endpoint you can use from any code or tool.</p>
     </div>
 
     @if ($errors->any())
@@ -84,7 +84,7 @@
             <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-4 space-y-2 text-xs text-slate-400">
                 <p class="font-semibold text-slate-300">What happens next</p>
                 <ul class="space-y-1 list-disc list-inside">
-                    <li>StackPilot generates a unique access key + secret key for this service.</li>
+                    <li>sshship generates a unique access key + secret key for this service.</li>
                     <li>A provisioning job SSHs into your server, downloads MinIO, and installs it as a systemd service.</li>
                     <li>Once active, you'll see your endpoint URL and credentials — ready to paste into any S3 SDK.</li>
                     <li>You can open port {{ old('port', 9000) }} in your firewall to allow external access, or keep it private and use an SSH tunnel.</li>

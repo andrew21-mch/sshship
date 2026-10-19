@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Create project')
-@section('description', 'Configure a new project for Git or upload-based deployments on StackPilot.')
+@section('description', 'Configure a new project for Git or upload-based deployments on sshship.')
 
 @section('breadcrumb')
     <a href="{{ route('projects.index') }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Projects</a>
@@ -251,7 +251,7 @@
                 </p>
                 <p id="build-pipeline-hint-docker" class="text-[11px] text-slate-500 leading-relaxed {{ $isDockerOld ? '' : 'hidden' }}">
                     <span class="font-medium text-slate-400">Docker Compose pipeline:</span>
-                    after these commands (if any), StackPilot runs <code class="text-slate-400">docker compose up --build -d</code>, which pulls base images and builds service images from your Dockerfile(s). Use build commands for things like <code class="text-slate-400">docker compose pull</code> or migrations, if you need them before the stack starts.
+                    after these commands (if any), sshship runs <code class="text-slate-400">docker compose up --build -d</code>, which pulls base images and builds service images from your Dockerfile(s). Use build commands for things like <code class="text-slate-400">docker compose pull</code> or migrations, if you need them before the stack starts.
                 </p>
                 @error('build_commands')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
             </div>
@@ -274,7 +274,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">NGINX</h2>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Let StackPilot write and reload an NGINX vhost automatically after every deploy.</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Let sshship write and reload an NGINX vhost automatically after every deploy.</p>
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">
                     <input type="checkbox" id="nginx_enabled" name="nginx_enabled" value="1"
@@ -328,7 +328,7 @@
                               placeholder="Leave blank to use the auto-generated config based on domain + deploy path."
                               class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition resize-none">{{ old('nginx_config') }}</textarea>
                     <p class="text-[11px] text-slate-500">
-                        The full <code class="text-slate-400">server { … }</code> block. StackPilot writes this to
+                        The full <code class="text-slate-400">server { … }</code> block. sshship writes this to
                         <code class="text-slate-400">/etc/nginx/sites-available/&lt;domain&gt;</code>, symlinks it, tests, and reloads NGINX.
                     </p>
                     @error('nginx_config')<p class="text-xs text-red-400">{{ $message }}</p>@enderror

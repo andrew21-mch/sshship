@@ -118,7 +118,7 @@ class RunDatabaseBackups extends Command
         $usesS3   = $backup->storage_type === 's3' || $backup->storage_type === 'storage_service';
 
         if ($usesS3 && $backup->s3_bucket) {
-            // When using a StackPilot storage service, pull credentials from it
+            // When using a sshship storage service, pull credentials from it
             if ($backup->storage_type === 'storage_service' && $backup->storageService) {
                 $svc    = $backup->storageService;
                 $key    = $svc->access_key ?? '';

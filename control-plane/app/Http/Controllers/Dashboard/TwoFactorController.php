@@ -40,7 +40,7 @@ class TwoFactorController extends Controller
         }
         $secret = $request->session()->get('2fa_setup_secret');
         $qrUrl  = $this->g2fa->getQRCodeUrl(
-            config('app.name', 'StackPilot'),
+            config('app.name', 'sshship'),
             $user->email,
             $secret,
         );

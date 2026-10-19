@@ -2,8 +2,8 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "stackpilot/control-plane",
     "type": "project",
-    "description": "StackPilot (sshship.cloud) Laravel control plane — deploy orchestration, billing, and dashboard.",
-    "keywords": ["stackpilot", "sshship", "deployment", "laravel"],
+    "description": "sshship Laravel control plane — deploy orchestration, billing, and dashboard.",
+    "keywords": ["sshship", "deployment", "laravel"],
     "license": "AGPL-3.0-or-later",
     "require": {
         "php": "^8.2",

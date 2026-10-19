@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $project->name)
-@section('description', 'Project '.$project->name.' deployed via StackPilot to '.$project->server?->host.'.')
+@section('description', 'Project '.$project->name.' deployed via sshship to '.$project->server?->host.'.')
 
 @section('breadcrumb')
     <a href="{{ route('projects.index') }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Projects</a>
@@ -533,7 +533,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger StackPilot deployment
+      - name: Trigger sshship deployment
         run: |
           set -euo pipefail
 

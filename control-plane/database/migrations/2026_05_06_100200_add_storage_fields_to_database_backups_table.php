@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::table('database_backups', function (Blueprint $table) {
             // Custom S3-compatible endpoint (for MinIO storage services)
             $table->string('s3_endpoint')->nullable()->after('s3_secret');
-            // Link to a StackPilot-managed storage service
+            // Link to a sshship-managed storage service
             $table->foreignId('storage_service_id')->nullable()->after('s3_endpoint')
                 ->constrained('storage_services')->nullOnDelete();
         });

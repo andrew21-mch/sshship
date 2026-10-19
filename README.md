@@ -1,4 +1,4 @@
-# StackPilot / sshship.cloud
+# sshship
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
@@ -78,7 +78,7 @@ Domain is loaded from `/etc/sshship/deploy.conf` on redeploy — only required o
 
 ```bash
 cd /var/www/sshship/control-plane
-php artisan stackpilot:admin you@example.com --password='your-password' --name='Your Name'
+php artisan sshship:admin you@example.com --password='your-password' --name='Your Name'
 ```
 
 - **OAuth**: set the Google/GitHub env vars in `control-plane/.env` (see `.env.example`).
@@ -322,11 +322,11 @@ Build: `go build -o sshship-executor ./cmd/executor`
 
 ## License
 
-StackPilot is free software licensed under the [GNU Affero General Public License v3.0 or later](LICENSE).
+sshship is free software licensed under the [GNU Affero General Public License v3.0 or later](LICENSE).
 
 If you modify this software and run it as a network service that users interact with, the AGPL requires you to offer corresponding source to those users. See the license text for full terms.
 
-**Trademark:** “StackPilot”, “sshship”, and “sshship.cloud” refer to the project and hosted service. The AGPL does not grant permission to use those names to imply endorsement or affiliation.
+**Trademark:** “sshship” and “sshship.cloud” are the names of the project and the hosted service. The AGPL does not grant permission to use those names to imply endorsement or affiliation.
 
 ## Contributing
 

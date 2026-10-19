@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Projects')
-@section('description', 'Applications configured for Git or upload-based deployments through StackPilot.')
+@section('description', 'Applications configured for Git or upload-based deployments through sshship.')
 
 @section('breadcrumb')
     <span class="text-sm text-slate-400">Projects</span>

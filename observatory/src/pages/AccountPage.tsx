@@ -15,7 +15,7 @@ export function AccountPage() {
     <div className="page fade-in max-w-xl">
       <div>
         <h1 className="font-display m-0 text-xl font-semibold text-slate-50">Account</h1>
-        <p className="mt-1 text-sm text-slate-400">Signed in to Observatory with your StackPilot account.</p>
+        <p className="mt-1 text-sm text-slate-400">Signed in to Observatory with your sshship account.</p>
       </div>
 
       {session?.sso_2fa_required && links?.two_factor ? (

@@ -27,7 +27,7 @@ In scope:
 - Signed URLs and webhook signature verification
 - SSH host key verification and related executor behavior
 
-Out of scope (unless they directly compromise StackPilot):
+Out of scope (unless they directly compromise sshship):
 
 - Misconfiguration on customer VPS instances
 - Weak SSH keys or credentials chosen by users

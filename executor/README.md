@@ -1,8 +1,8 @@
-# StackPilot executor
+# sshship executor
 
 Go HTTP service that connects to customer VPS instances over SSH and runs the deploy pipeline: **Source → Prepare → Execute**.
 
-Part of [StackPilot / sshship.cloud](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
+Part of [sshship](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
 
 ## Responsibilities
 

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Dashboard')
-@section('description', 'Overview of your StackPilot servers, projects, and recent deployments.')
+@section('description', 'Overview of your sshship servers, projects, and recent deployments.')
 
 @section('breadcrumb')
     <span class="text-slate-400 text-sm">Dashboard</span>

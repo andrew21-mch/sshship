@@ -1,8 +1,8 @@
-# StackPilot control plane
+# sshship control plane
 
 Laravel 12 application: authentication, dashboard, REST API, billing (Stripe/Cashier), encrypted secrets, Redis queues, and HTTP calls to the Go executor.
 
-Part of [StackPilot / sshship.cloud](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
+Part of [sshship](../README.md). Licensed under [AGPL-3.0-or-later](../LICENSE).
 
 ## Responsibilities
 
@@ -45,7 +45,7 @@ Start the [executor](../executor/) with the same shared secret.
 Create a staff/admin user:
 
 ```bash
-php artisan stackpilot:admin you@example.com --password='your-password' --name='Your Name'
+php artisan sshship:admin you@example.com --password='your-password' --name='Your Name'
 ```
 
 ## Key paths

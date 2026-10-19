@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Deployment #'.$deployment->id.' – '.$project->name)
-@section('description', 'Deployment #'.$deployment->id.' for project '.$project->name.' managed by StackPilot.')
+@section('description', 'Deployment #'.$deployment->id.' for project '.$project->name.' managed by sshship.')
 
 @section('breadcrumb')
     <a href="{{ route('projects.index') }}" class="text-sm text-slate-500 hover:text-slate-300 transition-colors">Projects</a>
