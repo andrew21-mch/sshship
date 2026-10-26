@@ -53,7 +53,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::match(['get', 'post'], '/heartbeat/{token}', [HeartbeatController::class, 'ping'])
         ->middleware('throttle:120,1');
 
-    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'verified', 'throttle:api'])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
 

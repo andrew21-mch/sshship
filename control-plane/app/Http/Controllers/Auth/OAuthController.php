@@ -90,6 +90,10 @@ class OAuthController extends Controller
             return redirect()->route('login')->with('status', 'Unable to sign in: provider did not return an email address.');
         }
 
+        if (! $providerVerified) {
+            return redirect()->route('login')->with('status', 'This provider did not return a verified email address. Verify your email with the provider and try again.');
+        }
+
         $user = User::query()->create([
             'name' => $name,
             'email' => $email,
@@ -97,9 +101,7 @@ class OAuthController extends Controller
             'password' => Str::random(64),
         ]);
 
-        if ($providerVerified) {
-            $user->forceFill(['email_verified_at' => now()])->save();
-        }
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         event(new Registered($user));
 
@@ -110,13 +112,6 @@ class OAuthController extends Controller
             'email' => $email,
             'avatar_url' => is_string($avatar) ? $avatar : null,
         ]);
-
-        if (! $user->hasVerifiedEmail()) {
-            Auth::login($user);
-            $request->session()->regenerate();
-
-            return redirect()->route('verification.notice');
-        }
 
         return $this->finishLogin($request, $user, $provider);
     }
@@ -186,4 +181,3 @@ class OAuthController extends Controller
         return false;
     }
 }
-

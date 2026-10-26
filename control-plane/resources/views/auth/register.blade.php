@@ -13,6 +13,11 @@
 <form method="POST" action="{{ route('register') }}" class="space-y-5" novalidate>
     @csrf
 
+    <div class="absolute -left-[10000px]" aria-hidden="true">
+        <label for="website">Leave this field empty</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+
     <div class="space-y-2">
         <a href="{{ route('oauth.redirect', ['provider' => 'google']) }}"
            class="w-full inline-flex items-center justify-center gap-2 border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-slate-500">

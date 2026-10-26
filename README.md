@@ -153,7 +153,7 @@ flowchart LR
   H -->|git clone or unzip| VPS[VPS target]
 ```
 
-1. User registers / logs in (Sanctum personal access token).
+1. User registers, verifies their email, then logs in to obtain a Sanctum personal access token.
 2. User defines **servers** (SSH private key only) and **projects** (Git, `.zip` upload, or **Docker Compose**).
 3. Deploy triggers enqueue `ExecuteDeploymentJob`, which builds a **validated payload** (`App\DataTransferObjects\DeployPayload`) and `POST`s to the executor.
 4. Executor connects with the server key, prepares source (Git via deploy key written remotely, or `.zip` via signed `file_url`), runs **build commands sequentially**, then (for Docker projects) ensures Docker/Compose when possible and runs `docker compose up --build -d`, returns logs.
@@ -179,7 +179,8 @@ Base URL: `/api/v1`. Authenticated routes use `Authorization: Bearer <sanctum-to
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/register`, `/login` | Create user / token |
+| POST | `/register` | Create unverified account; verify email before API access (HTTP 202) |
+| POST | `/login` | Issue an API token for a verified account |
 | GET | `/me` | Current user + plan features |
 | POST | `/logout` | Revoke current token |
 | GET | `/monitoring/overview` | All servers + latest metrics (Starter+ `metrics`) |

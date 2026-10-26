@@ -70,7 +70,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 'exception_class' => $e::class,
                 'message' => $e->getMessage(),
                 'status_code' => $statusCode,
-                'url' => $request?->fullUrl(),
                 'method' => $request?->method(),
                 'ip' => $request?->ip(),
                 'file' => $e->getFile(),
@@ -84,7 +83,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 try {
                     @file_put_contents(
                         storage_path('logs/http-500-fallback.log'),
-                        '['.now()->toDateTimeString().'] ref='.$reference.' '.$e::class.' '.$e->getMessage().' '.($request?->fullUrl() ?? '').PHP_EOL,
+                        '['.now()->toDateTimeString().'] ref='.$reference.' '.$e::class.' '.$e->getMessage().PHP_EOL,
                         FILE_APPEND
                     );
                 } catch (\Throwable) {
@@ -194,10 +193,19 @@ return Application::configure(basePath: dirname(__DIR__))
             })
         );
 
-        // 10 registration attempts per minute per IP (anti-spam)
-        RateLimiter::for('register', fn (Request $r) =>
-            Limit::perMinute(10)->by($r->ip())
-        );
+        // Shared limits also cap email-triggering registrations across changing IPs.
+        RateLimiter::for('register', fn (Request $r) => [
+            Limit::perMinute(5)->by('registration:ip:'.$r->ip()),
+            Limit::perMinute(3)->by('registration:email:'.hash('sha256', strtolower(trim((string) $r->input('email', ''))))),
+            Limit::perMinute(20)->by('registration:global:minute'),
+            Limit::perHour(100)->by('registration:global:hour'),
+        ]);
+
+        RateLimiter::for('verification-resend', fn (Request $r) => [
+            Limit::perHour(3)->by('verification:user:'.$r->user()->getAuthIdentifier()),
+            Limit::perHour(10)->by('verification:ip:'.$r->ip()),
+            Limit::perHour(30)->by('verification:global:hour'),
+        ]);
 
         // 60 API requests per minute per user (or IP for unauthenticated)
         RateLimiter::for('api', fn (Request $r) =>

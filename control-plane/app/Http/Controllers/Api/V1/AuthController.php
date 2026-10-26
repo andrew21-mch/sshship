@@ -8,9 +8,11 @@ use App\Models\PersonalAccessToken;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\User;
+use App\Rules\NoUrlInName;
 use App\Services\AuthLoginNotifier;
 use App\Services\PlanLimits;
 use App\Services\Sso\TeamSsoService;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -26,9 +28,10 @@ class AuthController extends Controller
     public function register(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', new NoUrlInName],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
+            'website' => ['prohibited'],
         ]);
 
         $user = User::query()->create([
@@ -37,7 +40,11 @@ class AuthController extends Controller
             'password' => $data['password'],
         ]);
 
-        return $this->tokenResponse($user, 'api', $request, 201);
+        event(new Registered($user));
+
+        return response()->json([
+            'message' => 'Account created. Verify your email before signing in to the API.',
+        ], 202);
     }
 
     public function login(Request $request): JsonResponse
@@ -52,6 +59,12 @@ class AuthController extends Controller
         if (! $user || ! is_string($user->password) || $user->password === '' || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Invalid credentials.'],
+            ]);
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            throw ValidationException::withMessages([
+                'email' => ['Please verify your email address before signing in to the API.'],
             ]);
         }
 
