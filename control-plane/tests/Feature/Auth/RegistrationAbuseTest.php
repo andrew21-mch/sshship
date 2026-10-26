@@ -5,6 +5,8 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -99,6 +101,123 @@ class RegistrationAbuseTest extends TestCase
 
         $this->assertDatabaseCount('users', 0);
         Notification::assertNothingSent();
+    }
+
+    public function test_turnstile_widget_is_rendered_when_enabled_and_configured(): void
+    {
+        $this->enableTurnstile();
+
+        $response = $this->get('/register');
+        $response
+            ->assertOk()
+            ->assertSee('cf-turnstile')
+            ->assertSee('turnstile-site-key')
+            ->assertSee('https://challenges.cloudflare.com/turnstile/v0/api.js');
+
+        $policy = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("script-src 'self' 'unsafe-inline' cdn.jsdelivr.net https://challenges.cloudflare.com", $policy);
+        $this->assertStringContainsString('frame-src https://challenges.cloudflare.com', $policy);
+    }
+
+    public function test_turnstile_verification_is_required_on_both_registration_endpoints_when_enabled(): void
+    {
+        $this->enableTurnstile();
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+                'success' => true,
+                'hostname' => 'localhost',
+            ]),
+        ]);
+
+        $this->post('/register', $this->registrationData('Jane Doe', 'turnstile-web@example.com') + [
+            'accept_terms' => '1',
+        ])->assertSessionHasErrors('cf-turnstile-response');
+
+        $this->postJson('/api/v1/register', $this->registrationData('Jane Doe', 'turnstile-api@example.com'))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['cf-turnstile-response']);
+
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_valid_turnstile_tokens_allow_web_and_api_registration(): void
+    {
+        $this->enableTurnstile();
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+                'success' => true,
+                'hostname' => 'localhost',
+            ]),
+        ]);
+
+        $this->post('/register', $this->registrationData('Jane Doe', 'turnstile-web@example.com') + [
+            'accept_terms' => '1',
+            'cf-turnstile-response' => 'web-token',
+        ])->assertRedirect(route('verification.notice'));
+
+        $this->postJson('/api/v1/register', $this->registrationData('Jane Doe', 'turnstile-api@example.com') + [
+            'cf-turnstile-response' => 'api-token',
+        ])->assertStatus(202);
+
+        $this->assertDatabaseCount('users', 2);
+        Http::assertSent(function (ClientRequest $request): bool {
+            $data = $request->data();
+
+            return $request->url() === 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+                && ($data['secret'] ?? null) === 'turnstile-secret-key'
+                && in_array($data['response'] ?? null, ['web-token', 'api-token'], true)
+                && ($data['remoteip'] ?? null) === '127.0.0.1';
+        });
+        $this->assertCount(2, Http::recorded());
+    }
+
+    public function test_invalid_or_wrong_hostname_turnstile_tokens_are_rejected(): void
+    {
+        $this->enableTurnstile();
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::sequence()
+                ->push(['success' => false, 'error-codes' => ['invalid-input-response']])
+                ->push(['success' => true, 'hostname' => 'attacker.example']),
+        ]);
+
+        $this->postJson('/api/v1/register', $this->registrationData('Jane Doe', 'turnstile-invalid@example.com') + [
+            'cf-turnstile-response' => 'invalid-token',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['cf-turnstile-response']);
+
+        $this->postJson('/api/v1/register', $this->registrationData('Jane Doe', 'turnstile-host@example.com') + [
+            'cf-turnstile-response' => 'wrong-host-token',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['cf-turnstile-response']);
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_turnstile_verification_service_errors_fail_closed(): void
+    {
+        $this->enableTurnstile();
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([], 503),
+        ]);
+
+        $this->postJson('/api/v1/register', $this->registrationData('Jane Doe', 'turnstile-outage@example.com') + [
+            'cf-turnstile-response' => 'token-during-outage',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['cf-turnstile-response']);
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_turnstile_missing_secret_fails_closed(): void
+    {
+        $this->enableTurnstile();
+        config(['services.turnstile.secret_key' => null]);
+        Http::fake();
+
+        $this->postJson('/api/v1/register', $this->registrationData('Jane Doe', 'turnstile-no-secret@example.com') + [
+            'cf-turnstile-response' => 'token-without-secret',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['cf-turnstile-response']);
+
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_verification_email_does_not_include_the_user_controlled_display_name(): void
@@ -246,5 +365,15 @@ class RegistrationAbuseTest extends TestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ];
+    }
+
+    private function enableTurnstile(): void
+    {
+        config([
+            'services.turnstile.enabled' => true,
+            'services.turnstile.site_key' => 'turnstile-site-key',
+            'services.turnstile.secret_key' => 'turnstile-secret-key',
+            'services.turnstile.expected_hostname' => 'localhost',
+        ]);
     }
 }

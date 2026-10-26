@@ -87,7 +87,17 @@
                placeholder="Repeat password">
     </div>
 
+    @if(config('services.turnstile.enabled') && filled(config('services.turnstile.site_key')))
+        <div class="cf-turnstile" data-sitekey="{{ config('services.turnstile.site_key') }}"></div>
+        @error('cf-turnstile-response')
+            <p class="text-xs text-red-400">{{ $message }}</p>
+        @enderror
+    @elseif(config('services.turnstile.enabled'))
+        <p class="text-sm text-red-400" role="alert">Registration verification is temporarily unavailable. Please try again later.</p>
+    @endif
+
     <button type="submit"
+            @disabled(config('services.turnstile.enabled') && ! filled(config('services.turnstile.site_key')))
             class="inline-flex w-full items-center justify-center bg-slate-50 px-4 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
         Create account
     </button>
@@ -114,5 +124,11 @@
         Sign in
     </a>
 </p>
+
+@if(config('services.turnstile.enabled') && filled(config('services.turnstile.site_key')))
+    @push('scripts')
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    @endpush
+@endif
 
 @endsection

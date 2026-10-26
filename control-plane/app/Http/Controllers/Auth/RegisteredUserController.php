@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Rules\NoUrlInName;
+use App\Rules\ValidTurnstileToken;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class RegisteredUserController extends Controller
@@ -27,6 +29,10 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
             'accept_terms' => ['accepted'],
             'website' => ['prohibited'],
+            'cf-turnstile-response' => [
+                Rule::requiredIf(config('services.turnstile.enabled')),
+                new ValidTurnstileToken,
+            ],
         ]);
 
         $user = User::query()->create([

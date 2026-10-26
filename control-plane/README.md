@@ -64,7 +64,9 @@ REST API base: `/api/v1` (Sanctum bearer tokens). See the [root README](../READM
 
 ## Registration abuse response
 
-Password registration applies the same URL/domain name validation on the website and API. Names may use Unicode letters and ordinary punctuation. The website also includes a hidden honeypot; it is a low-cost signal, not CAPTCHA or proof of human identity. This installation has no CAPTCHA/Turnstile integration, and no paid or external bot-protection dependency is configured.
+Password registration applies the same URL/domain name validation on the website and API. Names may use Unicode letters and ordinary punctuation. The website also includes a hidden honeypot; it is a low-cost signal, not CAPTCHA or proof of human identity.
+
+Cloudflare Turnstile support is integrated for both the website and API and is **enabled by default**. Registration fails closed until configured. Create a Turnstile widget in Cloudflare for the public registration hostname, then set `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, and (if different from the hostname in `APP_URL`) `TURNSTILE_EXPECTED_HOSTNAME`. Keep the secret only in server environment/secrets storage. For local development without a widget, explicitly set `TURNSTILE_ENABLED=false`; do not do this in production. Rebuild Laravel's config cache after setting values. The web form renders the challenge; API clients must include the `cf-turnstile-response` token. Server-side verification is required, fails closed on missing/invalid configuration, failed requests, unsuccessful challenges, and hostname mismatches. Verify this in staging before opening registration.
 
 Registration requests use independent limits through Laravel's configured cache store:
 
@@ -77,13 +79,14 @@ The shared global registration limits are an abuse ceiling, not a defense agains
 
 API password registration now creates an unverified account, sends the normal verification notification, and returns HTTP 202 without a token. Verification emails no longer include the user-controlled display name. API password login does not issue a token until verification; all Sanctum-protected API routes also require verified email. Verified OAuth and enterprise SSO remain available. Verification notifications are synchronous in this application; the `VerifyEmailNotification` is not queued.
 
-No database migration or new environment variable is required. Deployment and rollback:
+No database migration is required. Turnstile adds the environment variables above. Deployment and rollback:
 
 1. Back up the production database and confirm all app nodes share the configured cache store.
-2. Deploy the code, reload PHP application workers, and refresh the route cache using the deployment's normal route-cache procedure (do not flush the shared application cache just to deploy this change). Then run the targeted tests below in staging.
-3. Verify `POST /register` and `POST /api/v1/register` both return HTTP 429 on the sixth request from one IP in one minute; varying IPs must still hit the shared 20/minute application limit. Verify names containing `goo.su` or `https://...` return validation errors and create no user.
-4. If signup was temporarily blocked at the reverse proxy/load balancer, remove that temporary block for both `POST /register` and `POST /api/v1/register` only after staging checks, cache sharing, and mail behavior are confirmed. There is no application-level registration-disable flag. Do not reopen outbound SMTP ports until queued mail and the provider incident have been reviewed.
-5. Rollback by redeploying the prior application release if necessary. This change has no schema migration; keep the shared rate-limit cache and do not clear it as part of rollback. A rollback restores the old registration behavior, so use an ingress block on both registration POST routes until a corrected release is available.
+2. Create a Cloudflare Turnstile widget for the actual registration hostname. Configure the site and secret keys, and the expected hostname in production secrets; do not put the secret in source control. Keep the ingress registration block in place while deploying and rebuilding config.
+3. Reload PHP application workers and refresh the route cache using the deployment's normal procedure (do not flush the shared application cache). Run targeted tests in staging and verify both the browser widget and API token validation against Cloudflare.
+4. Verify `POST /register` and `POST /api/v1/register` both return HTTP 429 on the sixth request from one IP in one minute; varying IPs must still hit the shared 20/minute application limit. Verify requests without a valid Turnstile token and names containing `goo.su` or `https://...` fail validation and create no user.
+5. If signup was temporarily blocked at the reverse proxy/load balancer, remove that temporary block for both `POST /register` and `POST /api/v1/register` only after staging checks, cache sharing, and mail behavior are confirmed. Do not reopen outbound SMTP ports until queued mail and the provider incident have been reviewed.
+6. Rollback by redeploying the prior application release if necessary. This change has no schema migration; keep the shared rate-limit cache and do not clear it as part of rollback. A rollback restores the old registration behavior, so use an ingress block on both registration POST routes until a corrected release is available.
 
 Targeted verification:
 

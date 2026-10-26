@@ -47,6 +47,16 @@ return [
         'redirect' => env('GITHUB_REDIRECT_URI'),
     ],
 
+    'turnstile' => [
+        'enabled' => (bool) env('TURNSTILE_ENABLED', true),
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'expected_hostname' => env(
+            'TURNSTILE_EXPECTED_HOSTNAME',
+            parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)
+        ),
+    ],
+
     'twilio' => [
         'sid' => env('TWILIO_ACCOUNT_SID'),
         'token' => env('TWILIO_AUTH_TOKEN'),

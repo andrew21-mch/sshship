@@ -9,6 +9,7 @@ use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\User;
 use App\Rules\NoUrlInName;
+use App\Rules\ValidTurnstileToken;
 use App\Services\AuthLoginNotifier;
 use App\Services\PlanLimits;
 use App\Services\Sso\TeamSsoService;
@@ -18,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken as SanctumPersonalAccessToken;
@@ -32,6 +34,10 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
             'website' => ['prohibited'],
+            'cf-turnstile-response' => [
+                Rule::requiredIf(config('services.turnstile.enabled')),
+                new ValidTurnstileToken,
+            ],
         ]);
 
         $user = User::query()->create([
