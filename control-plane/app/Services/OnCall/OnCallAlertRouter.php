@@ -192,10 +192,10 @@ final class OnCallAlertRouter
             }
 
             $server = $row->server_id ? Server::query()->find($row->server_id) : null;
-            $title = 'Escalation: '.$row->title;
-            $plain = "On-call escalated to backup after {$row->escalation_minutes} minutes with no acknowledgement.\n\n"
+            $title = 'No one acknowledged: '.$row->title;
+            $plain = "This alert was still open after {$row->escalation_minutes} minutes, so it was sent to the backup on-call person.\n\n"
                 .trim((string) $row->body);
-            $chat = "🚨 {$title}\n{$plain}";
+            $chat = "{$title}\n{$plain}";
 
             $this->notifyAssignee(
                 $backup,
@@ -267,7 +267,20 @@ final class OnCallAlertRouter
             }
         }
 
-        $this->notifyChatFiltered($assignee, $server, $chatText, $chatContext, $allowSlack, $allowDiscord);
+        $this->notifyChatFiltered(
+            $assignee,
+            $server,
+            $chatText,
+            $chatContext,
+            $allowSlack,
+            $allowDiscord,
+            [
+                'title' => $title,
+                'body' => $plain,
+                'link' => $link,
+                'severity' => $severity,
+            ],
+        );
 
         $dedupe = ($sourceType ?? 'alert').':'.($sourceId ?? 0).':'.($server?->id ?? 0);
         $meta = [
@@ -285,6 +298,14 @@ final class OnCallAlertRouter
         }
     }
 
+    /**
+     * @param  array{
+     *     title?: string|null,
+     *     body?: string|null,
+     *     link?: string|null,
+     *     severity?: string|null,
+     * }  $meta
+     */
     private function notifyChatFiltered(
         User $user,
         ?Server $server,
@@ -292,11 +313,15 @@ final class OnCallAlertRouter
         string $context,
         bool $allowSlack,
         bool $allowDiscord,
+        array $meta = [],
     ): void {
         if ($allowSlack && $this->channels->wantsSlack($user, $server)) {
             $url = $this->channels->slackWebhook($user, $server);
             if ($url && $this->claimChatDelivery($url, $context)) {
-                $this->channels->postSlack($url, $text, $context);
+                $this->channels->postSlack($url, $text, $context, array_merge([
+                    'server' => $server?->name,
+                    'host' => $server?->host,
+                ], $meta));
             }
         }
 

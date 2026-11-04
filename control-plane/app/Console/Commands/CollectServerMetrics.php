@@ -258,12 +258,11 @@ BASH;
         Cache::put("server:unreachable:{$server->id}", true, now()->addHours(6));
 
         $reminderLabel = $this->unreachableCooldownLabel($cooldownMinutes);
-        $title = "Critical: {$server->name} unreachable";
-        $body = "sshship could not reach **{$server->name}** ({$server->host}:{$server->port}) to collect metrics.\n\n"
+        $title = "Cannot reach {$server->name}";
+        $plain = "sshship could not connect to {$server->name} ({$server->host}:{$server->port}) to collect metrics.\n\n"
             ."Reason: {$reason}\n\n"
-            ."Failed {$streak} consecutive collect attempts. You will get at most one reminder every {$reminderLabel} while it stays down.\n\n"
-            .'Check SSH connectivity, firewall rules, and that the server is online.';
-        $plain = trim(str_replace(['**', '`'], '', $body));
+            ."This failed {$streak} times in a row. You will get at most one reminder every {$reminderLabel} while it stays down.\n\n"
+            .'Check SSH access, firewall rules, and that the server is online.';
         $link = url('/servers/'.($server->public_id ?: $server->id));
 
         \App\Models\AuditLog::record('server.unreachable', $server, [
@@ -282,8 +281,8 @@ BASH;
             $title,
             $plain,
             $link,
-            "🚨 {$title}",
-            "🚨 {$title}\n{$plain}",
+            $title,
+            "{$title}\n{$plain}",
             "server.unreachable.{$server->id}",
             $server,
             $digest,
@@ -340,11 +339,15 @@ BASH;
                 $rule->update(['last_state' => 'ok']);
                 if ($rule->notify_recovery) {
                     $owner = $server->user;
-                    $subject = "✅ Recovered: {$server->name} — {$rule->label()}";
-                    $body = "Server **{$server->name}** ({$server->host}) recovered from {$rule->label()}"
-                        .(is_numeric($evaluation['last_value']) ? ' (current: '.round((float) $evaluation['last_value'], 1).')' : '')
-                        .'.';
-                    $plain = trim(str_replace(['**', '`'], '', $body));
+                    $metricLabel = $this->metricDisplayName($rule->metric);
+                    $current = is_numeric($evaluation['last_value'])
+                        ? round((float) $evaluation['last_value'], 1).'%'
+                        : null;
+                    $subject = "{$metricLabel} is back to normal on {$server->name}";
+                    $plain = $current !== null
+                        ? "{$metricLabel} is now at {$current}. The earlier alert on {$server->name} ({$server->host}) has cleared."
+                        : "{$metricLabel} on {$server->name} ({$server->host}) is back within your limit. The earlier alert has cleared.";
+                    $link = url('/servers/'.($server->public_id ?: $server->id));
 
                     \App\Models\AuditLog::record('server.alert_recovered', $server, [
                         'metric' => $rule->metric,
@@ -360,7 +363,7 @@ BASH;
                             'alert',
                             $subject,
                             $plain,
-                            url('/servers/'.($server->public_id ?: $server->id))
+                            $link
                         );
                     }
 
@@ -379,26 +382,50 @@ BASH;
                             "{$subject}\n{$plain}",
                             $server,
                             "server.alert_recovered.{$rule->id}",
+                            [
+                                'title' => $subject,
+                                'body' => $plain,
+                                'severity' => 'recovery',
+                                'link' => $link,
+                                'fields' => [
+                                    'Metric' => $metricLabel,
+                                    'Current' => $current,
+                                    'Rule' => $rule->label(),
+                                ],
+                            ],
                         );
                     }
                     if ($rule->notify_slack) {
                         $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
-                        if ($slackUrl && ! app(AlertChannels::class)->wantsSlack($owner, $server)) {
-                            try {
-                                Http::timeout(5)->post($slackUrl, ['text' => $subject."\n".$plain]);
-                            } catch (\Throwable $e) {
-                                Log::warning("Recovery Slack notify failed for rule #{$rule->id}: {$e->getMessage()}");
-                            }
+                        if ($slackUrl && $owner && ! app(AlertChannels::class)->wantsSlack($owner, $server)) {
+                            app(AlertChannels::class)->postSlack(
+                                $slackUrl,
+                                "{$subject}\n{$plain}",
+                                "server.alert_recovered.{$rule->id}",
+                                [
+                                    'title' => $subject,
+                                    'body' => $plain,
+                                    'severity' => 'recovery',
+                                    'server' => $server->name,
+                                    'host' => $server->host,
+                                    'link' => $link,
+                                    'fields' => [
+                                        'Metric' => $metricLabel,
+                                        'Current' => $current,
+                                        'Rule' => $rule->label(),
+                                    ],
+                                ],
+                            );
                         }
                     }
                     if ($rule->notify_discord) {
                         $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
-                        if ($discordUrl && ! app(AlertChannels::class)->wantsDiscord($owner, $server)) {
-                            try {
-                                Http::timeout(5)->post($discordUrl, ['content' => $subject."\n".$plain]);
-                            } catch (\Throwable $e) {
-                                Log::warning("Recovery Discord notify failed for rule #{$rule->id}: {$e->getMessage()}");
-                            }
+                        if ($discordUrl && $owner && ! app(AlertChannels::class)->wantsDiscord($owner, $server)) {
+                            app(AlertChannels::class)->postDiscord(
+                                $discordUrl,
+                                "{$subject}\n{$plain}\n{$link}",
+                                "server.alert_recovered.{$rule->id}",
+                            );
                         }
                     }
                 }
@@ -413,9 +440,22 @@ BASH;
                 && $rule->operator === 'gt'
                 && (float) ($rule->threshold_value ?? $rule->threshold) >= 90;
 
-            $prefix = $isCritical ? 'Critical' : 'Alert';
-            $subject = "⚠ {$prefix}: {$server->name} — {$rule->label()}";
-            $body    = "Server **{$server->name}** ({$server->host}) triggered {$prefix}: {$rule->label()} (current: ".round((float) $evaluation['last_value'], 1)."%)";
+            $metricLabel = $this->metricDisplayName($rule->metric);
+            $current = round((float) $evaluation['last_value'], 1);
+            $threshold = is_numeric($rule->threshold_value) ? (float) $rule->threshold_value : (float) $rule->threshold;
+            $direction = $rule->operator === 'gt' ? 'above' : 'below';
+            $unit = $rule->threshold_unit ?: '%';
+            $subject = $isCritical
+                ? "{$metricLabel} is critically high on {$server->name}"
+                : "{$metricLabel} crossed your limit on {$server->name}";
+            if (($rule->kind ?: 'threshold') === 'rate_of_change') {
+                $subject = "{$metricLabel} changed too fast on {$server->name}";
+            }
+            $plain = "{$metricLabel} is at {$current}{$unit} on {$server->name} ({$server->host}). "
+                ."Your alert fires when it goes {$direction} {$threshold}{$unit}"
+                .(($rule->kind ?: 'threshold') === 'rate_of_change' ? ' over the watched window' : '')
+                .'.';
+            $link = url('/servers/'.($server->public_id ?: $server->id));
 
             // Reuse NotificationService with server owner settings
             $owner = $server->user;
@@ -436,13 +476,12 @@ BASH;
                     $owner->id,
                     $isCritical ? 'critical' : 'alert',
                     $subject,
-                    trim(str_replace(['**', '`'], '', $body)),
-                    url('/servers/'.($server->public_id ?: $server->id))
+                    $plain,
+                    $link
                 );
             }
 
             if ($rule->notify_email && $owner && app(AlertChannels::class)->wantsEmail($owner, $server)) {
-                $plain = trim(str_replace(['**', '`'], '', $body));
                 // Host CPU/RAM/disk join the account digest so multi-server
                 // accounts are not flooded with one email per server.
                 // Unreachable / uptime / health downs stay immediate via sendCritical elsewhere.
@@ -455,28 +494,57 @@ BASH;
                 );
             }
             if ($owner) {
-                $plain = trim(str_replace(['**', '`'], '', $body));
                 app(AlertChannels::class)->notifyChat(
                     $owner,
                     "{$subject}\n{$plain}",
                     $server,
                     "server.alert.{$rule->id}",
+                    [
+                        'title' => $subject,
+                        'body' => $plain,
+                        'severity' => $isCritical ? 'critical' : 'warning',
+                        'link' => $link,
+                        'fields' => [
+                            'Metric' => $metricLabel,
+                            'Current' => "{$current}{$unit}",
+                            'Limit' => "{$direction} {$threshold}{$unit}",
+                            'Rule' => $rule->label(),
+                        ],
+                    ],
                 );
             }
             if ($rule->notify_slack) {
                 $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
                 if ($slackUrl && $owner && ! app(AlertChannels::class)->wantsSlack($owner, $server)) {
-                    try {
-                        \Illuminate\Support\Facades\Http::post($slackUrl, ['text' => $subject."\n".$body]);
-                    } catch (\Throwable) {}
+                    app(AlertChannels::class)->postSlack(
+                        $slackUrl,
+                        "{$subject}\n{$plain}",
+                        "server.alert.{$rule->id}",
+                        [
+                            'title' => $subject,
+                            'body' => $plain,
+                            'severity' => $isCritical ? 'critical' : 'warning',
+                            'server' => $server->name,
+                            'host' => $server->host,
+                            'link' => $link,
+                            'fields' => [
+                                'Metric' => $metricLabel,
+                                'Current' => "{$current}{$unit}",
+                                'Limit' => "{$direction} {$threshold}{$unit}",
+                                'Rule' => $rule->label(),
+                            ],
+                        ],
+                    );
                 }
             }
             if ($rule->notify_discord) {
                 $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
                 if ($discordUrl && $owner && ! app(AlertChannels::class)->wantsDiscord($owner, $server)) {
-                    try {
-                        \Illuminate\Support\Facades\Http::post($discordUrl, ['content' => $subject."\n".$body]);
-                    } catch (\Throwable) {}
+                    app(AlertChannels::class)->postDiscord(
+                        $discordUrl,
+                        "{$subject}\n{$plain}\n{$link}",
+                        "server.alert.{$rule->id}",
+                    );
                 }
             }
 
@@ -632,37 +700,51 @@ BASH;
 
         // Group notifications to avoid email spam
         if (!empty($containerNotify)) {
-            $title = "Docker containers unhealthy on {$server->name}";
+            $title = "Docker containers need attention on {$server->name}";
             $lines = array_map(function (array $c): string {
                 $status = trim($c['status'] ?? '');
                 $suffix = $status !== '' ? " — {$status}" : '';
                 return "- `{$c['name']}`: **{$c['state']}**{$suffix}";
             }, $containerNotify);
-            $body = "The following containers look unhealthy:\n\n".implode("\n", $lines);
+            $body = "These containers are not healthy:\n\n".implode("\n", $lines);
+            $link = url('/servers/'.($server->public_id ?: $server->id));
+            $plain = trim(str_replace(['**', '`'], '', $body));
 
             if ($owner) {
-                InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
+                InAppNotification::notify($owner->id, 'alert', $title, $plain, $link);
             }
             if ($owner && $ownerEmail) {
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'docker', $lines);
             }
-            $channels->notifyChat($owner, "⚠ {$title}\n{$body}", $server, "infra.docker.{$server->id}");
+            $channels->notifyChat($owner, "{$title}\n{$plain}", $server, "infra.docker.{$server->id}", [
+                'title' => $title,
+                'body' => $body,
+                'severity' => 'warning',
+                'link' => $link,
+            ]);
         }
 
         if (! empty($pm2Notify)) {
-            $title = "PM2 processes unhealthy on {$server->name}";
+            $title = "PM2 processes are not online on {$server->name}";
             $lines = array_map(function (array $p): string {
                 return "- `{$p['name']}`: **{$p['status']}**";
             }, $pm2Notify);
-            $body = "The following PM2 processes are not online:\n\n".implode("\n", $lines);
+            $body = "These PM2 processes stopped or crashed:\n\n".implode("\n", $lines);
+            $link = url('/servers/'.($server->public_id ?: $server->id));
+            $plain = trim(str_replace(['**', '`'], '', $body));
 
             if ($owner) {
-                InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
+                InAppNotification::notify($owner->id, 'alert', $title, $plain, $link);
             }
             if ($owner && $ownerEmail) {
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'pm2', $lines);
             }
-            $channels->notifyChat($owner, "⚠ {$title}\n{$body}", $server, "infra.pm2.{$server->id}");
+            $channels->notifyChat($owner, "{$title}\n{$plain}", $server, "infra.pm2.{$server->id}", [
+                'title' => $title,
+                'body' => $body,
+                'severity' => 'warning',
+                'link' => $link,
+            ]);
         }
 
         if (!empty($serviceNotify)) {
@@ -670,15 +752,22 @@ BASH;
             $serviceNotify = array_values(array_unique($serviceNotify));
             sort($serviceNotify);
             $lines = array_map(fn (string $u) => "- `{$u}`: **failed**", $serviceNotify);
-            $body = "The following services are in failed state:\n\n".implode("\n", $lines);
+            $body = "These services are in a failed state:\n\n".implode("\n", $lines);
+            $link = url('/servers/'.($server->public_id ?: $server->id));
+            $plain = trim(str_replace(['**', '`'], '', $body));
 
             if ($owner) {
-                InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
+                InAppNotification::notify($owner->id, 'alert', $title, $plain, $link);
             }
             if ($owner && $ownerEmail) {
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'systemd', $lines);
             }
-            $channels->notifyChat($owner, "⚠ {$title}\n{$body}", $server, "infra.systemd.{$server->id}");
+            $channels->notifyChat($owner, "{$title}\n{$plain}", $server, "infra.systemd.{$server->id}", [
+                'title' => $title,
+                'body' => $body,
+                'severity' => 'warning',
+                'link' => $link,
+            ]);
         }
     }
 
@@ -762,14 +851,13 @@ BASH;
                         'last_alerted_at' => null,
                     ])->save();
 
-                    $title = "Recovered: {$watch->unit} on {$server->name}";
-                    $body = "`{$watch->unit}` is active again on **{$server->name}**.";
-                    $plain = trim(str_replace(['**', '`'], '', $body));
+                    $title = "{$watch->unit} is running again on {$server->name}";
+                    $plain = "The service {$watch->unit} is active again on {$server->name}.";
 
                     InAppNotification::notify($owner->id, 'alert', $title, $plain, $link);
                     $digest->sendCritical(
                         $owner,
-                        "✅ {$title}",
+                        $title,
                         $title,
                         $plain,
                         $link,
@@ -777,9 +865,16 @@ BASH;
                     );
                     $channels->notifyChat(
                         $owner,
-                        "✅ {$title}\n{$plain}",
+                        "{$title}\n{$plain}",
                         $server,
                         "systemd.watch.recovery.{$server->id}.{$watch->unit}",
+                        [
+                            'title' => $title,
+                            'body' => $plain,
+                            'severity' => 'recovery',
+                            'link' => $link,
+                            'fields' => ['Service' => $watch->unit],
+                        ],
                     );
                     $this->info("  [OK] {$watch->unit} recovered on {$server->name}");
                 } elseif ($watch->last_state !== 'active') {
@@ -817,11 +912,10 @@ BASH;
             $watch->last_alerted_at = now();
 
             $reminderLabel = $this->unreachableCooldownLabel($cooldownMinutes);
-            $title = "Critical: {$watch->unit} not active on {$server->name}";
-            $body = "`{$watch->unit}` is **{$state}** on **{$server->name}** (expected active).\n\n"
+            $title = "{$watch->unit} stopped on {$server->name}";
+            $plain = "The service {$watch->unit} is {$state} on {$server->name}. It should be active.\n\n"
                 ."You will get at most one reminder every {$reminderLabel} while it stays down.\n\n"
                 .'Check the service on the server, then confirm it is running again.';
-            $plain = trim(str_replace(['**', '`'], '', $body));
 
             \App\Models\AuditLog::record('server.systemd_watch_down', $server, [
                 'unit' => $watch->unit,
@@ -832,7 +926,7 @@ BASH;
             InAppNotification::notify($owner->id, 'critical', $title, $plain, $link);
             $digest->sendCritical(
                 $owner,
-                "🚨 {$title}",
+                $title,
                 $title,
                 $plain,
                 $link,
@@ -840,9 +934,19 @@ BASH;
             );
             $channels->notifyChat(
                 $owner,
-                "🚨 {$title}\n{$plain}",
+                "{$title}\n{$plain}",
                 $server,
                 "systemd.watch.{$server->id}.{$watch->unit}",
+                [
+                    'title' => $title,
+                    'body' => $plain,
+                    'severity' => 'critical',
+                    'link' => $link,
+                    'fields' => [
+                        'Service' => $watch->unit,
+                        'State' => $state,
+                    ],
+                ],
             );
             $this->warn("  [CRITICAL] {$watch->unit} is {$state} on {$server->name}");
         }
@@ -888,22 +992,43 @@ BASH;
 
         Cache::put($cooldownKey, true, now()->addMinutes(60));
 
-        $title = "Downtime risk: {$server->name}";
+        $title = "{$server->name} may go down soon";
         $lines = array_slice($eval['reasons'] ?? [], 0, 8);
-        $body = "Signals indicate this server may be at risk soon:\n\n- ".implode("\n- ", $lines)."\n\nScore: ".((int) $eval['score'])."/100";
+        $score = (int) $eval['score'];
+        $body = "sshship saw warning signs on this server:\n\n- ".implode("\n- ", $lines)."\n\nRisk score: {$score}/100.";
+        $plain = trim(str_replace(['**', '`'], '', $body));
+        $link = url('/servers/'.($server->public_id ?: $server->id));
 
-        InAppNotification::notify($owner->id, 'alert', $title, $body, url('/servers/'.($server->public_id ?: $server->id)));
+        InAppNotification::notify($owner->id, 'alert', $title, $plain, $link);
 
         $channels = app(AlertChannels::class);
         if ($channels->wantsEmail($owner, $server) && $lines !== []) {
             $digest->queue($owner->id, (string) $channels->alertEmail($owner, $server), $server->name, 'downtime_risk', $lines);
         }
-        $channels->notifyChat($owner, "⚠ {$title}\n{$body}", $server, "downtime_risk.{$server->id}");
+        $channels->notifyChat($owner, "{$title}\n{$plain}", $server, "downtime_risk.{$server->id}", [
+            'title' => $title,
+            'body' => $body,
+            'severity' => 'warning',
+            'link' => $link,
+            'fields' => ['Risk score' => "{$score}/100"],
+        ]);
 
         $row->forceFill([
             'last_notified_at' => now(),
             'last_notified_level' => $row->level,
         ])->save();
+    }
+
+    private function metricDisplayName(string $metric): string
+    {
+        return match (strtolower($metric)) {
+            'cpu' => 'CPU',
+            'ram', 'memory' => 'Memory',
+            'disk' => 'Disk',
+            'swap' => 'Swap',
+            'load' => 'Load average',
+            default => strtoupper($metric),
+        };
     }
 
     /**

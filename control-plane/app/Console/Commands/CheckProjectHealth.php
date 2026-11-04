@@ -89,18 +89,29 @@ class CheckProjectHealth extends Command
         Cache::put($cooldownKey, true, now()->addMinutes(30));
 
         $title = $down
-            ? "Health check failed: {$project->name}"
-            : "Health check recovered: {$project->name}";
-        $body = $down
-            ? "Project **{$project->name}** health URL is failing.\n\nURL: {$project->health_check_url}"
+            ? "{$project->name} health check failed"
+            : "{$project->name} health check recovered";
+        $plain = $down
+            ? "The health URL for {$project->name} is not responding.\n\nURL: {$project->health_check_url}"
                 .($detail ? "\nDetail: {$detail}" : '')
-            : "Project **{$project->name}** health URL is responding again.\n\nURL: {$project->health_check_url}";
-        $plain = trim(str_replace(['**', '`'], '', $body));
-        $link = url("/projects/{$project->id}");
+            : "The health URL for {$project->name} is responding again.\n\nURL: {$project->health_check_url}";
+        $link = url('/projects/'.$project->id);
         $serverLabel = $project->server?->name ?: $project->name;
         $server = $project->server;
         $teamId = $project->team_id ? (int) $project->team_id : null;
-        $prefix = $down ? '🚨 ' : '✅ ';
+        $chat = "{$title}\n{$plain}";
+        $slackMeta = [
+            'title' => $title,
+            'body' => $plain,
+            'severity' => $down ? 'critical' : 'recovery',
+            'link' => $link,
+            'server' => $server?->name,
+            'host' => $server?->host,
+            'fields' => array_filter([
+                'Project' => $project->name,
+                'URL' => (string) $project->health_check_url,
+            ]),
+        ];
 
         $router = app(OnCallAlertRouter::class);
         if ($down) {
@@ -112,8 +123,8 @@ class CheckProjectHealth extends Command
                 $title,
                 $plain,
                 $link,
-                $prefix.$title,
-                $prefix.$title."\n".$plain,
+                $title,
+                $chat,
                 "health.{$project->id}",
                 $server,
                 $digest,
@@ -127,8 +138,8 @@ class CheckProjectHealth extends Command
                 $title,
                 $plain,
                 $link,
-                $prefix.$title,
-                $prefix.$title."\n".$plain,
+                $title,
+                $chat,
                 "health.{$project->id}.recovery",
                 $server,
                 $digest,
@@ -140,10 +151,10 @@ class CheckProjectHealth extends Command
         $channels = app(\App\Services\AlertChannels::class);
         $assignee = app(OnCallResolver::class)->primary($teamId, $owner);
         if (! $channels->wantsSlack($assignee, $server) && $project->notify_slack_url) {
-            $channels->postSlack($project->notify_slack_url, $prefix.$title."\n".$plain, "health.{$project->id}");
+            $channels->postSlack($project->notify_slack_url, $chat, "health.{$project->id}", $slackMeta);
         }
         if (! $channels->wantsDiscord($assignee, $server) && $project->notify_discord_url) {
-            $channels->postDiscord($project->notify_discord_url, $prefix.$title."\n".$plain, "health.{$project->id}");
+            $channels->postDiscord($project->notify_discord_url, $chat, "health.{$project->id}");
         }
     }
 }

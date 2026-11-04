@@ -149,12 +149,26 @@ class AlertChannels
         return null;
     }
 
-    public function notifyChat(User $user, string $text, ?Server $server = null, ?string $context = null): void
+    /**
+     * @param  array{
+     *     title?: string|null,
+     *     body?: string|null,
+     *     severity?: string|null,
+     *     server?: string|null,
+     *     host?: string|null,
+     *     link?: string|null,
+     *     fields?: array<string, string|int|float|null>,
+     * }  $meta
+     */
+    public function notifyChat(User $user, string $text, ?Server $server = null, ?string $context = null, array $meta = []): void
     {
         if ($this->wantsSlack($user, $server)) {
             $url = $this->slackWebhook($user, $server);
             if ($url) {
-                $this->postSlack($url, $text, $context);
+                $this->postSlack($url, $text, $context, array_merge([
+                    'server' => $meta['server'] ?? $server?->name,
+                    'host' => $meta['host'] ?? $server?->host,
+                ], $meta));
             }
         }
 
@@ -166,10 +180,27 @@ class AlertChannels
         }
     }
 
-    public function postSlack(string $url, string $text, ?string $context = null): void
+    /**
+     * @param  array{
+     *     title?: string|null,
+     *     body?: string|null,
+     *     severity?: string|null,
+     *     server?: string|null,
+     *     host?: string|null,
+     *     link?: string|null,
+     *     fields?: array<string, string|int|float|null>,
+     *     context?: string|null,
+     * }  $meta
+     */
+    public function postSlack(string $url, string $text, ?string $context = null, array $meta = []): void
     {
+        if ($context !== null && $context !== '' && ! isset($meta['context'])) {
+            $meta['context'] = $context;
+        }
+
         try {
-            Http::timeout(5)->post($url, ['text' => $text]);
+            $payload = app(SlackAlertFormatter::class)->payload($text, $meta);
+            Http::timeout(5)->post($url, $payload);
         } catch (\Throwable $e) {
             Log::warning('Slack alert failed', [
                 'context' => $context,

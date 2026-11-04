@@ -121,7 +121,12 @@ class ServerGroupAlertChannelsTest extends TestCase
         $channels->notifyChat($user, 'hello group', $server, 'test');
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://hooks.slack.com/services/T00/B00/GROUP';
+            $data = $request->data();
+
+            return $request->url() === 'https://hooks.slack.com/services/T00/B00/GROUP'
+                && isset($data['text'], $data['blocks'])
+                && is_array($data['blocks'])
+                && ($data['blocks'][0]['type'] ?? null) === 'header';
         });
         Http::assertNotSent(function ($request) {
             return $request->url() === 'https://hooks.slack.com/services/T00/B00/ACCOUNT';

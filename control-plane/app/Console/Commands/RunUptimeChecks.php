@@ -173,26 +173,49 @@ class RunUptimeChecks extends Command
             : (string) ($check->url ?? '');
 
         if ($down) {
-            $title = "Down: {$check->name}";
-            $body = "Uptime check **{$check->name}** is down.\n\n"
-                ."Target: {$target}\n"
-                .($httpStatus ? "HTTP status: {$httpStatus}\n" : '')
-                .($error ? "Error: {$error}\n" : '')
-                .($latencyMs !== null ? "Latency: {$latencyMs}ms\n" : '');
-            $prefix = '🚨 ';
+            $title = "{$check->name} is down";
+            $parts = ["We could not reach {$check->name}."];
+            $parts[] = "Target: {$target}";
+            if ($httpStatus) {
+                $parts[] = "HTTP status: {$httpStatus}";
+            }
+            if ($error) {
+                $parts[] = "Error: {$error}";
+            }
+            if ($latencyMs !== null) {
+                $parts[] = "Latency: {$latencyMs} ms";
+            }
+            $plain = implode("\n", $parts);
+            $severity = 'critical';
         } else {
-            $title = "Recovered: {$check->name}";
-            $body = "Uptime check **{$check->name}** is back up.\n\n"
-                ."Target: {$target}\n"
-                .($latencyMs !== null ? "Latency: {$latencyMs}ms\n" : '');
-            $prefix = '✅ ';
+            $title = "{$check->name} is back up";
+            $parts = ["{$check->name} is responding again."];
+            $parts[] = "Target: {$target}";
+            if ($latencyMs !== null) {
+                $parts[] = "Latency: {$latencyMs} ms";
+            }
+            $plain = implode("\n", $parts);
+            $severity = 'recovery';
         }
 
-        $plain = trim(str_replace(['**', '`'], '', $body));
         $link = url('/uptime');
         $serverLabel = $check->server?->name ?: $check->name;
         $server = $check->server;
         $teamId = $check->team_id ? (int) $check->team_id : null;
+        $chat = "{$title}\n{$plain}";
+        $slackMeta = [
+            'title' => $title,
+            'body' => $plain,
+            'severity' => $severity,
+            'link' => $link,
+            'server' => $server?->name,
+            'host' => $server?->host,
+            'fields' => array_filter([
+                'Target' => $target,
+                'HTTP status' => $httpStatus,
+                'Latency' => $latencyMs !== null ? "{$latencyMs} ms" : null,
+            ], static fn ($v) => $v !== null && $v !== ''),
+        ];
 
         AuditLog::record($down ? 'uptime.down' : 'uptime.recovered', $check, [
             'name' => $check->name,
@@ -213,8 +236,8 @@ class RunUptimeChecks extends Command
                 $title,
                 $plain,
                 $link,
-                $prefix.$title,
-                "{$prefix}{$title}\n{$plain}",
+                $title,
+                $chat,
                 "uptime.{$check->id}",
                 $server,
                 $digest,
@@ -228,8 +251,8 @@ class RunUptimeChecks extends Command
                 $title,
                 $plain,
                 $link,
-                $prefix.$title,
-                "{$prefix}{$title}\n{$plain}",
+                $title,
+                $chat,
                 "uptime.{$check->id}.recovery",
                 $server,
                 $digest,
@@ -245,14 +268,14 @@ class RunUptimeChecks extends Command
             $slackUrl = $check->project?->notify_slack_url
                 ?: $check->server?->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
             if (is_string($slackUrl) && $slackUrl !== '') {
-                $channels->postSlack($slackUrl, "{$prefix}{$title}\n{$plain}", "uptime.{$check->id}");
+                $channels->postSlack($slackUrl, $chat, "uptime.{$check->id}", $slackMeta);
             }
         }
         if (! $channels->wantsDiscord($assignee, $server)) {
             $discordUrl = $check->project?->notify_discord_url
                 ?: $check->server?->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
             if (is_string($discordUrl) && $discordUrl !== '') {
-                $channels->postDiscord($discordUrl, "{$prefix}{$title}\n{$plain}", "uptime.{$check->id}");
+                $channels->postDiscord($discordUrl, $chat, "uptime.{$check->id}");
             }
         }
 

@@ -48,10 +48,23 @@ class ScanLogAlerts extends Command
                 continue;
             }
 
-            $title = "Log alert on {$server->name}";
-            $body = strtoupper($rule->source)." `{$rule->target}` matched `{$rule->pattern}` ({$count} hits in {$window}m)";
-            $plain = trim(str_replace(['**', '`'], '', $body));
-            $link = url("/servers/{$server->id}");
+            $title = "Log pattern matched on {$server->name}";
+            $plain = "Found {$count} match".($count === 1 ? '' : 'es')
+                ." for “{$rule->pattern}” in ".strtoupper((string) $rule->source)
+                ." {$rule->target} over the last {$window} minute".($window === 1 ? '' : 's').'.';
+            $link = url('/servers/'.($server->public_id ?: $server->id));
+            $slackMeta = [
+                'title' => $title,
+                'body' => $plain,
+                'severity' => 'warning',
+                'link' => $link,
+                'fields' => [
+                    'Source' => strtoupper((string) $rule->source),
+                    'Target' => (string) $rule->target,
+                    'Pattern' => (string) $rule->pattern,
+                    'Matches' => "{$count} in {$window}m",
+                ],
+            ];
 
             AuditLog::record('server.log_alert_triggered', $server, [
                 'source' => $rule->source,
@@ -68,18 +81,21 @@ class ScanLogAlerts extends Command
             if ($rule->notify_email && $channels->wantsEmail($user, $server)) {
                 $digest->queue($user->id, (string) $channels->alertEmail($user, $server), $server->name, 'log', [$plain]);
             }
-            $channels->notifyChat($user, "⚠ {$title}\n{$plain}\n{$link}", $server, "log_alert.{$rule->id}");
+            $channels->notifyChat($user, "{$title}\n{$plain}", $server, "log_alert.{$rule->id}", $slackMeta);
 
             if ($rule->notify_slack && ! $channels->wantsSlack($user, $server)) {
                 $slackUrl = $server->projects()->whereNotNull('notify_slack_url')->value('notify_slack_url');
                 if ($slackUrl) {
-                    $channels->postSlack($slackUrl, "⚠ {$title}\n{$body}\n{$link}", "log_alert.{$rule->id}");
+                    $channels->postSlack($slackUrl, "{$title}\n{$plain}", "log_alert.{$rule->id}", array_merge($slackMeta, [
+                        'server' => $server->name,
+                        'host' => $server->host,
+                    ]));
                 }
             }
             if ($rule->notify_discord && ! $channels->wantsDiscord($user, $server)) {
                 $discordUrl = $server->projects()->whereNotNull('notify_discord_url')->value('notify_discord_url');
                 if ($discordUrl) {
-                    $channels->postDiscord($discordUrl, "⚠ {$title}\n{$body}\n{$link}", "log_alert.{$rule->id}");
+                    $channels->postDiscord($discordUrl, "{$title}\n{$plain}\n{$link}", "log_alert.{$rule->id}");
                 }
             }
 
