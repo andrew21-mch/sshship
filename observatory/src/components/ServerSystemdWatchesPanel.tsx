@@ -8,6 +8,7 @@ import {
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { DashboardPanel } from './DashboardPanel';
+import { EmptyState } from './EmptyState';
 import { LogPeekModal } from './LogPeekModal';
 
 interface Props {
@@ -107,9 +108,11 @@ export function ServerSystemdWatchesPanel({ serverRef }: Props) {
         {watches.isLoading ? (
           <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">Loading watches…</p>
         ) : rows.length === 0 ? (
-          <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">
-            No systemd watches yet — add a unit above or run setup.
-          </p>
+          <EmptyState
+            accent="amber"
+            title="No systemd watches"
+            description="Watch nginx, mysql, or other units — critical alert only when that unit goes inactive."
+          />
         ) : (
           <div className="observatory-scroll overflow-x-auto">
             <table className="w-full min-w-[360px] border-collapse text-left text-xs">

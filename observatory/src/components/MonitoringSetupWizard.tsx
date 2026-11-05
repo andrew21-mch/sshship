@@ -4,6 +4,7 @@ import { applyMonitoringSuggestions, fetchMonitoringSuggestions } from '../api/c
 import type { MonitoringSuggestion } from '../api/types';
 import { useAuth } from '../context/AuthContext';
 import { DashboardPanel } from './DashboardPanel';
+import { EmptyState } from './EmptyState';
 
 interface Props {
   serverRef: string;
@@ -98,13 +99,28 @@ export function MonitoringSetupWizard({ serverRef, forceShow = false }: Props) {
       }
     >
       {!canManage ? (
-        <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">
-          Admin token required to apply monitoring suggestions.
-        </p>
+        <EmptyState
+          title="Admin required"
+          description="Sign in with an admin Observatory token to scan and apply suggestions."
+        />
       ) : !scanned ? (
-        <p className="m-0 px-1 py-3 text-center text-xs text-slate-500">
-          Scan to discover Docker, PM2, systemd units, and host alert defaults.
-        </p>
+        <EmptyState
+          accent="sky"
+          title="Scan this host"
+          description="Discover Docker containers, PM2 apps, systemd units, and host critical alert defaults."
+          action={
+            <button
+              type="button"
+              className="btn-primary-sm"
+              onClick={() => {
+                setStatusMsg(null);
+                setScanned(true);
+              }}
+            >
+              Scan now
+            </button>
+          }
+        />
       ) : suggestions.isError ? (
         <p className="m-0 text-sm text-red-300">{(suggestions.error as Error).message}</p>
       ) : suggestions.isLoading ? (

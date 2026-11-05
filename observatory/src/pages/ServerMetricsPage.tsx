@@ -18,6 +18,7 @@ import { MonitoringSetupWizard } from '../components/MonitoringSetupWizard';
 import { RefreshControl } from '../components/RefreshControl';
 import { ServerAlertRulesPanel } from '../components/ServerAlertRulesPanel';
 import { ServerRuntimePanels } from '../components/ServerRuntimePanels';
+import { ServerSectionNav } from '../components/ServerSectionNav';
 import { ServerSystemdWatchesPanel } from '../components/ServerSystemdWatchesPanel';
 import { StatPanel } from '../components/StatPanel';
 import { StatRowSkeleton } from '../components/Skeleton';
@@ -28,8 +29,17 @@ import { usePageToolbar } from '../context/ToolbarContext';
 import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
 import { downloadMetricsCsv } from '../lib/export';
 import { rememberLastServer } from '../lib/lastServer';
+import { usageColor } from '../lib/colors';
 
-const MONITOR_HASHES = new Set(['rules', 'watches', 'setup', 'log-alerts']);
+const MONITOR_HASHES = new Set([
+  'stats',
+  'charts',
+  'runtime',
+  'rules',
+  'watches',
+  'setup',
+  'log-alerts',
+]);
 
 function scrollToMonitorHash(): void {
   const hash = window.location.hash.replace(/^#/, '');
@@ -224,9 +234,17 @@ export function ServerMetricsPage() {
       ? `${new Date(metrics.data.from).toLocaleString()} → ${new Date(metrics.data.to).toLocaleString()}`
       : null;
 
+  const healthTone = latest
+    ? Math.max(latest.cpu, latest.ram_pct, latest.disk_pct) >= 85
+      ? 'Critical'
+      : Math.max(latest.cpu, latest.ram_pct, latest.disk_pct) >= 60
+        ? 'Elevated'
+        : 'Healthy'
+    : 'Quiet';
+
   return (
     <div className="page fade-in">
-      <div>
+      <header className="server-hero px-4 py-4 sm:px-5 sm:py-5">
         <p className="m-0 mb-1 text-xs text-slate-600">
           <Link to="/servers" className="text-slate-500 no-underline hover:text-sky-300 hover:no-underline">
             Servers
@@ -234,19 +252,52 @@ export function ServerMetricsPage() {
           <span className="mx-1.5 text-slate-700">/</span>
           <span className="text-slate-400">{server?.name ?? 'Server'}</span>
         </p>
-        <h1 className="font-display m-0 text-xl font-semibold text-slate-50">{server?.name ?? 'Server'}</h1>
-        {server ? (
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
-            <span className="font-mono text-xs text-slate-600">
-              {server.host}:{server.port}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display m-0 text-2xl font-semibold tracking-tight text-slate-50">
+              {server?.name ?? 'Server'}
+            </h1>
+            {server ? (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
+                <span className="font-mono text-xs text-slate-500">
+                  {server.host}:{server.port}
+                </span>
+                {liveRange ? (
+                  <LastUpdated dataUpdatedAt={metrics.dataUpdatedAt} isFetching={rangeFetching} />
+                ) : null}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`status-pill ${
+                healthTone === 'Healthy'
+                  ? 'status-pill-ok'
+                  : healthTone === 'Elevated'
+                    ? 'status-pill-warn'
+                    : healthTone === 'Critical'
+                      ? 'status-pill-crit'
+                      : 'status-pill-muted'
+              }`}
+            >
+              {healthTone}
             </span>
-            {liveRange ? <LastUpdated dataUpdatedAt={metrics.dataUpdatedAt} isFetching={rangeFetching} /> : null}
-          </p>
-        ) : null}
-      </div>
+            {latest ? (
+              <div className="flex gap-2 font-mono text-[11px] tabular-nums text-slate-400">
+                <span style={{ color: usageColor(latest.cpu) }}>CPU {latest.cpu.toFixed(0)}%</span>
+                <span className="text-slate-700">·</span>
+                <span style={{ color: usageColor(latest.ram_pct) }}>RAM {latest.ram_pct.toFixed(0)}%</span>
+                <span className="text-slate-700">·</span>
+                <span style={{ color: usageColor(latest.disk_pct) }}>Disk {latest.disk_pct.toFixed(0)}%</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </header>
 
-      <div className="sticky top-0 z-20 rounded-xl border border-[#2a2d33] bg-[#111214]/95 px-4 py-3 shadow-lg shadow-black/20 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="sticky top-0 z-20 space-y-3 rounded-xl border border-[#2a2d33] bg-[#111214]/95 px-4 py-3 shadow-lg shadow-black/20 backdrop-blur-md">
+        <ServerSectionNav />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2a2d33]/80 pt-3">
           <div className="space-y-1.5">
             <p className="m-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Timeline</p>
             <TimeRangeBar value={range} onChange={onRangeChange} />
@@ -261,7 +312,7 @@ export function ServerMetricsPage() {
             {canCollect ? (
               <button
                 type="button"
-                className="self-end rounded-lg border border-[#2a2d33] px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-50"
+                className="btn-secondary-sm self-end hover:border-emerald-500/40 hover:text-emerald-300"
                 disabled={collectMut.isPending}
                 onClick={() => {
                   setCollectMsg(null);
@@ -274,7 +325,7 @@ export function ServerMetricsPage() {
             {pointCount ? (
               <button
                 type="button"
-                className="self-end rounded-lg border border-[#2a2d33] px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-sky-500/40 hover:text-sky-300"
+                className="btn-secondary-sm self-end"
                 onClick={() => downloadMetricsCsv(metrics.data!.points, { serverRef: csvRef, range })}
               >
                 Export CSV
@@ -282,10 +333,8 @@ export function ServerMetricsPage() {
             ) : null}
           </div>
         </div>
-        {collectMsg ? (
-          <p className="m-0 mt-2 text-xs text-slate-400">{collectMsg}</p>
-        ) : null}
-        <p className="m-0 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+        {collectMsg ? <p className="m-0 text-xs text-emerald-300/90">{collectMsg}</p> : null}
+        <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
           <span>{RANGE_HINT[range]}</span>
           {windowLabel ? (
             <>
@@ -311,62 +360,93 @@ export function ServerMetricsPage() {
         </div>
       ) : null}
 
-      {metrics.isLoading ? (
-        <StatRowSkeleton />
-      ) : latest ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatPanel
-            title="CPU"
-            value={latest.cpu}
-            unit="%"
-            accent="cpu"
-            thresholdPct={latest.cpu}
-            deltaLabel={`End of ${range}`}
-            sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="cpu" height={48} />}
-          />
-          <StatPanel
-            title="Memory"
-            value={latest.ram_pct}
-            unit="%"
-            accent="ram"
-            thresholdPct={latest.ram_pct}
-            deltaLabel={`End of ${range}`}
-            sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="ram" height={48} />}
-          />
-          <StatPanel
-            title="Disk"
-            value={latest.disk_pct}
-            unit="%"
-            accent="disk"
-            thresholdPct={latest.disk_pct}
-            deltaLabel={`End of ${range}`}
-            sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="disk" height={48} />}
-          />
-          <StatPanel
-            title="Load"
-            value={loadVal ?? latest.load ?? '—'}
-            unit={loadVal != null ? '' : undefined}
-            accent="neutral"
-            subtitle="1m · 5m · 15m"
-            deltaLabel={latest.load ? `avg ${latest.load}` : 'No load data'}
-          />
+      <div id="stats" className="scroll-mt-28">
+        {metrics.isLoading ? (
+          <StatRowSkeleton />
+        ) : latest ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatPanel
+              title="CPU"
+              value={latest.cpu}
+              unit="%"
+              accent="cpu"
+              thresholdPct={latest.cpu}
+              deltaLabel={`End of ${range}`}
+              sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="cpu" height={48} />}
+            />
+            <StatPanel
+              title="Memory"
+              value={latest.ram_pct}
+              unit="%"
+              accent="ram"
+              thresholdPct={latest.ram_pct}
+              deltaLabel={`End of ${range}`}
+              sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="ram" height={48} />}
+            />
+            <StatPanel
+              title="Disk"
+              value={latest.disk_pct}
+              unit="%"
+              accent="disk"
+              thresholdPct={latest.disk_pct}
+              deltaLabel={`End of ${range}`}
+              sparkline={<MiniSparkline points={(metrics.data?.points ?? []).slice(-48)} metric="disk" height={48} />}
+            />
+            <StatPanel
+              title="Load"
+              value={loadVal ?? latest.load ?? '—'}
+              unit={loadVal != null ? '' : undefined}
+              accent="neutral"
+              subtitle="1m · 5m · 15m"
+              deltaLabel={latest.load ? `avg ${latest.load}` : 'No load data'}
+            />
+          </div>
+        ) : !metrics.isLoading && !metrics.error ? (
+          <div className="rounded-xl border border-dashed border-[#2a2d33] bg-[#111214]/50 px-5 py-8 text-center">
+            <p className="m-0 text-sm font-medium text-slate-300">No metrics in this timeline</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Try{' '}
+              <button type="button" className="text-sky-400 hover:underline" onClick={() => onRangeChange('24h')}>
+                24h
+              </button>
+              {' or '}
+              <button type="button" className="text-sky-400 hover:underline" onClick={() => onRangeChange('7d')}>
+                7d
+              </button>
+              , or use <span className="text-slate-400">Collect metrics</span> above.
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <section className="monitor-band space-y-4 p-4 sm:p-5 scroll-mt-28">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="m-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-400/90">
+              Monitoring home
+            </p>
+            <h2 className="font-display m-0 mt-1 text-lg font-semibold tracking-tight text-slate-50">
+              Watch this server
+            </h2>
+            <p className="m-0 mt-1 max-w-xl text-xs text-slate-500">
+              Scan what’s running, add threshold rules and systemd watches, then alert on log patterns — all here.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-primary-sm"
+            onClick={() => document.getElementById('setup')?.scrollIntoView({ behavior: 'smooth' })}
+          >
+            Open setup
+          </button>
         </div>
-      ) : !metrics.isLoading && !metrics.error ? (
-        <div className="rounded-xl border border-dashed border-[#2a2d33] bg-[#111214]/50 px-5 py-8 text-center">
-          <p className="m-0 text-sm font-medium text-slate-300">No metrics in this timeline</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Try{' '}
-            <button type="button" className="text-sky-400 hover:underline" onClick={() => onRangeChange('24h')}>
-              24h
-            </button>
-            {' or '}
-            <button type="button" className="text-sky-400 hover:underline" onClick={() => onRangeChange('7d')}>
-              7d
-            </button>
-            , or use <span className="text-slate-400">Collect metrics</span> above.
-          </p>
+        <MonitoringSetupWizard serverRef={serverRef} forceShow />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ServerAlertRulesPanel serverRef={serverRef} />
+          <ServerSystemdWatchesPanel serverRef={serverRef} />
         </div>
-      ) : null}
+        <LogAlertRulesPanel serverRef={serverRef} />
+      </section>
 
       <AlertsPanel
         serverPublicId={server?.public_id ?? null}
@@ -382,7 +462,7 @@ export function ServerMetricsPage() {
         </p>
       ) : null}
 
-      <div className="space-y-4">
+      <div id="charts" className="space-y-4 scroll-mt-28">
         <MetricChart
           title="Utilization"
           subtitle={`${resolution} · ${range}${windowLabel ? ` · ${windowLabel}` : ''}`}
@@ -409,23 +489,8 @@ export function ServerMetricsPage() {
         />
       </div>
 
-      <ServerRuntimePanels serverRef={serverRef} refreshMs={liveRange ? refreshMs : false} />
-
-      <div className="space-y-4">
-        <div>
-          <h2 className="font-display m-0 text-sm font-semibold tracking-wide text-slate-200">
-            Monitoring config
-          </h2>
-          <p className="m-0 mt-0.5 text-xs text-slate-500">
-            Alert rules, systemd watches, log patterns, and setup suggestions
-          </p>
-        </div>
-        <MonitoringSetupWizard serverRef={serverRef} forceShow />
-        <div className="grid gap-4 lg:grid-cols-2">
-          <ServerAlertRulesPanel serverRef={serverRef} />
-          <ServerSystemdWatchesPanel serverRef={serverRef} />
-        </div>
-        <LogAlertRulesPanel serverRef={serverRef} />
+      <div id="runtime" className="scroll-mt-28">
+        <ServerRuntimePanels serverRef={serverRef} refreshMs={liveRange ? refreshMs : false} />
       </div>
     </div>
   );

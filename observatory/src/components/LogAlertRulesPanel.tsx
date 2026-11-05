@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { createLogAlert, deleteLogAlert, fetchLogAlerts, toggleLogAlert } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { DashboardPanel } from './DashboardPanel';
+import { EmptyState } from './EmptyState';
 
 interface Props {
   serverRef: string;
@@ -177,7 +178,18 @@ export function LogAlertRulesPanel({ serverRef }: Props) {
       {rules.isLoading ? (
         <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">No log alert rules yet.</p>
+        <EmptyState
+          accent="fuchsia"
+          title="No log alerts"
+          description="Fire when a pattern like ERROR or OOM shows up N times in Docker, PM2, or journal logs."
+          action={
+            canManage ? (
+              <button type="button" className="btn-primary-sm" onClick={() => setShowForm(true)}>
+                Add log alert
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="observatory-scroll overflow-x-auto">
           <table className="w-full min-w-[420px] border-collapse text-left text-xs">

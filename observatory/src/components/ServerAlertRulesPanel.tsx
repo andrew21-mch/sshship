@@ -8,6 +8,7 @@ import {
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { DashboardPanel } from './DashboardPanel';
+import { EmptyState } from './EmptyState';
 
 const METRICS = [
   { value: 'cpu', label: 'CPU' },
@@ -194,7 +195,18 @@ export function ServerAlertRulesPanel({ serverRef }: Props) {
       {rules.isLoading ? (
         <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">Loading rules…</p>
       ) : rows.length === 0 ? (
-        <p className="m-0 px-1 py-3 text-center text-xs text-slate-600">No alert rules yet.</p>
+        <EmptyState
+          accent="emerald"
+          title="No alert rules yet"
+          description="Alert when CPU, RAM, or disk crosses a threshold for several minutes."
+          action={
+            canManage ? (
+              <button type="button" className="btn-primary-sm" onClick={() => setShowForm(true)}>
+                Add first rule
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="observatory-scroll overflow-x-auto">
           <table className="w-full min-w-[420px] border-collapse text-left text-xs">

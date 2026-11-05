@@ -19,20 +19,23 @@ function healthOf(server: OverviewServer): { label: string; className: string } 
 export function ServerOverviewCard({ server, index = 0 }: Props) {
   const latest = server.latest;
   const health = healthOf(server);
+  const href = `/servers/${server.public_id || server.id}`;
 
   return (
-    <Link
-      to={`/servers/${server.public_id || server.id}`}
-      className="group server-card card-hover relative block overflow-hidden rounded-xl border border-[#2a2d33] bg-[#111214]/90 text-inherit no-underline outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-sky-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0c0e]"
+    <article
+      className="group server-card card-hover relative overflow-hidden rounded-xl border border-[#2a2d33] bg-[#111214]/90 outline-none"
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-400/90 via-cyan-500/40 to-transparent" aria-hidden />
       <div className="border-b border-[#2a2d33]/80 px-4 py-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="truncate font-display text-[15px] font-semibold tracking-tight text-slate-100 transition-colors group-hover:text-sky-100">
+            <Link
+              to={href}
+              className="block truncate font-display text-[15px] font-semibold tracking-tight text-slate-100 no-underline transition-colors hover:text-sky-100 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+            >
               {server.name}
-            </div>
+            </Link>
             <div className="mt-0.5 font-mono truncate text-[11px] text-slate-600">
               {server.host}:{server.port}
             </div>
@@ -47,7 +50,7 @@ export function ServerOverviewCard({ server, index = 0 }: Props) {
         ) : null}
       </div>
 
-      <div className="px-4 py-3">
+      <Link to={href} className="block px-4 py-3 text-inherit no-underline hover:no-underline">
         {latest ? (
           <div className="grid grid-cols-3 gap-2">
             {(
@@ -79,12 +82,28 @@ export function ServerOverviewCard({ server, index = 0 }: Props) {
         <div className="mt-3 border-t border-[#2a2d33]/60 pt-2">
           <MiniSparkline points={server.sparkline} height={44} />
         </div>
+      </Link>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#2a2d33]/60 px-4 py-2.5">
         {latest ? (
-          <p className="m-0 mt-2 text-right text-[10px] text-slate-600">
+          <p className="m-0 text-[10px] text-slate-600">
             Sampled {new Date(latest.recorded_at).toLocaleTimeString()}
           </p>
-        ) : null}
+        ) : (
+          <span />
+        )}
+        <div className="flex flex-wrap gap-1">
+          <Link to={`${href}#setup`} className="quick-chip">
+            Setup
+          </Link>
+          <Link to={`${href}#rules`} className="quick-chip">
+            Rules
+          </Link>
+          <Link to={`${href}#watches`} className="quick-chip">
+            Watches
+          </Link>
+        </div>
       </div>
-    </Link>
+    </article>
   );
 }
