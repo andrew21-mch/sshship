@@ -174,6 +174,62 @@ final class ServerRuntimeInspect
     }
 
     /**
+     * @return array{ok: bool, installed: bool, logs: string, message?: string}
+     */
+    public function journalLogs(
+        Server $server,
+        string $unit,
+        int $lines = 200,
+        int $sinceMinutes = 0,
+        string $filter = '',
+    ): array {
+        $unit = ServerSystemdWatch::normalizeUnit($unit);
+        if ($unit === '') {
+            return [
+                'ok' => false,
+                'installed' => true,
+                'logs' => '',
+                'message' => 'Enter a valid systemd unit name.',
+            ];
+        }
+
+        $lines = max(10, min(5000, $lines));
+        $sinceMinutes = max(0, min(1440, $sinceMinutes));
+        $filter = trim($filter);
+        $sinceArg = $sinceMinutes > 0 ? ' --since '.escapeshellarg("{$sinceMinutes} minutes ago") : '';
+        $pipe = $filter !== '' ? ' | grep -F -i '.escapeshellarg($filter).' || true' : '';
+
+        $script = "set -euo pipefail\n".
+            "if ! command -v journalctl >/dev/null 2>&1; then echo 'NO_JOURNAL=1'; exit 0; fi\n".
+            'journalctl -u '.escapeshellarg($unit).' -n '.((int) $lines)." --no-pager -o short-iso{$sinceArg} 2>&1{$pipe}\n";
+
+        $res = $this->executor->exec($server->executorSshPayload(), $script, 30);
+        if (! ($res['ok'] ?? false)) {
+            return [
+                'ok' => false,
+                'installed' => false,
+                'logs' => '',
+                'message' => (string) ($res['message'] ?? 'Executor error'),
+            ];
+        }
+
+        $out = (string) ($res['output'] ?? '');
+        if (str_contains($out, 'NO_JOURNAL=1')) {
+            return [
+                'ok' => true,
+                'installed' => false,
+                'logs' => 'journalctl is not available on this server.',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'installed' => true,
+            'logs' => $out,
+        ];
+    }
+
+    /**
      * Parse Docker `ps -s` Size field, e.g. "1.2GB (virtual 2.5GB)".
      *
      * @return array{size_rw: ?string, size_virtual: ?string, size_rw_bytes: ?int, size_virtual_bytes: ?int}

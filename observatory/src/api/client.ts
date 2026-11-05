@@ -12,7 +12,13 @@ import type {
   OverviewResponse,
   RecentAlertsResponse,
   RuntimeLogsResponse,
+  ServerAlertRule,
   ServerRuntimeResponse,
+  ServerSystemdWatchConfig,
+  LogAlertRule,
+  CollectMetricsResponse,
+  MonitoringSuggestionsResponse,
+  MonitoringApplyResponse,
   TimeseriesResponse,
   UptimeDetailResponse,
   UptimeIncidentsResponse,
@@ -259,12 +265,21 @@ export async function fetchServerAnnotations(
   return request<AnnotationsResponse>(`/api/v1/servers/${serverRef}/annotations?${qs}`);
 }
 
+export type RuntimeLogOpts = {
+  lines?: number;
+  sinceMinutes?: number;
+  filter?: string;
+};
+
 export async function fetchDockerLogs(
   serverRef: ServerRef,
   container: string,
-  lines = 150,
+  linesOrOpts: number | RuntimeLogOpts = 150,
 ): Promise<RuntimeLogsResponse> {
-  const qs = new URLSearchParams({ container, lines: String(lines) });
+  const opts: RuntimeLogOpts = typeof linesOrOpts === 'number' ? { lines: linesOrOpts } : linesOrOpts;
+  const qs = new URLSearchParams({ container, lines: String(opts.lines ?? 150) });
+  if (opts.sinceMinutes) qs.set('since_minutes', String(opts.sinceMinutes));
+  if (opts.filter) qs.set('filter', opts.filter);
   return request<RuntimeLogsResponse>(`/api/v1/servers/${serverRef}/runtime/docker-logs?${qs}`);
 }
 
@@ -283,10 +298,238 @@ export async function runDockerAction(
 export async function fetchPm2Logs(
   serverRef: ServerRef,
   process: string,
-  lines = 150,
+  linesOrOpts: number | RuntimeLogOpts = 150,
 ): Promise<RuntimeLogsResponse> {
-  const qs = new URLSearchParams({ process, lines: String(lines) });
+  const opts: RuntimeLogOpts = typeof linesOrOpts === 'number' ? { lines: linesOrOpts } : linesOrOpts;
+  const qs = new URLSearchParams({ process, lines: String(opts.lines ?? 150) });
+  if (opts.filter) qs.set('filter', opts.filter);
   return request<RuntimeLogsResponse>(`/api/v1/servers/${serverRef}/runtime/pm2-logs?${qs}`);
+}
+
+export async function fetchJournalLogs(
+  serverRef: ServerRef,
+  unit: string,
+  opts: RuntimeLogOpts = {},
+): Promise<RuntimeLogsResponse> {
+  const qs = new URLSearchParams({ unit, lines: String(opts.lines ?? 150) });
+  if (opts.sinceMinutes) qs.set('since_minutes', String(opts.sinceMinutes));
+  if (opts.filter) qs.set('filter', opts.filter);
+  return request<RuntimeLogsResponse>(`/api/v1/servers/${serverRef}/runtime/journal-logs?${qs}`);
+}
+
+async function downloadRuntimeLogs(path: string, filename: string): Promise<void> {
+  const headers = new Headers({ Accept: 'text/plain' });
+  const token = getStoredToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(`${apiBase()}${path}`, { headers });
+  if (!res.ok) {
+    const text = await res.text();
+    let message = `Download failed (${res.status})`;
+    try {
+      message = messageFromPayload(JSON.parse(text), message);
+    } catch {
+      if (text) message = text.slice(0, 200);
+    }
+    if (res.status === 401) {
+      setStoredToken(null);
+      emitUnauthorized();
+    }
+    throw new ApiError(message, res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadDockerLogs(
+  serverRef: ServerRef,
+  container: string,
+  opts: RuntimeLogOpts = {},
+): Promise<void> {
+  const qs = new URLSearchParams({ container, lines: String(opts.lines ?? 500) });
+  if (opts.sinceMinutes) qs.set('since_minutes', String(opts.sinceMinutes));
+  if (opts.filter) qs.set('filter', opts.filter);
+  await downloadRuntimeLogs(
+    `/api/v1/servers/${serverRef}/runtime/docker-logs/download?${qs}`,
+    `docker-${container}-logs.txt`,
+  );
+}
+
+export async function downloadPm2Logs(
+  serverRef: ServerRef,
+  process: string,
+  opts: RuntimeLogOpts = {},
+): Promise<void> {
+  const qs = new URLSearchParams({ process, lines: String(opts.lines ?? 500) });
+  if (opts.filter) qs.set('filter', opts.filter);
+  await downloadRuntimeLogs(
+    `/api/v1/servers/${serverRef}/runtime/pm2-logs/download?${qs}`,
+    `pm2-${process}-logs.txt`,
+  );
+}
+
+export async function downloadJournalLogs(
+  serverRef: ServerRef,
+  unit: string,
+  opts: RuntimeLogOpts = {},
+): Promise<void> {
+  const qs = new URLSearchParams({ unit, lines: String(opts.lines ?? 500) });
+  if (opts.sinceMinutes) qs.set('since_minutes', String(opts.sinceMinutes));
+  if (opts.filter) qs.set('filter', opts.filter);
+  await downloadRuntimeLogs(
+    `/api/v1/servers/${serverRef}/runtime/journal-logs/download?${qs}`,
+    `journal-${unit}.txt`,
+  );
+}
+
+export type LogStreamKind = 'docker' | 'pm2' | 'journal';
+
+/** Live log stream via fetch + SSE (Bearer-compatible). Returns an abort handle. */
+export function openRuntimeLogStream(
+  serverRef: ServerRef,
+  kind: LogStreamKind,
+  target: string,
+  opts: { lines?: number; onEvent: (event: string, data: string) => void; onError?: (message: string) => void },
+): { abort: () => void; done: Promise<void> } {
+  const controller = new AbortController();
+  const lines = opts.lines ?? 200;
+  let path = '';
+  if (kind === 'docker') {
+    const qs = new URLSearchParams({ container: target, tail: String(lines) });
+    path = `/api/v1/servers/${serverRef}/runtime/docker-logs/stream?${qs}`;
+  } else if (kind === 'pm2') {
+    const qs = new URLSearchParams({ process: target, lines: String(lines) });
+    path = `/api/v1/servers/${serverRef}/runtime/pm2-logs/stream?${qs}`;
+  } else {
+    const qs = new URLSearchParams({ unit: target, lines: String(lines) });
+    path = `/api/v1/servers/${serverRef}/runtime/journal-logs/stream?${qs}`;
+  }
+
+  const done = (async () => {
+    const { consumeSse } = await import('../lib/sse');
+    const headers = new Headers({ Accept: 'text/event-stream' });
+    const token = getStoredToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const res = await fetch(`${apiBase()}${path}`, { headers, signal: controller.signal });
+    if (res.status === 401) {
+      setStoredToken(null);
+      emitUnauthorized();
+      throw new ApiError('Unauthorized', 401);
+    }
+    await consumeSse(res, { onEvent: opts.onEvent, onError: opts.onError }, controller.signal);
+  })();
+
+  return {
+    abort: () => controller.abort(),
+    done,
+  };
+}
+
+export async function fetchAlertRules(serverRef: ServerRef): Promise<{ data: ServerAlertRule[] }> {
+  return request(`/api/v1/servers/${serverRef}/alert-rules`);
+}
+
+export async function createAlertRule(
+  serverRef: ServerRef,
+  body: Record<string, unknown>,
+): Promise<{ data: ServerAlertRule }> {
+  return request(`/api/v1/servers/${serverRef}/alert-rules`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function toggleAlertRule(
+  serverRef: ServerRef,
+  ruleId: number,
+): Promise<{ data: ServerAlertRule }> {
+  return request(`/api/v1/servers/${serverRef}/alert-rules/${ruleId}/toggle`, { method: 'PUT' });
+}
+
+export async function deleteAlertRule(serverRef: ServerRef, ruleId: number): Promise<{ ok: boolean }> {
+  return request(`/api/v1/servers/${serverRef}/alert-rules/${ruleId}`, { method: 'DELETE' });
+}
+
+export async function fetchSystemdWatches(
+  serverRef: ServerRef,
+): Promise<{ data: ServerSystemdWatchConfig[] }> {
+  return request(`/api/v1/servers/${serverRef}/systemd-watches`);
+}
+
+export async function createSystemdWatch(
+  serverRef: ServerRef,
+  unit: string,
+): Promise<{ data: ServerSystemdWatchConfig; already_exists?: boolean }> {
+  return request(`/api/v1/servers/${serverRef}/systemd-watches`, {
+    method: 'POST',
+    body: JSON.stringify({ unit }),
+  });
+}
+
+export async function toggleSystemdWatch(
+  serverRef: ServerRef,
+  watchId: number,
+): Promise<{ data: ServerSystemdWatchConfig }> {
+  return request(`/api/v1/servers/${serverRef}/systemd-watches/${watchId}/toggle`, { method: 'PUT' });
+}
+
+export async function deleteSystemdWatch(
+  serverRef: ServerRef,
+  watchId: number,
+): Promise<{ ok: boolean }> {
+  return request(`/api/v1/servers/${serverRef}/systemd-watches/${watchId}`, { method: 'DELETE' });
+}
+
+export async function fetchLogAlerts(serverRef: ServerRef): Promise<{ data: LogAlertRule[] }> {
+  return request(`/api/v1/servers/${serverRef}/log-alerts`);
+}
+
+export async function createLogAlert(
+  serverRef: ServerRef,
+  body: Record<string, unknown>,
+): Promise<{ data: LogAlertRule }> {
+  return request(`/api/v1/servers/${serverRef}/log-alerts`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function toggleLogAlert(
+  serverRef: ServerRef,
+  ruleId: number,
+): Promise<{ data: LogAlertRule }> {
+  return request(`/api/v1/servers/${serverRef}/log-alerts/${ruleId}/toggle`, { method: 'PUT' });
+}
+
+export async function deleteLogAlert(serverRef: ServerRef, ruleId: number): Promise<{ ok: boolean }> {
+  return request(`/api/v1/servers/${serverRef}/log-alerts/${ruleId}`, { method: 'DELETE' });
+}
+
+export async function collectServerMetrics(serverRef: ServerRef): Promise<CollectMetricsResponse> {
+  return request(`/api/v1/servers/${serverRef}/collect-metrics`, { method: 'POST' });
+}
+
+export async function fetchMonitoringSuggestions(
+  serverRef: ServerRef,
+): Promise<MonitoringSuggestionsResponse> {
+  return request(`/api/v1/servers/${serverRef}/monitoring/suggestions`);
+}
+
+export async function applyMonitoringSuggestions(
+  serverRef: ServerRef,
+  ids: string[],
+  payloads?: Record<string, Record<string, unknown>>,
+): Promise<MonitoringApplyResponse> {
+  return request(`/api/v1/servers/${serverRef}/monitoring/apply`, {
+    method: 'POST',
+    body: JSON.stringify({ ids, payloads }),
+  });
 }
 
 export async function fetchServerFilesystems(serverRef: ServerRef): Promise<FilesystemsResponse> {

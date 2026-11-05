@@ -61,6 +61,11 @@
 @endsection
 
 @section('content')
+@php
+    $obsUrl = rtrim((string) config('stackpilot.observatory_url'), '/');
+    $obsConfigured = $obsUrl !== '';
+    $obsServerBase = '/servers/'.$server->public_id;
+@endphp
 <div class="w-full space-y-6">
 
     @if (session('prompt_test_ssh'))
@@ -155,25 +160,34 @@
             'description' => 'Monitor CPU, RAM, disk, and load average over time with live charts.',
         ])
     @else
-        @php $obsUrl = rtrim((string) config('stackpilot.observatory_url'), '/'); @endphp
-        @if($obsUrl !== '')
+        @if($obsConfigured)
         <div class="rounded-xl border border-sky-500/25 bg-sky-500/5 px-5 py-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <p class="text-sm font-semibold text-slate-100">Metrics timeline</p>
+                    <p class="text-sm font-semibold text-slate-100">Observatory</p>
                     <p class="mt-0.5 text-xs text-slate-500">
-                        Select 1h → 30d, zoom charts, annotations, and runtime in Observatory.
+                        Charts, runtime, alert rules, systemd watches, and monitoring setup live in Observatory.
                         @if($latestMetric)
                             Latest: CPU {{ round($latestMetric->cpu_percent ?? 0, 1) }}% · RAM {{ $latestMetric->ramPercent() }}%
                         @else
-                            No samples yet — collect once, then open the timeline.
+                            No samples yet — collect in Observatory or below, then open the timeline.
                         @endif
                     </p>
                 </div>
-                <a href="{{ route('observatory.handoff', ['next' => '/servers/'.$server->public_id.'?range=24h']) }}"
+                <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'?range=24h']) }}"
                    class="btn-primary shrink-0">
-                    Open timeline →
+                    Open Observatory →
                 </a>
+            </div>
+            <div class="flex flex-wrap gap-2 text-[11px]">
+                <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'?range=24h#rules']) }}"
+                   class="rounded-lg border border-slate-700/80 bg-slate-950/40 px-2.5 py-1 text-slate-300 hover:border-sky-500/40 hover:text-sky-300">Alert rules</a>
+                <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'?range=24h#watches']) }}"
+                   class="rounded-lg border border-slate-700/80 bg-slate-950/40 px-2.5 py-1 text-slate-300 hover:border-sky-500/40 hover:text-sky-300">systemd watches</a>
+                <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'?range=24h#setup']) }}"
+                   class="rounded-lg border border-slate-700/80 bg-slate-950/40 px-2.5 py-1 text-slate-300 hover:border-sky-500/40 hover:text-sky-300">Setup wizard</a>
+                <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'?range=24h#log-alerts']) }}"
+                   class="rounded-lg border border-slate-700/80 bg-slate-950/40 px-2.5 py-1 text-slate-300 hover:border-sky-500/40 hover:text-sky-300">Log alerts</a>
             </div>
             @if($latestMetric === null)
                 <button id="collect-btn" type="button" onclick="collectNow()" class="btn-secondary-sm">
@@ -185,7 +199,7 @@
         @endif
     @endif
 
-    @if($limits->can('metrics') && $latestMetric === null && empty(config('stackpilot.observatory_url')))
+    @if($limits->can('metrics') && $latestMetric === null && ! $obsConfigured)
     <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-10 text-center">
         <p class="text-sm font-medium text-slate-300 mb-1">No metrics collected yet</p>
         <p class="text-xs text-slate-500 mb-4">
@@ -202,7 +216,7 @@
         </button>
         <p id="collect-msg" class="mt-3 text-xs hidden"></p>
     </div>
-    @elseif($limits->can('metrics') && $latestMetric !== null && empty(config('stackpilot.observatory_url')))
+    @elseif($limits->can('metrics') && $latestMetric !== null && ! $obsConfigured)
     {{-- Legacy Blade charts only when Observatory is not configured --}}
     <div class="grid sm:grid-cols-3 gap-4">
         {{-- CPU --}}
@@ -571,8 +585,21 @@
         @endif
     </div>
 
-    {{-- Monitoring setup: scan what's on the box, tick watches, apply --}}
+    {{-- Monitoring setup: Observatory when configured; Blade wizard otherwise --}}
     @if($limits->can('metrics') || $limits->can('alerts') || $limits->can('docker_monitoring'))
+        @if($obsConfigured)
+        <div id="monitoring-setup" class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+            <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-200">Monitoring setup</h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Scan, pick watches, and apply suggestions in Observatory.</p>
+                </div>
+                <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'#setup']) }}" class="btn-primary-sm">
+                    Manage in Observatory →
+                </a>
+            </div>
+        </div>
+        @else
     <div id="monitoring-setup" class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -600,6 +627,7 @@
             <div id="monitoring-setup-list" class="space-y-2"></div>
         </div>
     </div>
+        @endif
     @endif
 
     {{-- Docker / PM2 / log-pattern alerts: Pro+. Starter = ship + basic health; show teaser below. --}}
@@ -764,6 +792,30 @@
                     <p class="text-[11px] text-slate-500 mt-0.5">Get a critical alert when a watched unit is not active (nginx, mysql, mongod, …).</p>
                 </div>
 
+                @if($obsConfigured)
+                    @php $watches = $server->systemdWatches ?? collect(); @endphp
+                    @if($watches->isNotEmpty())
+                    <ul class="divide-y divide-slate-800/60 rounded-lg border border-slate-800 overflow-hidden">
+                        @foreach($watches as $watch)
+                        <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-900/40">
+                            <div class="min-w-0">
+                                <span class="font-mono text-xs text-slate-200">{{ $watch->unit }}</span>
+                                @if($watch->is_down)
+                                    <span class="ml-2 text-[10px] uppercase tracking-wider text-red-300">down ({{ $watch->last_state ?? 'inactive' }})</span>
+                                @elseif(! $watch->enabled)
+                                    <span class="ml-2 text-[10px] uppercase tracking-wider text-slate-500">paused</span>
+                                @else
+                                    <span class="ml-2 text-[10px] uppercase tracking-wider text-emerald-400/80">watching</span>
+                                @endif
+                            </div>
+                        </li>
+                        @endforeach
+                    </ul>
+                    @endif
+                    <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'#watches']) }}" class="btn-primary-sm inline-flex">
+                        Manage watches in Observatory →
+                    </a>
+                @else
                 @php $watches = $server->systemdWatches ?? collect(); @endphp
                 @if($watches->isNotEmpty())
                 <ul class="divide-y divide-slate-800/60 rounded-lg border border-slate-800 overflow-hidden">
@@ -821,6 +873,7 @@
                 @error('unit')
                     <p class="text-xs text-red-300">{{ $message }}</p>
                 @enderror
+                @endif
             </div>
             @endif
 
@@ -829,6 +882,19 @@
     </div>
 
     {{-- Log pattern alerts (Docker logs / systemd journal) --}}
+    @if($obsConfigured)
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Log alerts</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Pattern alerts for Docker, PM2, and systemd journal.</p>
+            </div>
+            <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'#log-alerts']) }}" class="btn-primary-sm">
+                Manage in Observatory →
+            </a>
+        </div>
+    </div>
+    @else
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
             <div>
@@ -960,6 +1026,7 @@
             </table>
         @endif
     </div>
+    @endif {{-- obsConfigured log alerts --}}
     @elseif($limits->can('ssh_terminal'))
         <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden p-5">
             @include('partials.plan-gate', [
@@ -977,6 +1044,23 @@
             'label'       => 'Monitoring Alerts',
             'description' => 'Get notified via email, Slack, or Discord when CPU, RAM, or disk crosses a threshold.',
         ])
+    @elseif($obsConfigured)
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Monitoring alerts</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                    Threshold and rate-of-change rules — manage in Observatory.
+                    Emails go to
+                    <span class="text-slate-400">{{ auth()->user()?->alertEmail() ?? auth()->user()?->email }}</span>
+                    (<a href="{{ route('profile.show') }}" class="text-emerald-400 hover:text-emerald-300">change</a>).
+                </p>
+            </div>
+            <a href="{{ route('observatory.handoff', ['next' => $obsServerBase.'#rules']) }}" class="btn-primary-sm">
+                Manage in Observatory →
+            </a>
+        </div>
+    </div>
     @else
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">

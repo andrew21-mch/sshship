@@ -569,10 +569,8 @@ BASH;
         }
 
         $ignoreDocker = $server->infraIgnoreDockerNames();
-        $ignoreSystemd = $server->infraIgnoreSystemdUnits();
 
         $containerNotify = [];
-        $serviceNotify = [];
 
         // Containers: restarting/exited
         try {
@@ -665,38 +663,8 @@ BASH;
         } catch (\Throwable) {
         }
 
-        // systemd: failed services (secondary — kept quiet unless something is already failed)
-        try {
-            $script = <<<'BASH'
-set -euo pipefail
-if ! command -v systemctl >/dev/null 2>&1; then exit 0; fi
-systemctl --no-pager --plain --state=failed --type=service | awk 'NF{print $1}' | grep '\.service$' || true
-BASH;
-            $res = app(\App\Services\Executor\ExecutorClient::class)->exec($server->executorSshPayload(), $script, 20);
-            if (($res['ok'] ?? false) && is_string($res['output'] ?? null)) {
-                foreach (preg_split("/\r?\n/", trim($res['output'])) as $unit) {
-                    $unit = trim((string) $unit);
-                    if ($unit === '') continue;
-                    if (in_array($unit, $ignoreSystemd, true)) {
-                        continue;
-                    }
-                    $cooldownKey = "infra:service_failed:{$server->id}:{$unit}";
-                    $shouldNotify = ! Cache::has($cooldownKey);
-                    if ($shouldNotify) {
-                        Cache::put($cooldownKey, true, now()->addMinutes(60));
-                    }
-
-                    \App\Models\AuditLog::record('server.service_failed', $server, [
-                        'unit' => $unit,
-                        'notified' => $shouldNotify,
-                    ], $server->user);
-
-                    if ($shouldNotify) {
-                        $serviceNotify[] = (string) $unit;
-                    }
-                }
-            }
-        } catch (\Throwable) {}
+        // systemd: do not notify for every failed unit on the host.
+        // Alerts only fire for units the user explicitly watches (checkSystemdWatches).
 
         // Group notifications to avoid email spam
         if (!empty($containerNotify)) {
@@ -740,29 +708,6 @@ BASH;
                 $digest->queue($owner->id, $ownerEmail, $server->name, 'pm2', $lines);
             }
             $channels->notifyChat($owner, "{$title}\n{$plain}", $server, "infra.pm2.{$server->id}", [
-                'title' => $title,
-                'body' => $body,
-                'severity' => 'warning',
-                'link' => $link,
-            ]);
-        }
-
-        if (!empty($serviceNotify)) {
-            $title = "systemd services failed on {$server->name}";
-            $serviceNotify = array_values(array_unique($serviceNotify));
-            sort($serviceNotify);
-            $lines = array_map(fn (string $u) => "- `{$u}`: **failed**", $serviceNotify);
-            $body = "These services are in a failed state:\n\n".implode("\n", $lines);
-            $link = url('/servers/'.($server->public_id ?: $server->id));
-            $plain = trim(str_replace(['**', '`'], '', $body));
-
-            if ($owner) {
-                InAppNotification::notify($owner->id, 'alert', $title, $plain, $link);
-            }
-            if ($owner && $ownerEmail) {
-                $digest->queue($owner->id, $ownerEmail, $server->name, 'systemd', $lines);
-            }
-            $channels->notifyChat($owner, "{$title}\n{$plain}", $server, "infra.systemd.{$server->id}", [
                 'title' => $title,
                 'body' => $body,
                 'severity' => 'warning',

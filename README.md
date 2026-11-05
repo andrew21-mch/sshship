@@ -197,7 +197,7 @@ Signed artifact download for the executor: `GET /internal/artifacts/{project}` (
 
 ### Observatory (standalone metrics UI)
 
-The [`observatory/`](observatory/) package is a separate **React + Vite** app (not embedded in Laravel) for Grafana-style server metrics. It uses the monitoring API above with Sanctum bearer tokens. From a logged-in CLI, `ship observatory` opens it. See [observatory/README.md](observatory/README.md).
+The [`observatory/`](observatory/) package is a separate **React + Vite** app (not embedded in Laravel) for Grafana-style server metrics **and monitoring configuration** (alert rules, systemd watches, log-pattern alerts, setup wizard). It uses the monitoring API above with Sanctum bearer tokens. From a logged-in CLI, `ship observatory` opens it. When `OBSERVATORY_URL` is set, the dashboard server page deep-links into Observatory for monitoring config. See [observatory/README.md](observatory/README.md).
 
 #### Observatory production
 

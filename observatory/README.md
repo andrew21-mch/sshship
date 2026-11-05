@@ -107,12 +107,14 @@ Shared building blocks live under `src/components/`: `DashboardPanel`, `StatPane
 |------|-------------|-------------------------|
 | **Auth** | Email + password (`POST /api/v1/login`) | Same user account |
 | **Metrics overview** | Server cards, sparklines, live refresh | Monitoring index |
-| **Server detail** | Stat panels, utilization + I/O charts, time ranges 1h–30d, fullscreen, **runtime** (Docker / PM2 / systemd / top processes) | Server metrics + Docker/PM2 panels |
+| **Server detail** | Charts, runtime, **alert rules**, **systemd watches**, **log alerts**, **setup wizard**, collect-now | SSH / files / deploys; deep-links into Observatory when `OBSERVATORY_URL` is set |
 | **Compare** | Side-by-side utilization, linked dataZoom | — |
 | **Uptime** | Check list + detail (24h status bar, latency chart, probe log) | `/uptime` CRUD |
-| **Alerts** | Recent `alert` / `critical` in-app notifications | Alert email + rules in dashboard |
+| **Alerts** | Recent notifications + per-server infra/log rules | Alert delivery preferences |
 | **Servers index** | Grid of overview cards | Servers list |
 | **Account** | Plan, session, dashboard links | Account settings |
+
+Deep-links from the dashboard server page: `/servers/{public_id}#rules`, `#watches`, `#setup`, `#log-alerts`.
 
 ## API surface used
 
@@ -127,6 +129,14 @@ Shared building blocks live under `src/components/`: `DashboardPanel`, `StatPane
 | GET | `/api/v1/monitoring/uptime/{id}` |
 | GET | `/api/v1/servers/{id}/metrics?range=1h\|6h\|24h\|7d\|30d` |
 | GET | `/api/v1/servers/{id}/runtime` | Docker, PM2, systemd watches, top processes |
+| GET/POST/PUT/DELETE | `/api/v1/servers/{id}/alert-rules` | Infra alert rules |
+| GET/POST/PUT/DELETE | `/api/v1/servers/{id}/systemd-watches` | systemd watches |
+| GET/POST/PUT/DELETE | `/api/v1/servers/{id}/log-alerts` | Log-pattern alerts |
+| POST | `/api/v1/servers/{id}/collect-metrics` | Collect metrics now |
+| GET/POST | `/api/v1/servers/{id}/monitoring/suggestions` · `…/apply` | Setup wizard |
+| GET | `/api/v1/servers/{id}/runtime/journal-logs` | systemd journal peek |
+| GET | `/api/v1/servers/{id}/runtime/{docker,pm2,journal}-logs/download` | Download log snapshot |
+| GET | `/api/v1/servers/{id}/runtime/{docker,pm2,journal}-logs/stream` | Live SSE stream (`deploy`/`admin`) |
 
 ## Demo steps
 

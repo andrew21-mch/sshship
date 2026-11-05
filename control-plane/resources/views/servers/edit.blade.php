@@ -109,7 +109,8 @@
                     <div>
                         <h2 class="text-xs font-semibold text-slate-200">Infra alert ignore list</h2>
                         <p class="mt-1 text-[11px] text-slate-500">
-                            Suppress Docker container and systemd failed-unit alerts for known noisy services (one name per line). Does not hide metrics — only infra health notifications.
+                            Suppress Docker container alerts for known noisy services (one name per line). Does not hide metrics.
+                            systemd alerts only fire for units you explicitly watch; the list below only hides units from watch suggestions.
                         </p>
                     </div>
                     <div class="space-y-1.5">
@@ -122,7 +123,7 @@
                         @enderror
                     </div>
                     <div class="space-y-1.5">
-                        <label class="block text-xs font-medium text-slate-300" for="infra_ignore_systemd">systemd units</label>
+                        <label class="block text-xs font-medium text-slate-300" for="infra_ignore_systemd">systemd units (watch suggestions)</label>
                         <textarea id="infra_ignore_systemd" name="infra_ignore_systemd" rows="4"
                                   placeholder="e.g. nginx.service&#10;or nginx (suffix added automatically)"
                                   class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder-slate-600 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition resize-none">{{ $systemdDefault }}</textarea>

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\OnCallController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\PushDeviceController;
 use App\Http\Controllers\Api\V1\ServerController;
+use App\Http\Controllers\Api\V1\ServerMonitoringConfigController;
 use App\Http\Controllers\Api\V1\StatusPageApiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -94,7 +95,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('servers/{server}/filesystems',            [MonitoringController::class, 'serverFilesystems']);
             Route::get('servers/{server}/runtime',                [MonitoringController::class, 'serverRuntime']);
             Route::get('servers/{server}/runtime/docker-logs',    [MonitoringController::class, 'dockerLogs']);
+            Route::get('servers/{server}/runtime/docker-logs/download', [MonitoringController::class, 'dockerLogsDownload']);
             Route::get('servers/{server}/runtime/pm2-logs',       [MonitoringController::class, 'pm2Logs']);
+            Route::get('servers/{server}/runtime/pm2-logs/download', [MonitoringController::class, 'pm2LogsDownload']);
+            Route::get('servers/{server}/runtime/journal-logs',   [MonitoringController::class, 'journalLogs']);
+            Route::get('servers/{server}/runtime/journal-logs/download', [MonitoringController::class, 'journalLogsDownload']);
+            Route::get('servers/{server}/alert-rules',            [ServerMonitoringConfigController::class, 'alertRulesIndex']);
+            Route::get('servers/{server}/systemd-watches',        [ServerMonitoringConfigController::class, 'systemdWatchesIndex']);
+            Route::get('servers/{server}/log-alerts',             [ServerMonitoringConfigController::class, 'logAlertsIndex']);
+            Route::post('servers/{server}/collect-metrics',       [ServerMonitoringConfigController::class, 'collectMetrics']);
             Route::get('observatory/dashboards',                     [ObservatoryDashboardController::class, 'index']);
             Route::post('observatory/dashboards',                    [ObservatoryDashboardController::class, 'store']);
             Route::put('observatory/dashboards/{dashboard}',         [ObservatoryDashboardController::class, 'update']);
@@ -112,6 +121,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('projects/{project}/artifact',    [ProjectArtifactController::class, 'store']);
             Route::post('projects/{project}/deployments', [DeploymentController::class, 'store']);
             Route::post('servers/{server}/runtime/docker-action', [MonitoringController::class, 'dockerAction']);
+            Route::get('servers/{server}/runtime/docker-logs/stream', [MonitoringController::class, 'dockerLogsStream']);
+            Route::get('servers/{server}/runtime/pm2-logs/stream', [MonitoringController::class, 'pm2LogsStream']);
+            Route::get('servers/{server}/runtime/journal-logs/stream', [MonitoringController::class, 'journalLogsStream']);
         });
 
         // ── Admin endpoints (require 'admin' / wildcard) ──
@@ -120,6 +132,17 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('servers', [ServerController::class, 'store']);
             Route::match(['put', 'patch'], 'servers/{server}', [ServerController::class, 'update']);
             Route::delete('servers/{server}', [ServerController::class, 'destroy']);
+            Route::post('servers/{server}/alert-rules', [ServerMonitoringConfigController::class, 'alertRulesStore']);
+            Route::put('servers/{server}/alert-rules/{rule}/toggle', [ServerMonitoringConfigController::class, 'alertRulesToggle']);
+            Route::delete('servers/{server}/alert-rules/{rule}', [ServerMonitoringConfigController::class, 'alertRulesDestroy']);
+            Route::post('servers/{server}/systemd-watches', [ServerMonitoringConfigController::class, 'systemdWatchesStore']);
+            Route::put('servers/{server}/systemd-watches/{watch}/toggle', [ServerMonitoringConfigController::class, 'systemdWatchesToggle']);
+            Route::delete('servers/{server}/systemd-watches/{watch}', [ServerMonitoringConfigController::class, 'systemdWatchesDestroy']);
+            Route::post('servers/{server}/log-alerts', [ServerMonitoringConfigController::class, 'logAlertsStore']);
+            Route::put('servers/{server}/log-alerts/{rule}/toggle', [ServerMonitoringConfigController::class, 'logAlertsToggle']);
+            Route::delete('servers/{server}/log-alerts/{rule}', [ServerMonitoringConfigController::class, 'logAlertsDestroy']);
+            Route::get('servers/{server}/monitoring/suggestions', [ServerMonitoringConfigController::class, 'suggestions']);
+            Route::post('servers/{server}/monitoring/apply', [ServerMonitoringConfigController::class, 'apply']);
             Route::post('monitoring/uptime', [MonitoringUptimeController::class, 'store']);
             Route::match(['put', 'patch'], 'monitoring/uptime/{check}', [MonitoringUptimeController::class, 'update']);
             Route::delete('monitoring/uptime/{check}', [MonitoringUptimeController::class, 'destroy']);

@@ -12,10 +12,12 @@ const ACCENT: Record<PanelAccent, string> = {
 };
 
 interface Props {
+  id?: string;
   title: string;
   subtitle?: string;
   accent?: PanelAccent;
-  menu?: ReactNode;
+  /** Pass `false` to hide the default ⋮ control. */
+  menu?: ReactNode | false;
   actions?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -23,6 +25,7 @@ interface Props {
 }
 
 export function DashboardPanel({
+  id,
   title,
   subtitle,
   accent = 'neutral',
@@ -34,7 +37,8 @@ export function DashboardPanel({
 }: Props) {
   return (
     <section
-      className={`dashboard-panel relative overflow-hidden rounded-lg border border-[#2a2d33] bg-[#111214]/90 ${className}`}
+      id={id}
+      className={`dashboard-panel relative overflow-hidden rounded-lg border border-[#2a2d33] bg-[#111214]/90 scroll-mt-24 ${className}`}
     >
       <div
         className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r ${ACCENT[accent]}`}
@@ -49,16 +53,18 @@ export function DashboardPanel({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {actions}
-          {menu ?? (
-            <button
-              type="button"
-              className="rounded px-1.5 py-0.5 text-sm leading-none text-slate-600 transition-colors hover:bg-[#1a1c20] hover:text-slate-400"
-              aria-label="Panel menu"
-              tabIndex={-1}
-            >
-              ⋮
-            </button>
-          )}
+          {menu === false
+            ? null
+            : (menu ?? (
+                <button
+                  type="button"
+                  className="rounded px-1.5 py-0.5 text-sm leading-none text-slate-600 transition-colors hover:bg-[#1a1c20] hover:text-slate-400"
+                  aria-label="Panel menu"
+                  tabIndex={-1}
+                >
+                  ⋮
+                </button>
+              ))}
         </div>
       </header>
       <div className={noPadding ? '' : 'px-3 py-3 sm:px-4 sm:py-4'}>{children}</div>

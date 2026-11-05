@@ -11,6 +11,7 @@ export interface MeResponse {
   plan: string;
   features: {
     metrics: boolean;
+    alerts?: boolean;
     api_tokens: boolean;
     docker_monitoring?: boolean;
     sso?: boolean;
@@ -579,8 +580,104 @@ export interface RuntimeLogsResponse {
   message?: string;
   docker?: boolean;
   pm2?: boolean;
+  journal?: boolean;
   container?: string;
   process?: string;
+  unit?: string;
+}
+
+export interface ServerAlertRule {
+  id: number;
+  kind: string;
+  metric: string;
+  operator: string;
+  threshold: number;
+  threshold_value?: number | null;
+  threshold_unit?: string | null;
+  cooldown_minutes: number;
+  window_minutes?: number | null;
+  breach_count?: number | null;
+  roc_minutes?: number | null;
+  roc_threshold?: number | null;
+  notify_recovery: boolean;
+  notify_email: boolean;
+  notify_slack: boolean;
+  notify_discord: boolean;
+  enabled: boolean;
+  label: string;
+  last_state?: string | null;
+  last_value?: number | null;
+  last_alerted_at?: string | null;
+  last_evaluated_at?: string | null;
+}
+
+export interface ServerSystemdWatchConfig {
+  id: number;
+  unit: string;
+  enabled: boolean;
+  is_down: boolean;
+  last_state?: string | null;
+  last_alerted_at?: string | null;
+}
+
+export interface LogAlertRule {
+  id: number;
+  source: 'docker' | 'systemd' | 'pm2' | string;
+  target: string;
+  pattern: string;
+  window_minutes: number;
+  threshold_count: number;
+  cooldown_minutes: number;
+  notify_email: boolean;
+  notify_slack: boolean;
+  notify_discord: boolean;
+  enabled: boolean;
+  last_alerted_at?: string | null;
+}
+
+export interface CollectMetricsResponse {
+  ok: boolean;
+  message?: string;
+  cpu?: number;
+  ram_pct?: number;
+  swap_pct?: number;
+  disk_pct?: number;
+  load?: string | null;
+  recorded_at?: string | null;
+}
+
+export interface MonitoringSuggestion {
+  id: string;
+  group: string;
+  title: string;
+  description: string;
+  recommended?: boolean;
+  already_configured?: boolean;
+  action?: string;
+  payload?: Record<string, unknown>;
+  needs_url?: boolean;
+  url_options?: { url: string; label: string }[];
+  status_page_options?: { id: number; name: string }[];
+}
+
+export interface MonitoringSuggestionsResponse {
+  ok: boolean;
+  message?: string;
+  upgrade_required?: boolean;
+  discovered?: {
+    docker?: { installed: boolean; items: unknown[] };
+    pm2?: { installed: boolean; items: unknown[] };
+    systemd?: { installed: boolean; items: unknown[] };
+  };
+  suggestions: MonitoringSuggestion[];
+  status?: Record<string, unknown>;
+}
+
+export interface MonitoringApplyResponse {
+  ok: boolean;
+  message?: string;
+  applied: { id: string; message: string }[];
+  skipped: { id: string; message: string }[];
 }
 
 export interface FilesystemMount {

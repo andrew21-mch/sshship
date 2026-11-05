@@ -340,7 +340,7 @@
                     ['Server metrics', 'CPU, RAM, disk, swap, and load, plus network RX/TX, disk read/write, and CPU iowait and steal.'],
                     ['Alerts', 'Threshold and windowed alert rules. Notifications can go in-app, by email, and to Slack or Discord.'],
                     ['Docker and systemd', 'Container and service lists, journals, and live streams on the server page. Pro and above.'],
-                    ['Infra notifications', 'Container and systemd failure digests are grouped per account email so they do not flood the inbox. Pro and above.'],
+                    ['Infra notifications', 'Docker and PM2 digests, plus alerts for systemd units you watch. Grouped per account email so they do not flood the inbox. Pro and above.'],
                 ] as [$label, $desc])
                 <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
                     <p class="m-0 text-sm text-slate-50">{{ $label }}</p>

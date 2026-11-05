@@ -11,12 +11,15 @@ use App\Models\ServerMetric;
 use App\Services\PlanLimits;
 use App\Services\DiskGrowthService;
 use App\Services\DockerContainerActionService;
+use App\Services\Executor\ExecutorClient;
 use App\Services\ServerMetricsTimeseries;
 use App\Services\ServerRuntimeInspect;
 use App\Support\LatestServerMetricQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MonitoringController extends Controller
 {
@@ -24,6 +27,7 @@ class MonitoringController extends Controller
         private readonly ServerMetricsTimeseries $timeseries,
         private readonly ServerRuntimeInspect $runtime,
         private readonly DockerContainerActionService $dockerActions,
+        private readonly ExecutorClient $executor,
         private readonly \App\Services\ServerService $serverService,
         private readonly \App\Services\ServerProviderDetector $providers,
     ) {}
@@ -450,7 +454,7 @@ class MonitoringController extends Controller
 
         $data = $request->validate([
             'container' => ['required', 'string', 'max:200'],
-            'lines' => ['nullable', 'integer', 'min:10', 'max:500'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:2000'],
             'since_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'filter' => ['nullable', 'string', 'max:200'],
         ]);
@@ -544,7 +548,7 @@ class MonitoringController extends Controller
 
         $data = $request->validate([
             'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
-            'lines' => ['nullable', 'integer', 'min:10', 'max:500'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:2000'],
             'filter' => ['nullable', 'string', 'max:200'],
         ]);
 
@@ -567,6 +571,258 @@ class MonitoringController extends Controller
             'pm2' => $result['installed'],
             'logs' => $result['logs'],
             'process' => $data['process'],
+        ]);
+    }
+
+    public function journalLogs(Request $request, Server $server): JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('docker_monitoring')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('docker_monitoring'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        if ($server->isLikelyUnreachable()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Server looks unreachable; log peek skipped.',
+            ], 422);
+        }
+
+        $data = $request->validate([
+            'unit' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:2000'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $result = $this->runtime->journalLogs(
+            $server,
+            $data['unit'],
+            (int) ($data['lines'] ?? 150),
+            (int) ($data['since_minutes'] ?? 0),
+            (string) ($data['filter'] ?? ''),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $result['message'] ?? 'Executor error',
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'journal' => $result['installed'],
+            'logs' => $result['logs'],
+            'unit' => $data['unit'],
+        ]);
+    }
+
+    public function dockerLogsDownload(Request $request, Server $server): StreamedResponse|JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+        if ($denied = $this->denyUnlessDockerMonitoring($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'container' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $result = $this->runtime->dockerLogs(
+            $server,
+            $data['container'],
+            (int) ($data['lines'] ?? 500),
+            (int) ($data['since_minutes'] ?? 0),
+            (string) ($data['filter'] ?? ''),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $result['message'] ?? 'Executor error'], 422);
+        }
+
+        $filename = $this->safeLogFilename('docker-'.$data['container'].'-logs.txt');
+
+        return response()->streamDownload(function () use ($result) {
+            echo (string) ($result['logs'] ?? '');
+        }, $filename, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    public function pm2LogsDownload(Request $request, Server $server): StreamedResponse|JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+        if ($denied = $this->denyUnlessDockerMonitoring($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $result = $this->runtime->pm2Logs(
+            $server,
+            $data['process'],
+            (int) ($data['lines'] ?? 500),
+            (string) ($data['filter'] ?? ''),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $result['message'] ?? 'Executor error'], 422);
+        }
+
+        $filename = $this->safeLogFilename('pm2-'.$data['process'].'-logs.txt');
+
+        return response()->streamDownload(function () use ($result) {
+            echo (string) ($result['logs'] ?? '');
+        }, $filename, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    public function journalLogsDownload(Request $request, Server $server): StreamedResponse|JsonResponse
+    {
+        $this->authorizeServerView($request, $server);
+        if ($denied = $this->denyUnlessDockerMonitoring($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'unit' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+            'since_minutes' => ['nullable', 'integer', 'min:1', 'max:10080'],
+            'filter' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $result = $this->runtime->journalLogs(
+            $server,
+            $data['unit'],
+            (int) ($data['lines'] ?? 500),
+            (int) ($data['since_minutes'] ?? 0),
+            (string) ($data['filter'] ?? ''),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json(['ok' => false, 'message' => $result['message'] ?? 'Executor error'], 422);
+        }
+
+        $filename = $this->safeLogFilename('journal-'.$data['unit'].'.txt');
+
+        return response()->streamDownload(function () use ($result) {
+            echo (string) ($result['logs'] ?? '');
+        }, $filename, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    public function dockerLogsStream(Request $request, Server $server): StreamedResponse|JsonResponse
+    {
+        $this->authorizeServerOperate($request, $server);
+        if ($denied = $this->denyUnlessDockerMonitoring($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'container' => ['required', 'string', 'max:200'],
+            'tail' => ['nullable', 'integer', 'min:10', 'max:5000'],
+        ]);
+
+        $url = rtrim($this->executor->baseUrl(), '/').'/stream/docker?container='
+            .urlencode($data['container']).'&tail='.((int) ($data['tail'] ?? 200));
+
+        return $this->proxyExecutorSse($url, $server->executorSshPayload());
+    }
+
+    public function pm2LogsStream(Request $request, Server $server): StreamedResponse|JsonResponse
+    {
+        $this->authorizeServerOperate($request, $server);
+        if ($denied = $this->denyUnlessDockerMonitoring($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'process' => ['required', 'string', 'max:200', 'regex:/^[a-zA-Z0-9._-]+$/'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:5000'],
+        ]);
+
+        $url = rtrim($this->executor->baseUrl(), '/').'/stream/pm2?process='
+            .urlencode($data['process']).'&lines='.((int) ($data['lines'] ?? 200));
+
+        return $this->proxyExecutorSse($url, $server->executorSshPayload());
+    }
+
+    public function journalLogsStream(Request $request, Server $server): StreamedResponse|JsonResponse
+    {
+        $this->authorizeServerOperate($request, $server);
+        if ($denied = $this->denyUnlessDockerMonitoring($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'unit' => ['required', 'string', 'max:200'],
+            'lines' => ['nullable', 'integer', 'min:10', 'max:2000'],
+        ]);
+
+        $url = rtrim($this->executor->baseUrl(), '/').'/stream/journal?unit='
+            .urlencode($data['unit']).'&lines='.((int) ($data['lines'] ?? 200));
+
+        return $this->proxyExecutorSse($url, $server->executorSshPayload());
+    }
+
+    private function denyUnlessDockerMonitoring(Request $request): ?JsonResponse
+    {
+        $limits = PlanLimits::for($request->user());
+        if ($limits->cannot('docker_monitoring')) {
+            return response()->json([
+                'error' => $limits->upgradeMessage('docker_monitoring'),
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        return null;
+    }
+
+    private function safeLogFilename(string $name): string
+    {
+        return preg_replace('/[^a-zA-Z0-9._-]+/', '_', $name) ?: 'logs.txt';
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function proxyExecutorSse(string $url, array $payload): StreamedResponse
+    {
+        $secret = $this->executor->secret();
+
+        return response()->stream(function () use ($url, $secret, $payload) {
+            @ini_set('output_buffering', 'off');
+            @ini_set('zlib.output_compression', '0');
+
+            $res = Http::withHeaders([
+                'Authorization' => 'Bearer '.$secret,
+                'Accept' => 'text/event-stream',
+                'Content-Type' => 'application/json',
+            ])->withOptions([
+                'stream' => true,
+                'read_timeout' => 0,
+            ])->post($url, $payload);
+
+            $body = $res->toPsrResponse()->getBody();
+            while (! $body->eof()) {
+                echo $body->read(8192);
+                @ob_flush();
+                @flush();
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
         ]);
     }
 

@@ -1,23 +1,43 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { fetchOverview, fetchServerAnnotations, fetchServerMetrics } from '../api/client';
+import {
+  collectServerMetrics,
+  fetchOverview,
+  fetchServerAnnotations,
+  fetchServerMetrics,
+} from '../api/client';
 import type { MetricRange } from '../api/types';
 import { AlertsPanel } from '../components/AlertsPanel';
 import { FilesystemPanel } from '../components/FilesystemPanel';
 import { LastUpdated } from '../components/LastUpdated';
+import { LogAlertRulesPanel } from '../components/LogAlertRulesPanel';
 import { MetricChart } from '../components/MetricChart';
 import { MiniSparkline } from '../components/MiniSparkline';
+import { MonitoringSetupWizard } from '../components/MonitoringSetupWizard';
 import { RefreshControl } from '../components/RefreshControl';
+import { ServerAlertRulesPanel } from '../components/ServerAlertRulesPanel';
 import { ServerRuntimePanels } from '../components/ServerRuntimePanels';
+import { ServerSystemdWatchesPanel } from '../components/ServerSystemdWatchesPanel';
 import { StatPanel } from '../components/StatPanel';
 import { StatRowSkeleton } from '../components/Skeleton';
 import { TimeRangeBar } from '../components/TimeRangeBar';
 import { VariablesBar } from '../components/VariablesBar';
+import { useAuth } from '../context/AuthContext';
 import { usePageToolbar } from '../context/ToolbarContext';
 import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
 import { downloadMetricsCsv } from '../lib/export';
 import { rememberLastServer } from '../lib/lastServer';
+
+const MONITOR_HASHES = new Set(['rules', 'watches', 'setup', 'log-alerts']);
+
+function scrollToMonitorHash(): void {
+  const hash = window.location.hash.replace(/^#/, '');
+  if (!MONITOR_HASHES.has(hash)) return;
+  requestAnimationFrame(() => {
+    document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
 
 const RANGES: MetricRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -48,9 +68,26 @@ export function ServerMetricsPage() {
   const initialRange = parseRange(searchParams.get('range')) ?? '1h';
   const [range, setRange] = useState<MetricRange>(initialRange);
   const { refreshMs, refreshSec, setRefreshSec } = useRefreshInterval();
+  const { features, session } = useAuth();
+  const queryClient = useQueryClient();
+  const [collectMsg, setCollectMsg] = useState<string | null>(null);
+
+  const canCollect =
+    Boolean(features?.metrics) &&
+    ((session?.abilities ?? []).includes('*') ||
+      (session?.abilities ?? []).includes('admin') ||
+      (session?.abilities ?? []).includes('read') ||
+      (session?.abilities ?? []).includes('deploy'));
 
   useEffect(() => {
     if (serverRef) rememberLastServer(serverRef);
+  }, [serverRef]);
+
+  useEffect(() => {
+    scrollToMonitorHash();
+    const onHash = () => scrollToMonitorHash();
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, [serverRef]);
 
   useEffect(() => {
@@ -63,6 +100,23 @@ export function ServerMetricsPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+
+  const collectMut = useMutation({
+    mutationFn: () => collectServerMetrics(serverRef),
+    onSuccess: async (res) => {
+      setCollectMsg(
+        res.ok
+          ? `Collected · CPU ${res.cpu ?? '—'}% · RAM ${res.ram_pct ?? '—'}% · Disk ${res.disk_pct ?? '—'}%`
+          : res.message || 'Collect failed',
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['metrics', serverRef] }),
+        queryClient.invalidateQueries({ queryKey: ['overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['filesystems', serverRef] }),
+      ]);
+    },
+    onError: (e) => setCollectMsg((e as Error).message || 'Collect failed'),
+  });
 
   const syncParams = useCallback(
     (nextRange: MetricRange, nextRefresh: RefreshChoice) => {
@@ -204,6 +258,19 @@ export function ServerMetricsPage() {
                 <RefreshControl value={refreshSec} onChange={onRefreshChange} />
               </div>
             ) : null}
+            {canCollect ? (
+              <button
+                type="button"
+                className="self-end rounded-lg border border-[#2a2d33] px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-50"
+                disabled={collectMut.isPending}
+                onClick={() => {
+                  setCollectMsg(null);
+                  collectMut.mutate();
+                }}
+              >
+                {collectMut.isPending ? 'Collecting…' : 'Collect metrics'}
+              </button>
+            ) : null}
             {pointCount ? (
               <button
                 type="button"
@@ -215,6 +282,9 @@ export function ServerMetricsPage() {
             ) : null}
           </div>
         </div>
+        {collectMsg ? (
+          <p className="m-0 mt-2 text-xs text-slate-400">{collectMsg}</p>
+        ) : null}
         <p className="m-0 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
           <span>{RANGE_HINT[range]}</span>
           {windowLabel ? (
@@ -293,7 +363,7 @@ export function ServerMetricsPage() {
             <button type="button" className="text-sky-400 hover:underline" onClick={() => onRangeChange('7d')}>
               7d
             </button>
-            , or collect metrics from the main dashboard.
+            , or use <span className="text-slate-400">Collect metrics</span> above.
           </p>
         </div>
       ) : null}
@@ -340,6 +410,23 @@ export function ServerMetricsPage() {
       </div>
 
       <ServerRuntimePanels serverRef={serverRef} refreshMs={liveRange ? refreshMs : false} />
+
+      <div className="space-y-4">
+        <div>
+          <h2 className="font-display m-0 text-sm font-semibold tracking-wide text-slate-200">
+            Monitoring config
+          </h2>
+          <p className="m-0 mt-0.5 text-xs text-slate-500">
+            Alert rules, systemd watches, log patterns, and setup suggestions
+          </p>
+        </div>
+        <MonitoringSetupWizard serverRef={serverRef} forceShow />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ServerAlertRulesPanel serverRef={serverRef} />
+          <ServerSystemdWatchesPanel serverRef={serverRef} />
+        </div>
+        <LogAlertRulesPanel serverRef={serverRef} />
+      </div>
     </div>
   );
 }

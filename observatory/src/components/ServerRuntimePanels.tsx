@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState, type ReactNode } from 'react';
-import { fetchDockerLogs, fetchPm2Logs, fetchServerRuntime, runDockerAction } from '../api/client';
+import { fetchServerRuntime, runDockerAction } from '../api/client';
 import type { ServerRuntimeResponse } from '../api/types';
 import { useAuth } from '../context/AuthContext';
 import { ConfirmActionModal } from './ConfirmActionModal';
 import { DashboardPanel } from './DashboardPanel';
-import { LogPeekModal } from './LogPeekModal';
+import { LogPeekModal, type LogPeekTarget } from './LogPeekModal';
 
 function statusTone(state: string | null | undefined): string {
   const s = (state ?? '').toLowerCase();
@@ -23,11 +23,6 @@ function TableShell({ children }: { children: ReactNode }) {
   return <div className="observatory-scroll overflow-x-auto">{children}</div>;
 }
 
-type PeekTarget =
-  | { kind: 'docker'; name: string }
-  | { kind: 'pm2'; name: string }
-  | null;
-
 type DockerAction = 'restart' | 'start' | 'stop' | 'rm';
 
 function actionButtonLabel(action: DockerAction): string {
@@ -41,6 +36,7 @@ function RuntimeTables({
   actionError,
   onPeekDocker,
   onPeekPm2,
+  onPeekJournal,
   onDockerAction,
 }: {
   data: ServerRuntimeResponse;
@@ -49,6 +45,7 @@ function RuntimeTables({
   actionError: string | null;
   onPeekDocker: (name: string) => void;
   onPeekPm2: (name: string) => void;
+  onPeekJournal: (unit: string) => void;
   onDockerAction: (action: DockerAction, name: string) => void;
 }) {
   const statsByName = new Map(
@@ -203,7 +200,7 @@ function RuntimeTables({
 
       <DashboardPanel title="systemd watches" subtitle={`${data.systemd_watches.length} watched`} accent="disk">
         {data.systemd_watches.length === 0 ? (
-          <Empty>No systemd watches configured — add them in the main dashboard</Empty>
+          <Empty>No systemd watches — configure them below under Monitoring config</Empty>
         ) : (
           <TableShell>
             <table className="w-full min-w-[320px] border-collapse text-left text-xs">
@@ -212,6 +209,7 @@ function RuntimeTables({
                   <th className="px-2 py-2 font-medium">Unit</th>
                   <th className="px-2 py-2 font-medium">State</th>
                   <th className="px-2 py-2 font-medium">Health</th>
+                  <th className="px-2 py-2 font-medium text-right">Logs</th>
                 </tr>
               </thead>
               <tbody>
@@ -224,6 +222,17 @@ function RuntimeTables({
                       <td className={`px-2 py-2 font-medium ${statusTone(state)}`}>{state ?? '—'}</td>
                       <td className={`px-2 py-2 font-medium ${ok ? 'text-emerald-400' : 'text-red-400'}`}>
                         {ok ? 'OK' : 'Down'}
+                      </td>
+                      <td className="px-2 py-2 text-right">
+                        {canPeek && w.unit ? (
+                          <button
+                            type="button"
+                            className="rounded px-1.5 py-0.5 text-[10px] font-medium text-sky-400/90 hover:bg-sky-500/10 hover:text-sky-300"
+                            onClick={() => onPeekJournal(w.unit)}
+                          >
+                            Journal
+                          </button>
+                        ) : null}
                       </td>
                     </tr>
                   );
@@ -292,7 +301,7 @@ type PendingDockerAction = { action: DockerAction; name: string };
 export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
   const { session, features } = useAuth();
   const queryClient = useQueryClient();
-  const [peek, setPeek] = useState<PeekTarget>(null);
+  const [peek, setPeek] = useState<LogPeekTarget | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingDockerAction | null>(null);
   const [actingKey, setActingKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -301,24 +310,15 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
   const canActDocker =
     Boolean(features?.docker_monitoring) &&
     (abilities.includes('*') || abilities.includes('deploy') || abilities.includes('admin'));
+  const canStream =
+    Boolean(features?.docker_monitoring) &&
+    (abilities.includes('*') || abilities.includes('deploy') || abilities.includes('admin'));
 
   const runtime = useQuery({
     queryKey: ['runtime', serverRef],
     queryFn: () => fetchServerRuntime(serverRef),
     enabled: Boolean(serverRef),
     refetchInterval: refreshMs,
-  });
-
-  const logsQuery = useQuery({
-    queryKey: ['runtime-logs', serverRef, peek?.kind, peek?.name],
-    queryFn: async () => {
-      if (!peek) throw new Error('No target');
-      if (peek.kind === 'docker') return fetchDockerLogs(serverRef, peek.name);
-      return fetchPm2Logs(serverRef, peek.name);
-    },
-    enabled: Boolean(peek && serverRef),
-    staleTime: 10_000,
-    retry: false,
   });
 
   const actionMutation = useMutation({
@@ -371,7 +371,9 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
       ? `Docker · ${peek.name}`
       : peek?.kind === 'pm2'
         ? `PM2 · ${peek.name}`
-        : 'Logs';
+        : peek?.kind === 'journal'
+          ? `journal · ${peek.name}`
+          : 'Logs';
 
   return (
     <div className="space-y-3">
@@ -395,15 +397,16 @@ export function ServerRuntimePanels({ serverRef, refreshMs }: Props) {
         actionError={actionError}
         onPeekDocker={(name) => setPeek({ kind: 'docker', name })}
         onPeekPm2={(name) => setPeek({ kind: 'pm2', name })}
+        onPeekJournal={(unit) => setPeek({ kind: 'journal', name: unit })}
         onDockerAction={onDockerAction}
       />
 
       <LogPeekModal
         open={peek != null}
         title={peekTitle}
-        logs={logsQuery.data?.logs ?? null}
-        loading={logsQuery.isFetching}
-        error={logsQuery.error ? (logsQuery.error as Error).message : null}
+        serverRef={serverRef}
+        target={peek}
+        canStream={canStream}
         onClose={closePeek}
       />
 

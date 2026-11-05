@@ -222,6 +222,7 @@ class AuthController extends Controller
             'plan' => $limits->planLabel(),
             'features' => [
                 'metrics' => $limits->can('metrics'),
+                'alerts' => $limits->can('alerts'),
                 'api_tokens' => $limits->can('api_tokens'),
                 'docker_monitoring' => $limits->can('docker_monitoring'),
                 'sso' => $canManageSso,
