@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { OverviewServer } from '../api/types';
-import { usageColor } from '../lib/colors';
+import { asMetricNumber, formatPct, usageColor } from '../lib/colors';
 import { MiniSparkline } from './MiniSparkline';
 
 interface Props {
@@ -10,7 +10,11 @@ interface Props {
 
 function healthOf(server: OverviewServer): { label: string; className: string } {
   if (!server.latest) return { label: 'Quiet', className: 'status-pill-muted' };
-  const m = Math.max(server.latest.cpu, server.latest.ram_pct, server.latest.disk_pct);
+  const m = Math.max(
+    asMetricNumber(server.latest.cpu) ?? 0,
+    asMetricNumber(server.latest.ram_pct) ?? 0,
+    asMetricNumber(server.latest.disk_pct) ?? 0,
+  );
   if (m >= 85) return { label: 'Critical', className: 'status-pill-crit' };
   if (m >= 60) return { label: 'Elevated', className: 'status-pill-warn' };
   return { label: 'Healthy', className: 'status-pill-ok' };
@@ -59,11 +63,13 @@ export function ServerOverviewCard({ server, index = 0 }: Props) {
                 ['RAM', latest.ram_pct],
                 ['Disk', latest.disk_pct],
               ] as const
-            ).map(([label, value]) => (
+            ).map(([label, raw]) => {
+              const value = asMetricNumber(raw) ?? 0;
+              return (
               <div key={label} className="rounded-lg border border-[#2a2d33]/80 bg-[#0b0c0e]/70 px-2 py-2 text-center">
                 <div className="text-[10px] uppercase tracking-wide text-slate-600">{label}</div>
                 <div className="font-mono mt-0.5 text-lg font-semibold tabular-nums" style={{ color: usageColor(value) }}>
-                  {value.toFixed(0)}
+                  {formatPct(value)}
                   <span className="text-[11px] text-slate-600">%</span>
                 </div>
                 <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#1a1c20]">
@@ -73,7 +79,8 @@ export function ServerOverviewCard({ server, index = 0 }: Props) {
                   />
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <p className="m-0 text-sm text-slate-500">No metrics yet — ensure the scheduler is collecting.</p>

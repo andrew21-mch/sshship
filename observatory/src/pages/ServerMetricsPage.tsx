@@ -29,7 +29,7 @@ import { usePageToolbar } from '../context/ToolbarContext';
 import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
 import { downloadMetricsCsv } from '../lib/export';
 import { rememberLastServer } from '../lib/lastServer';
-import { usageColor } from '../lib/colors';
+import { asMetricNumber, formatPct, usageColor } from '../lib/colors';
 
 const MONITOR_HASHES = new Set([
   'stats',
@@ -234,10 +234,14 @@ export function ServerMetricsPage() {
       ? `${new Date(metrics.data.from).toLocaleString()} → ${new Date(metrics.data.to).toLocaleString()}`
       : null;
 
+  const latestCpu = asMetricNumber(latest?.cpu);
+  const latestRam = asMetricNumber(latest?.ram_pct);
+  const latestDisk = asMetricNumber(latest?.disk_pct);
+  const peak = Math.max(latestCpu ?? 0, latestRam ?? 0, latestDisk ?? 0);
   const healthTone = latest
-    ? Math.max(latest.cpu, latest.ram_pct, latest.disk_pct) >= 85
+    ? peak >= 85
       ? 'Critical'
-      : Math.max(latest.cpu, latest.ram_pct, latest.disk_pct) >= 60
+      : peak >= 60
         ? 'Elevated'
         : 'Healthy'
     : 'Quiet';
@@ -284,11 +288,11 @@ export function ServerMetricsPage() {
             </span>
             {latest ? (
               <div className="flex gap-2 font-mono text-[11px] tabular-nums text-slate-400">
-                <span style={{ color: usageColor(latest.cpu) }}>CPU {latest.cpu.toFixed(0)}%</span>
+                <span style={{ color: usageColor(latestCpu) }}>CPU {formatPct(latestCpu)}%</span>
                 <span className="text-slate-700">·</span>
-                <span style={{ color: usageColor(latest.ram_pct) }}>RAM {latest.ram_pct.toFixed(0)}%</span>
+                <span style={{ color: usageColor(latestRam) }}>RAM {formatPct(latestRam)}%</span>
                 <span className="text-slate-700">·</span>
-                <span style={{ color: usageColor(latest.disk_pct) }}>Disk {latest.disk_pct.toFixed(0)}%</span>
+                <span style={{ color: usageColor(latestDisk) }}>Disk {formatPct(latestDisk)}%</span>
               </div>
             ) : null}
           </div>

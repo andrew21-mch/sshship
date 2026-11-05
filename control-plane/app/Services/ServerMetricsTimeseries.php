@@ -164,19 +164,31 @@ final class ServerMetricsTimeseries
     {
         return [
             'ts' => $r->period_start?->toIso8601String(),
-            'cpu' => $r->cpu_avg,
-            'cpu_max' => $r->cpu_max,
-            'ram_pct' => $r->ram_avg,
-            'swap_pct' => $r->swap_avg,
-            'disk_pct' => $r->disk_avg,
-            'inode_pct' => $r->inode_avg,
-            'net_rx_kbps' => $r->net_rx_avg,
-            'net_tx_kbps' => $r->net_tx_avg,
-            'disk_read_kbps' => $r->disk_read_avg,
-            'disk_write_kbps' => $r->disk_write_avg,
-            'cpu_iowait' => $r->iowait_avg,
-            'cpu_steal' => $r->steal_avg,
+            'cpu' => $this->num($r->cpu_avg),
+            'cpu_max' => $this->num($r->cpu_max),
+            'ram_pct' => $this->num($r->ram_avg),
+            'swap_pct' => $this->num($r->swap_avg),
+            'disk_pct' => $this->num($r->disk_avg),
+            'inode_pct' => $this->num($r->inode_avg),
+            'net_rx_kbps' => $this->num($r->net_rx_avg),
+            'net_tx_kbps' => $this->num($r->net_tx_avg),
+            'disk_read_kbps' => $this->num($r->disk_read_avg),
+            'disk_write_kbps' => $this->num($r->disk_write_avg),
+            'cpu_iowait' => $this->num($r->iowait_avg),
+            'cpu_steal' => $this->num($r->steal_avg),
             'samples' => $r->samples,
         ];
+    }
+
+    private function num(mixed $value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (! is_numeric($value)) {
+            return null;
+        }
+
+        return round((float) $value, 1);
     }
 }
