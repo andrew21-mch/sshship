@@ -2,6 +2,8 @@
 
 namespace App\Services\Executor;
 
+use App\Models\Server;
+
 use App\DataTransferObjects\DeployPayload;
 use App\DataTransferObjects\MigratePayload;
 use App\Services\Settings\SettingsStore;
@@ -198,7 +200,21 @@ class ExecutorClient
             return ['ok' => false, 'output' => '', 'message' => 'Executor HTTP '.$response->status()];
         }
 
-        return $response->json() ?? ['ok' => false, 'output' => '', 'message' => 'Invalid response'];
+        $json = $response->json() ?? ['ok' => false, 'output' => '', 'message' => 'Invalid response'];
+
+        // First successful exec against an unpinned server: pin its host key (TOFU).
+        if (($json['ok'] ?? false) === true && ! empty($json['host_key']) && empty($sshParams['ssh_known_hosts'])) {
+            Server::query()
+                ->where('host', $sshParams['host'] ?? '')
+                ->where('port', (int) ($sshParams['port'] ?? 22))
+                ->where('ssh_user', $sshParams['ssh_user'] ?? '')
+                ->whereNull('ssh_known_hosts')
+                ->get()
+                ->each(fn (Server $s) => $s->pinObservedHostKey($json['host_key']));
+        }
+        unset($json['host_key']);
+
+        return $json;
     }
 
     /**

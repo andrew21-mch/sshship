@@ -74,6 +74,28 @@ class SystemStatusController extends Controller
                 : 'Optional — set STRIPE_SECRET for paid checkout',
         ];
 
+        foreach (app(\App\Services\Billing\Gateways\GatewayRegistry::class)->all() as $code => $gw) {
+            if ($code === 'stripe') {
+                continue;
+            }
+            $extra = $code === 'tranzak' && $gw->isConfigured() && (string) config('stackpilot.billing.tranzak_webhook_auth_key') === ''
+                ? ' — TRANZAK_WEBHOOK_AUTH_KEY missing: webhooks are rejected, payments confirm via 5-min reconcile only'
+                : '';
+            $checks['gateway_'.$code] = [
+                'ok'     => $gw->isConfigured() && $extra === '',
+                'label'  => ucfirst($code).' (payments)',
+                'detail' => $gw->isConfigured()
+                    ? 'Configured for '.implode(', ', $gw->countries()).$extra
+                    : 'Optional — add keys in .env to offer it at checkout',
+            ];
+        }
+        $fxAge = \App\Models\FxRate::query()->where('base', 'USD')->max('fetched_at');
+        $checks['fx'] = [
+            'ok'     => $fxAge !== null && \Illuminate\Support\Carbon::parse($fxAge)->gt(now()->subHours((int) config('stackpilot.billing.fx_max_age_hours', 72))),
+            'label'  => 'FX rates',
+            'detail' => $fxAge ? 'Last refreshed '.\Illuminate\Support\Carbon::parse($fxAge)->diffForHumans() : 'Never fetched — run php artisan billing:fx-refresh',
+        ];
+
         $kms = KmsEnvelopeCipher::healthCheck();
         $checks['kms'] = [
             'ok'     => $kms['ok'],

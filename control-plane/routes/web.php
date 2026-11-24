@@ -479,8 +479,12 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
 // ── Stripe webhook (no auth — verified by signature) ─────────────────────────
 Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handleWebhook']);
 
-// ── Tranzak webhook (authKey validated when configured) ──────────────────────
-Route::post('/webhooks/tranzak', [\App\Http\Controllers\TranzakWebhookController::class, 'handle']);
+// ── Local payment webhooks (CSRF-exempt; status is always re-fetched from the provider API) ──
+Route::middleware('throttle:120,1')->group(function () {
+    Route::post('/webhooks/tranzak', [\App\Http\Controllers\PaymentWebhookController::class, 'tranzak'])->name('webhooks.tranzak');
+    Route::post('/webhooks/pawapay', [\App\Http\Controllers\PaymentWebhookController::class, 'pawapay'])->name('webhooks.pawapay');
+    Route::post('/webhooks/dlocal', [\App\Http\Controllers\PaymentWebhookController::class, 'dlocal'])->name('webhooks.dlocal');
+});
 
 // ── Admin panel ───────────────────────────────────────────────────────────────
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {

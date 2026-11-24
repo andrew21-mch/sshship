@@ -262,8 +262,12 @@ function syncCheckoutPaymentMethod() {
     const phoneWrap = checkout.querySelector('[data-mobile-wallet-fields]');
     if (!phoneWrap) return;
 
-    const method = checkout.querySelector('input[name="payment_method"]:checked')?.value || 'momo';
-    phoneWrap.style.display = method === 'momo' ? '' : 'none';
+    const selected = checkout.querySelector('input[name="gateway"]:checked');
+    const acceptsPhone = selected?.dataset.acceptsPhone === '1';
+    const needsPhone = selected?.dataset.needsPhone === '1';
+    phoneWrap.style.display = acceptsPhone ? '' : 'none';
+    const input = phoneWrap.querySelector('input');
+    if (input) input.required = needsPhone;
 }
 
 function syncUptimeTypeFields() {
@@ -402,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (target.matches('input[name="payment_method"]')) {
+        if (target.matches('input[name="gateway"]')) {
             syncCheckoutPaymentMethod();
             return;
         }

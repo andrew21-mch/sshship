@@ -54,7 +54,7 @@ class UptimeAlertNotifyTest extends TestCase
 
         Mail::assertSent(SimpleAlertMail::class, function (SimpleAlertMail $mail) use ($user): bool {
             return $mail->hasTo($user->email)
-                && str_contains($mail->subjectLine, 'Down: API health');
+                && str_contains($mail->subjectLine, 'API health is down');
         });
     }
 

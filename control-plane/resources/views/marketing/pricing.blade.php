@@ -301,16 +301,16 @@
                      'Yes. sshship connects to VPS servers you already own or rent (Hetzner €3/mo, DigitalOcean, Vultr, Contabo, etc.) via SSH. We are the deployment tool, not the hosting provider.'],
                     ['What is the Free plan actually limited to?',
                      '1 server, 3 projects, 50 deployments per month. Enough to deploy a personal project or run a demo. Core features like Git deploys, SSL, and NGINX are fully included.'],
-                    ['How does local / purchasing-power pricing work?',
-                     'At checkout, pricing is automatically adjusted based on your billing address, not your IP address. This means using a VPN has no effect on what you actually pay: the price is always tied to where your payment method is registered. We accept cards, Paystack, Flutterwave, and mobile money, so no international card is required.'],
-                    ['I am using a VPN. Will I see the wrong price?',
-                     'Possibly. The price preview on this page uses your IP to make an educated guess, but the final price at checkout is always determined by your billing address and payment method. So even if this page shows a USD price, you will see your local price when you actually check out.'],
+                    ['Can I pay in my local currency?',
+                     'Yes, in most African markets. At checkout you choose the country you are paying from and see a fixed price in your currency (for example 3,000 FCFA a month for Starter in Cameroon and francophone West Africa). Depending on your country you can pay with Mobile Money (MTN, Orange, Airtel, M-Pesa, Wave and others), local cards or bank, or an international card. No international card is required where Mobile Money is available.'],
+                    ['Why does this page show USD?',
+                     'USD is the reference price. Your exact local price and the payment methods available to you are shown at checkout once you pick your country.'],
                     ['Is sshship hosted?',
                      'Yes. We run the app and execution layer. You add your own VPS over SSH. We never replace your hosting provider.'],
                     ['What happens when I exceed the Free plan limits?',
                      'You will be notified and given the option to upgrade. We do not delete your data or cut off in-progress deployments.'],
-                    ['What happens if I cancel?',
-                     'You drop to the Free plan limits immediately. Your data is kept for 30 days on the paid tier before being reduced to Free plan constraints.'],
+                    ['Is it a subscription? What if I stop paying?',
+                     'Plans are prepaid for a month or a year, so there is nothing to cancel and no surprise charges. When your paid period ends, your workspace moves to Free plan limits. Nothing is deleted, and you can renew any time to unlock everything again.'],
                 ] as [$q, $a])
                 <details class="group cursor-pointer border-b border-slate-800 py-4">
                     <summary class="flex items-center justify-between text-sm font-medium text-slate-200 list-none select-none">

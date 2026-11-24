@@ -17,6 +17,7 @@ use App\Support\Openclaw;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -24,8 +25,32 @@ class ExecuteDeploymentJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries   = 1;
     public int $timeout = 3660;
+
+    /**
+     * Two deploys to the same project + server never run at once; the second waits its turn.
+     * Released attempts are bounded by retryUntil() rather than $tries.
+     *
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        $deployment = Deployment::query()->find($this->deploymentId);
+        if (! $deployment) {
+            return [];
+        }
+
+        return [
+            (new WithoutOverlapping('deploy:'.$deployment->project_id.':'.($deployment->server_id ?? 0)))
+                ->releaseAfter(15)
+                ->expireAfter($this->timeout + 60),
+        ];
+    }
+
+    public function retryUntil(): \DateTimeInterface
+    {
+        return now()->addHours(3);
+    }
 
     public function __construct(
         public int $deploymentId,
@@ -39,6 +64,21 @@ class ExecuteDeploymentJob implements ShouldQueue
         OpenclawClient $openclaw,
         ServerNginxDiscoveryService $nginxDiscovery,
     ): void {
+        // Atomic claim: only the worker that flips queued → running proceeds. A redelivered copy of this
+        // job (queue retry_after is shorter than a long deploy) or a duplicate dispatch exits here.
+        $claimed = Deployment::query()
+            ->whereKey($this->deploymentId)
+            ->where('status', Deployment::STATUS_QUEUED)
+            ->update([
+                'status'        => Deployment::STATUS_RUNNING,
+                'started_at'    => now(),
+                'log'           => null,
+                'error_message' => null,
+            ]);
+        if ($claimed === 0) {
+            return;
+        }
+
         $deployment = Deployment::query()->with('project')->find($this->deploymentId);
         if (! $deployment) {
             return;
@@ -64,13 +104,6 @@ class ExecuteDeploymentJob implements ShouldQueue
             }
             $limits->incrementDeployCount();
         }
-
-        $deployment->update([
-            'status'        => Deployment::STATUS_RUNNING,
-            'started_at'    => now(),
-            'log'           => null,
-            'error_message' => null,
-        ]);
 
         AuditLog::record('deploy.started', $deployment, [
             'project' => $deployment->project?->name,

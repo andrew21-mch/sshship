@@ -89,12 +89,12 @@ class OnCallAlertRoutingTest extends TestCase
         $this->assertTrue(
             InAppNotification::query()
                 ->where('user_id', $backup->id)
-                ->where('title', 'Escalation: Down: API')
+                ->where('title', 'No one acknowledged: Down: API')
                 ->exists()
         );
         Mail::assertSent(SimpleAlertMail::class, function (SimpleAlertMail $mail) use ($backup) {
             return $mail->hasTo($backup->alertEmail() ?? $backup->email)
-                && str_contains($mail->subjectLine, 'Escalation');
+                && str_contains($mail->subjectLine, 'No one acknowledged');
         });
     }
 

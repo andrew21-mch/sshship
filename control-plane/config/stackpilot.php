@@ -54,6 +54,12 @@ return [
             'password/*',
             'two-factor/*',
             'stripe/*',
+            'webhooks/*',
+            'api/v1/webhooks/*',
+            'api/v1/heartbeat/*',
+            'api/v1/login',
+            'api/v1/login/*',
+            'api/v1/auth/*',
             'api/internal/*',
             'status/*',
         ],
@@ -177,15 +183,56 @@ return [
         | Tranzak (Cameroon MTN/Orange Mobile Money)
         | Base plan pricing is stored in USD in the database; Tranzak collections are typically in XAF.
         */
-        'tranzak_base_url' => env('TRANZAK_BASE_URL', 'https://docs.developer.tranzak.me'), // placeholder; override in env
+        'tranzak_base_url' => env('TRANZAK_BASE_URL', 'https://dsapi.tranzak.me'),
         'tranzak_app_id'   => env('TRANZAK_APP_ID', ''),
         'tranzak_api_key'  => env('TRANZAK_API_KEY', ''),
+        // Required: webhooks are rejected when this is empty.
         'tranzak_webhook_auth_key' => env('TRANZAK_WEBHOOK_AUTH_KEY', ''),
 
-        // FX provider for USD→(EUR,GBP) display conversion.
-        // Provide a URL template that returns JSON with rates keyed by currency code.
-        // Default is open.er-api.com which is simple and unauthenticated.
+        /*
+        | pawaPay — Mobile Money across ~20 African countries (MTN, Orange, Airtel, M-Pesa, Wave…).
+        | Hidden at checkout until PAWAPAY_API_TOKEN is set.
+        | Dashboard → callback URL for deposits: https://<your-domain>/webhooks/pawapay
+        */
+        'pawapay_base_url'  => env('PAWAPAY_BASE_URL', 'https://api.sandbox.pawapay.io'), // live: https://api.pawapay.io
+        'pawapay_api_token' => env('PAWAPAY_API_TOKEN', ''),
+        // Comma list; empty = every country in pawapay_default_countries.
+        'pawapay_countries' => array_values(array_filter(array_map('trim', explode(',', (string) env('PAWAPAY_COUNTRIES', ''))))),
+        'pawapay_default_countries' => ['CM', 'CI', 'SN', 'BJ', 'BF', 'GA', 'CG', 'CD', 'GH', 'NG', 'SL', 'KE', 'UG', 'TZ', 'RW', 'ZM', 'MW', 'MZ', 'ET'],
+
+        /*
+        | dLocal — local cards, bank transfer and wallets via hosted redirect checkout.
+        | Hidden at checkout until DLOCAL_LOGIN, DLOCAL_TRANS_KEY and DLOCAL_SECRET_KEY are set.
+        */
+        'dlocal_base_url'   => env('DLOCAL_BASE_URL', 'https://sandbox.dlocal.com'), // live: https://api.dlocal.com
+        'dlocal_login'      => env('DLOCAL_LOGIN', ''),
+        'dlocal_trans_key'  => env('DLOCAL_TRANS_KEY', ''),
+        'dlocal_secret_key' => env('DLOCAL_SECRET_KEY', ''),
+        'dlocal_countries'  => array_values(array_filter(array_map('trim', explode(',', (string) env('DLOCAL_COUNTRIES', ''))))),
+        'dlocal_default_countries' => ['NG', 'KE', 'GH', 'ZA', 'EG', 'MA', 'CM', 'CI', 'SN', 'UG', 'TZ', 'RW', 'ZM', 'TN', 'BJ', 'BF'],
+
+        // FX provider (USD base). open.er-api.com returns every currency we need, unauthenticated.
         'fx_usd_url' => env('FX_USD_URL', 'https://open.er-api.com/v6/latest/USD'),
+        // Local charges are refused when the stored rate is older than this (fixed prices still work).
+        'fx_max_age_hours' => (int) env('FX_MAX_AGE_HOURS', 72),
+
+        /*
+        | Fixed local prices (major units). These win over FX so customers see a stable number.
+        | Anything not listed falls back to USD × FX, rounded to a clean step.
+        | Defaults ≈ USD price list ($5/$12/$24, yearly $48/$108/$228) at ~565 XAF per USD.
+        */
+        'local_prices' => [
+            'XAF' => [
+                'starter'  => ['monthly' => 3000,  'yearly' => 27000],
+                'pro'      => ['monthly' => 7000,  'yearly' => 60000],
+                'business' => ['monthly' => 14000, 'yearly' => 130000],
+            ],
+            'XOF' => [
+                'starter'  => ['monthly' => 3000,  'yearly' => 27000],
+                'pro'      => ['monthly' => 7000,  'yearly' => 60000],
+                'business' => ['monthly' => 14000, 'yearly' => 130000],
+            ],
+        ],
     ],
 
 ];

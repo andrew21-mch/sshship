@@ -76,7 +76,7 @@ class SystemdWatchTest extends TestCase
 
         Mail::assertSent(SimpleAlertMail::class, function (SimpleAlertMail $mail) {
             return str_contains($mail->subjectLine, 'nginx.service')
-                && str_contains($mail->subjectLine, 'not active');
+                && str_contains($mail->subjectLine, 'stopped');
         });
         Mail::assertSent(SimpleAlertMail::class, 1);
 
@@ -95,7 +95,7 @@ class SystemdWatchTest extends TestCase
 
         Mail::assertSent(SimpleAlertMail::class, 2);
         Mail::assertSent(SimpleAlertMail::class, function (SimpleAlertMail $mail) {
-            return str_contains($mail->subjectLine, 'Recovered')
+            return str_contains($mail->subjectLine, 'running again')
                 && str_contains($mail->subjectLine, 'nginx.service');
         });
 

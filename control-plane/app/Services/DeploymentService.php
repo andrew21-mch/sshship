@@ -17,7 +17,8 @@ class DeploymentService
 {
     public function queueDeploy(User $user, Project $project, string $trigger = 'dashboard', bool $createDeployPathIfMissing = true): Deployment
     {
-        if ($project->user_id !== $user->id) {
+        // Workspace developers/admins may deploy, not only the project creator.
+        if (! TeamAccess::for($user)->canDeployProject($project)) {
             throw new RuntimeException('Forbidden.');
         }
 
@@ -26,7 +27,7 @@ class DeploymentService
 
     public function queueRollback(User $user, Project $project, Deployment $target): Deployment
     {
-        if ($project->user_id !== $user->id) {
+        if (! TeamAccess::for($user)->canDeployProject($project)) {
             throw new RuntimeException('Forbidden.');
         }
         if ($target->project_id !== $project->id) {

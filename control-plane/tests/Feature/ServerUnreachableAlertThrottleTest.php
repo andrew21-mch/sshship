@@ -61,16 +61,12 @@ class ServerUnreachableAlertThrottleTest extends TestCase
         Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
         Mail::assertSent(SimpleAlertMail::class, 1);
 
-        // Still inside 6h cooldown
-        $server->forceFill([
-            'unreachable_notified_at' => now()->subMinutes(61),
-        ])->save();
+        // Still inside 6h cooldown. Move the real clock: alert grouping also holds repeats for 30 min.
+        $this->travel(61)->minutes();
         Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
         Mail::assertSent(SimpleAlertMail::class, 1);
 
-        $server->forceFill([
-            'unreachable_notified_at' => now()->subMinutes(361),
-        ])->save();
+        $this->travel(300)->minutes(); // 361 min after the first alert
 
         Artisan::call('servers:collect-metrics', ['--server' => $server->id]);
         Mail::assertSent(SimpleAlertMail::class, 2);

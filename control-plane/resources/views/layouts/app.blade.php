@@ -42,6 +42,7 @@
 
     @include('partials.theme-boot')
     @vite('resources/js/app.js')
+    @stack('head')
 </head>
 <body class="h-full bg-slate-950 text-slate-50 antialiased">
 @include('partials.stackpilot-toast')
