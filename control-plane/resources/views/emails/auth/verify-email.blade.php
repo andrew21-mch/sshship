@@ -9,16 +9,16 @@
 
 @section('intro')
     <div>
-        Please confirm your email address to finish setting up your sshship account.
+        {{ __('Please confirm your email address to finish setting up your sshship account.') }}
     </div>
 @endsection
 
 @section('cta')
     <div style="margin-top:16px;">
-        <a class="btn" href="{{ $verifyUrl }}">Verify email</a>
+        <a class="btn" href="{{ $verifyUrl }}">{{ __('Verify email') }}</a>
     </div>
     <div class="tiny muted" style="margin-top:12px;">
-        If the button doesn’t work, copy this link into your browser:
+        {{ __('If the button doesn’t work, copy this link into your browser:') }}
         <div style="margin-top:6px; word-break: break-all;"><a href="{{ $verifyUrl }}">{{ $verifyUrl }}</a></div>
     </div>
 @endsection

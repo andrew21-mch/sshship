@@ -3,21 +3,21 @@
 @section('description', 'Overview of your sshship servers, projects, and recent deployments.')
 
 @section('breadcrumb')
-    <span class="text-slate-400 text-sm">Dashboard</span>
+    <span class="text-slate-400 text-sm">{{ __('Dashboard') }}</span>
 @endsection
 
 @section('topbar-actions')
     @if (($servers->count() ?? 0) === 0)
         <a href="{{ route('servers.create') }}" class="btn-primary-sm">
-            Add server
+            {{ __('Add server') }}
         </a>
     @elseif (($projects->count() ?? 0) === 0)
         <a href="{{ route('projects.create') }}" class="btn-primary-sm">
-            Create project
+            {{ __('Create project') }}
         </a>
     @else
         <a href="{{ route('projects.create') }}" class="btn-primary-sm">
-            New project
+            {{ __('New project') }}
         </a>
     @endif
 @endsection
@@ -31,7 +31,7 @@
             Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening') }},
             {{ explode(' ', auth()->user()->name)[0] }}
         </h1>
-        <p class="mt-1 text-sm text-slate-400">Your servers, projects, and recent deploys in one place.</p>
+        <p class="mt-1 text-sm text-slate-400">{{ __('Your servers, projects, and recent deploys in one place.') }}</p>
     </div>
 
     @include('partials.onboarding-checklist')
@@ -66,8 +66,8 @@
         {{-- Recent deployments --}}
         <div class="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden flex flex-col">
             <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
-                <h2 class="text-sm font-semibold text-slate-200">Recent deployments</h2>
-                <a href="{{ route('deployments.index') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">View all →</a>
+                <h2 class="text-sm font-semibold text-slate-200">{{ __('Recent deployments') }}</h2>
+                <a href="{{ route('deployments.index') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">{{ __('View all →') }}</a>
             </div>
             @if ($recentDeployments->isEmpty())
                 <div class="flex-1 flex flex-col items-center justify-center py-12 text-center px-5">
@@ -76,9 +76,9 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
                         </svg>
                     </div>
-                    <p class="text-sm text-slate-300">No deployments yet</p>
-                    <p class="mt-1 text-xs text-slate-500 max-w-[16rem]">Create a project and ship your first build to see runs here.</p>
-                    <a href="{{ route('projects.create') }}" class="mt-3 inline-flex btn-primary-sm">Create a project</a>
+                    <p class="text-sm text-slate-300">{{ __('No deployments yet') }}</p>
+                    <p class="mt-1 text-xs text-slate-500 max-w-[16rem]">{{ __('Create a project and ship your first build to see runs here.') }}</p>
+                    <a href="{{ route('projects.create') }}" class="mt-3 inline-flex btn-primary-sm">{{ __('Create a project') }}</a>
                 </div>
             @else
                 <div class="overflow-x-auto flex-1">
@@ -86,11 +86,11 @@
                         <thead>
                             <tr class="border-b border-slate-800 text-[11px] text-slate-500 uppercase tracking-wider">
                                 <th class="px-5 py-3 text-left">#</th>
-                                <th class="px-5 py-3 text-left">Project</th>
-                                <th class="px-5 py-3 text-left">Status</th>
-                                <th class="px-5 py-3 text-left">Commit</th>
-                                <th class="px-5 py-3 text-left">When</th>
-                                <th class="px-5 py-3 text-left">Duration</th>
+                                <th class="px-5 py-3 text-left">{{ __('Project') }}</th>
+                                <th class="px-5 py-3 text-left">{{ __('Status') }}</th>
+                                <th class="px-5 py-3 text-left">{{ __('Commit') }}</th>
+                                <th class="px-5 py-3 text-left">{{ __('When') }}</th>
+                                <th class="px-5 py-3 text-left">{{ __('Duration') }}</th>
                                 <th class="px-5 py-3"></th>
                             </tr>
                         </thead>
@@ -128,7 +128,7 @@
                                     <td class="px-5 py-2.5 text-xs text-slate-400">{{ $d->duration() ?? '—' }}</td>
                                     <td class="px-5 py-2.5 text-right">
                                         <a href="{{ route('deployments.show', [$d->project_id, $d->id]) }}"
-                                           class="text-[11px] text-slate-500 hover:text-slate-200 transition-colors">View →</a>
+                                           class="text-[11px] text-slate-500 hover:text-slate-200 transition-colors">{{ __('View →') }}</a>
                                     </td>
                                 </tr>
                             @endforeach
@@ -144,14 +144,14 @@
             {{-- Servers + metrics --}}
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
                 <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
-                    <h2 class="text-sm font-semibold text-slate-200">Servers</h2>
-                    <a href="{{ route('servers.create') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">+ Add</a>
+                    <h2 class="text-sm font-semibold text-slate-200">{{ __('Servers') }}</h2>
+                    <a href="{{ route('servers.create') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">{{ __('+ Add') }}</a>
                 </div>
                 @if ($servers->isEmpty())
                     <div class="px-5 py-8 text-center">
-                        <p class="text-sm text-slate-300">No servers yet</p>
-                        <p class="mt-1 text-xs text-slate-500">Connect a VPS over SSH to start deploying.</p>
-                        <a href="{{ route('servers.create') }}" class="mt-3 inline-flex text-xs font-medium text-sky-400 hover:text-sky-300">Add a server →</a>
+                        <p class="text-sm text-slate-300">{{ __('No servers yet') }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ __('Connect a VPS over SSH to start deploying.') }}</p>
+                        <a href="{{ route('servers.create') }}" class="mt-3 inline-flex text-xs font-medium text-sky-400 hover:text-sky-300">{{ __('Add a server →') }}</a>
                     </div>
                 @else
                     <ul class="divide-y divide-slate-800/60">
@@ -180,7 +180,7 @@
                                         @endforeach
                                     </div>
                                 @else
-                                    <p class="text-[11px] text-slate-600">No metrics yet</p>
+                                    <p class="text-[11px] text-slate-600">{{ __('No metrics yet') }}</p>
                                 @endif
                             </li>
                         @endforeach
@@ -191,14 +191,14 @@
             {{-- Project health --}}
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
                 <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
-                    <h2 class="text-sm font-semibold text-slate-200">Project health</h2>
-                    <a href="{{ route('projects.index') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">All →</a>
+                    <h2 class="text-sm font-semibold text-slate-200">{{ __('Project health') }}</h2>
+                    <a href="{{ route('projects.index') }}" class="text-xs text-slate-400 hover:text-slate-200 transition-colors">{{ __('All →') }}</a>
                 </div>
                 @if ($projects->isEmpty())
                     <div class="px-5 py-8 text-center">
-                        <p class="text-sm text-slate-300">No projects yet</p>
-                        <p class="mt-1 text-xs text-slate-500">Point sshship at Git or a .zip and define your pipeline.</p>
-                        <a href="{{ route('projects.create') }}" class="mt-3 inline-flex text-xs font-medium text-sky-400 hover:text-sky-300">Create a project →</a>
+                        <p class="text-sm text-slate-300">{{ __('No projects yet') }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ __('Point sshship at Git or a .zip and define your pipeline.') }}</p>
+                        <a href="{{ route('projects.create') }}" class="mt-3 inline-flex text-xs font-medium text-sky-400 hover:text-sky-300">{{ __('Create a project →') }}</a>
                     </div>
                 @else
                     <ul class="divide-y divide-slate-800/60">
@@ -234,7 +234,7 @@
                                     @endphp
                                     <span class="text-[11px] {{ $tc }} shrink-0 ml-2">{{ $lastLabel }}</span>
                                 @else
-                                    <span class="text-[11px] text-slate-600">No deploys yet</span>
+                                    <span class="text-[11px] text-slate-600">{{ __('No deploys yet') }}</span>
                                 @endif
                             </li>
                         @endforeach

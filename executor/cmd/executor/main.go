@@ -1,9 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -22,6 +24,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/stackpilot/executor/internal/config"
 	"github.com/stackpilot/executor/internal/deploy"
+	"github.com/stackpilot/executor/internal/joblog"
 	"github.com/stackpilot/executor/internal/migrate"
 	"github.com/stackpilot/executor/internal/sshclient"
 	"golang.org/x/crypto/ssh"
@@ -62,11 +65,21 @@ type jobRecord struct {
 	Logs   string `json:"logs"`
 	Error  string `json:"error,omitempty"`
 	SHA    string `json:"sha,omitempty"`
+	at     time.Time
 }
 
+// jobStore keeps recent job results for /status and /logs. Laravel's deployment record is the
+// source of truth, so entries are bounded by count and age instead of growing forever.
 type jobStore struct {
-	mu   sync.RWMutex
-	data map[string]jobRecord
+	mu    sync.Mutex
+	data  map[string]jobRecord
+	order []string
+	max   int
+	ttl   time.Duration
+}
+
+func newJobStore(max int, ttl time.Duration) *jobStore {
+	return &jobStore{data: make(map[string]jobRecord), max: max, ttl: ttl}
 }
 
 func (s *jobStore) set(id string, r jobRecord) {
@@ -75,14 +88,33 @@ func (s *jobStore) set(id string, r jobRecord) {
 	if s.data == nil {
 		s.data = make(map[string]jobRecord)
 	}
+	r.at = time.Now()
+	if _, exists := s.data[id]; !exists {
+		s.order = append(s.order, id)
+	}
 	s.data[id] = r
+	s.evictLocked()
 }
 
 func (s *jobStore) get(id string) (jobRecord, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.evictLocked()
 	r, ok := s.data[id]
 	return r, ok
+}
+
+func (s *jobStore) evictLocked() {
+	cutoff := time.Now().Add(-s.ttl)
+	for len(s.order) > 0 {
+		oldest := s.order[0]
+		rec, ok := s.data[oldest]
+		if ok && (s.max <= 0 || len(s.data) <= s.max) && (s.ttl <= 0 || rec.at.After(cutoff)) {
+			return
+		}
+		delete(s.data, oldest)
+		s.order = s.order[1:]
+	}
 }
 
 // ── WebSocket upgrader ────────────────────────────────────────────────────────
@@ -129,7 +161,8 @@ func main() {
 	}
 
 	sem := make(chan struct{}, cfg.MaxConcurrent)
-	store := &jobStore{}
+	store := newJobStore(500, 6*time.Hour)
+	var live sync.Map // deployment_id → *joblog.Buffer while running
 
 	mux := http.NewServeMux()
 
@@ -177,11 +210,21 @@ func main() {
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.DeployTimeoutS)*time.Second)
+		// Detached from the HTTP request: a dropped control-plane connection must not abort a half-applied deploy.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Duration(cfg.DeployTimeoutS)*time.Second)
 		defer cancel()
 
-		res := deploy.Run(ctx, p, cfg.SSHRetries)
+		// Live log: /logs/{deployment_id} serves this buffer while the deploy is running.
+		buf := &joblog.Buffer{}
+		if p.DeploymentID != "" {
+			live.Store(p.DeploymentID, buf)
+			store.set(p.DeploymentID, jobRecord{Status: "running"})
+		}
+		res := deploy.RunWithLog(ctx, p, cfg.SSHRetries, buf)
 		store.set(res.JobID, jobRecord{Status: res.Status, Logs: res.Logs, Error: res.Error, SHA: res.SHA})
+		if p.DeploymentID != "" {
+			live.Delete(p.DeploymentID)
+		}
 
 		writeJSON(w, http.StatusOK, map[string]any{
 			"job_id": res.JobID,
@@ -230,7 +273,7 @@ func main() {
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.DeployTimeoutS)*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Duration(cfg.DeployTimeoutS)*time.Second)
 		defer cancel()
 
 		res := migrate.Run(ctx, req, cfg.SSHRetries)
@@ -276,13 +319,28 @@ func main() {
 			return
 		}
 		id := r.PathValue("id")
+		// ?offset=N returns only bytes after N (cheap incremental polling on slow links).
+		offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		if v, ok := live.Load(id); ok {
+			buf := v.(*joblog.Buffer)
+			w.Header().Set("X-Log-Length", strconv.Itoa(buf.Len()))
+			w.Header().Set("X-Job-Status", "running")
+			_, _ = w.Write([]byte(buf.From(offset)))
+			return
+		}
 		rec, ok := store.get(id)
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte(rec.Logs))
+		w.Header().Set("X-Log-Length", strconv.Itoa(len(rec.Logs)))
+		w.Header().Set("X-Job-Status", rec.Status)
+		logs := rec.Logs
+		if offset > 0 && offset <= len(logs) {
+			logs = logs[offset:]
+		}
+		_, _ = w.Write([]byte(logs))
 	})
 
 	// ── POST /exec ────────────────────────────────────────────────────────────
@@ -338,7 +396,11 @@ func main() {
 			})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": string(out)})
+		resp := map[string]any{"ok": true, "output": string(out)}
+		if strings.TrimSpace(req.SSHKnownHosts) == "" {
+			resp["host_key"] = sshclient.ObservedHostKey(req.Host, req.Port)
+		}
+		writeJSON(w, http.StatusOK, resp)
 	})
 
 	// ── POST /ssh-test ────────────────────────────────────────────────────────
@@ -370,7 +432,11 @@ func main() {
 			return
 		}
 		_ = c.Close()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		resp := map[string]any{"ok": true}
+		if strings.TrimSpace(req.SSHKnownHosts) == "" {
+			resp["host_key"] = sshclient.ObservedHostKey(req.Host, req.Port)
+		}
+		writeJSON(w, http.StatusOK, resp)
 	})
 
 	// ── POST /stream/docker ───────────────────────────────────────────────────
@@ -836,12 +902,20 @@ func rejectIfSourceDisallowed(w http.ResponseWriter, r *http.Request, nets []*ne
 	return true
 }
 
+// checkAuth compares in constant time so the shared secret can't be recovered by timing.
 func checkAuth(r *http.Request, secret string) bool {
+	if secret == "" {
+		return false
+	}
 	h := r.Header.Get("Authorization")
-	if strings.HasPrefix(h, "Bearer ") && strings.TrimPrefix(h, "Bearer ") == secret {
+	if strings.HasPrefix(h, "Bearer ") && secretEqual(strings.TrimPrefix(h, "Bearer "), secret) {
 		return true
 	}
-	return r.Header.Get("X-Executor-Secret") == secret
+	return secretEqual(r.Header.Get("X-Executor-Secret"), secret)
+}
+
+func secretEqual(got, want string) bool {
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 
 func shellQuote(s string) string {

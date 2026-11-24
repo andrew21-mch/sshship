@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Services\AccountMonitoringService;
+use App\Services\Messaging\SmsGateway;
+use App\Services\Messaging\TelegramBot;
+use App\Services\Messaging\WhatsAppSender;
+use App\Support\Markets;
 use App\Services\PlanLimits;
 use App\Services\ServerGroupService;
 use Illuminate\Http\RedirectResponse;
@@ -38,6 +42,10 @@ class AccountMonitoringController extends Controller
             'canAlerts' => $canAlerts,
             'observatoryUrl' => $obs !== '' ? route('observatory.handoff') : null,
             'canManage' => $this->teamAccess($request)->canManageActiveWorkspace(),
+            'smsProvider' => app(SmsGateway::class)->provider(),
+            'whatsappReady' => app(WhatsAppSender::class)->isConfigured(),
+            'telegramReady' => app(TelegramBot::class)->isConfigured(),
+            'phoneCountry' => Markets::guessCountry($request) ?? 'CM',
         ]);
     }
 
@@ -134,6 +142,60 @@ class AccountMonitoringController extends Controller
 
         $user->save();
 
-        return back()->with('status', 'Alert delivery settings updated.');
+        return back()->with('status', __('Alert delivery settings updated.'));
+    }
+
+    /** Mobile number + SMS / WhatsApp / Telegram toggles. */
+    public function updatePhoneChat(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'phone_country' => ['nullable', 'string', 'size:2'],
+            'alert_sms_phone' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        $raw = trim((string) ($data['alert_sms_phone'] ?? ''));
+        if ($raw === '') {
+            $user->alert_sms_phone = null;
+        } else {
+            $country = strtoupper((string) ($data['phone_country'] ?? ''));
+            $digits = str_starts_with($raw, '+')
+                ? Markets::normalizePhone($raw, 'XX') // full international number: trust its own code
+                : (Markets::exists($country) ? Markets::normalizePhone($raw, $country) : null);
+            if ($digits === null) {
+                return back()->withErrors(['alert_sms_phone' => __('Enter a valid mobile number (pick the country, or start with +).')])->withInput();
+            }
+            $user->alert_sms_phone = '+'.$digits;
+        }
+
+        $user->alert_channel_sms = $request->boolean('alert_channel_sms');
+        $user->alert_channel_whatsapp = $request->boolean('alert_channel_whatsapp');
+        if (filled($user->telegram_chat_id)) {
+            $user->alert_channel_telegram = $request->boolean('alert_channel_telegram');
+        }
+        $user->save();
+
+        return back()->with('status', __('Phone and chat alerts updated.'));
+    }
+
+    public function connectTelegram(Request $request, TelegramBot $bot): RedirectResponse
+    {
+        $url = $bot->connectUrl($request->user());
+        if (! $url) {
+            return back()->with('error', __('Telegram alerts are not set up on this instance yet.'));
+        }
+
+        return redirect()->away($url);
+    }
+
+    public function disconnectTelegram(Request $request, TelegramBot $bot): RedirectResponse
+    {
+        $user = $request->user();
+        if (filled($user->telegram_chat_id)) {
+            $bot->send((string) $user->telegram_chat_id, 'Disconnected from sshship.');
+        }
+        $user->forceFill(['telegram_chat_id' => null, 'alert_channel_telegram' => false])->save();
+
+        return back()->with('status', __('Telegram disconnected.'));
     }
 }

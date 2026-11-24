@@ -18,8 +18,8 @@ class TranzakClient
     public static function fromConfig(): self
     {
         $base = rtrim((string) config('stackpilot.billing.tranzak_base_url', ''), '/');
-        if ($base === '' || str_contains($base, 'developer.tranzak.me')) {
-            // Default to production API base unless overridden.
+        if ($base === '' || str_contains($base, 'docs.developer.tranzak.me')) {
+            // Old placeholder value pointed at the docs site; use the production API.
             $base = 'https://dsapi.tranzak.me';
         }
 

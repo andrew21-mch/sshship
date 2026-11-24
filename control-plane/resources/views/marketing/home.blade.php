@@ -15,30 +15,29 @@
     <div class="relative mx-auto w-full min-w-0 max-w-7xl px-5 pb-20 pt-16 sm:px-8 md:pb-24 md:pt-24">
         <h1 class="max-w-5xl font-display text-[3.15rem] font-medium leading-[0.94] tracking-tight text-white sm:text-7xl lg:text-[6.75rem] lg:leading-[0.9]"
             data-motion-item>
-            Deploy to<br>your VPS.
+            {{ __('Deploy to') }}<br>{{ __('your VPS.') }}
         </h1>
 
         <p class="mt-8 max-w-md text-pretty text-base leading-relaxed text-white/75 sm:mt-10 sm:text-lg"
            data-motion-item>
-            Connect the Linux VPS you already run. Ship the app, watch the server, and keep every log.
-            The workload stays on your machine.
+            {{ __('Connect the Linux VPS you already run. Ship the app, watch the server, and keep every log. The workload stays on your machine.') }}
         </p>
 
         <div class="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4" data-motion-item>
             @auth
                 <a href="{{ route('dashboard') }}"
                    class="inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
-                    Go to dashboard
+                    {{ __('Go to dashboard') }}
                 </a>
             @else
                 <a href="{{ route('register') }}"
                    class="inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
-                    Get started
+                    {{ __('Get started') }}
                 </a>
             @endauth
             <a href="{{ route('docs') }}"
                class="text-sm text-white/80 underline-offset-4 transition-colors hover:text-white hover:underline">
-                Read the docs
+                {{ __('Read the docs') }}
             </a>
         </div>
     </div>
@@ -48,7 +47,7 @@
 <section class="border-t border-slate-800" data-motion-section>
     <div class="mx-auto w-full min-w-0 max-w-7xl px-5 py-24 sm:px-8 sm:py-36" data-motion-reveal>
         <p class="max-w-4xl text-pretty font-display text-3xl font-medium leading-[1.15] tracking-tight text-slate-50 sm:text-5xl lg:text-6xl lg:leading-[1.08]">
-            Connect it. Ship it. Watch the run and the machine.
+            {{ __('Connect it. Ship it. Watch the run and the machine.') }}
         </p>
     </div>
 </section>
@@ -84,8 +83,8 @@
         <div class="border-t border-slate-800" data-motion-reveal>
             <div class="mx-auto grid w-full min-w-0 max-w-7xl grid-cols-1 items-baseline gap-3 px-5 py-10 sm:grid-cols-12 sm:gap-8 sm:px-8 sm:py-14">
                 <p class="m-0 font-mono text-xs text-slate-600 sm:col-span-1">{{ str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) }}</p>
-                <h2 class="m-0 min-w-0 font-display text-2xl font-medium tracking-tight text-slate-50 sm:col-span-4 sm:text-3xl">{{ $row['title'] }}</h2>
-                <p class="m-0 min-w-0 text-base leading-relaxed text-slate-400 sm:col-span-6 sm:col-start-7">{{ $row['desc'] }}</p>
+                <h2 class="m-0 min-w-0 font-display text-2xl font-medium tracking-tight text-slate-50 sm:col-span-4 sm:text-3xl">{{ __($row['title']) }}</h2>
+                <p class="m-0 min-w-0 text-base leading-relaxed text-slate-400 sm:col-span-6 sm:col-start-7">{{ __($row['desc']) }}</p>
             </div>
         </div>
     @endforeach
@@ -99,26 +98,26 @@
     <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"></div>
     <div class="relative mx-auto w-full min-w-0 max-w-7xl px-5 pb-20 pt-24 sm:px-8 sm:pb-28" data-motion-reveal>
         <h2 class="max-w-4xl font-display text-5xl font-medium leading-[0.95] tracking-tight text-white sm:text-7xl">
-            Your servers.<br>Your deploys.
+            {{ __('Your servers.') }}<br>{{ __('Your deploys.') }}
         </h2>
         <p class="mt-6 max-w-md text-base leading-relaxed text-white/75 sm:text-lg">
-            You keep the VPS. sshship ships the release, watches the box, and keeps the history.
+            {{ __('You keep the VPS. sshship ships the release, watches the box, and keeps the history.') }}
         </p>
         <div class="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
             @auth
                 <a href="{{ route('dashboard') }}"
                    class="inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
-                    Open dashboard
+                    {{ __('Open dashboard') }}
                 </a>
             @else
                 <a href="{{ route('register') }}"
                    class="inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
-                    Create your account
+                    {{ __('Create your account') }}
                 </a>
             @endauth
             <a href="{{ route('features') }}"
                class="text-sm text-white/80 underline-offset-4 transition-colors hover:text-white hover:underline">
-                See features
+                {{ __('See features') }}
             </a>
         </div>
     </div>

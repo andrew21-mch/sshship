@@ -20,7 +20,9 @@ Schedule::command('cron-jobs:run')->everyMinute();
 Schedule::command('ssl:check')->daily();
 Schedule::command('db-backups:run')->everyMinute();
 
-// Billing: FX cache + Tranzak reconciliation
-Schedule::command('billing:fx-refresh')->dailyAt('02:00');
-Schedule::command('billing:tranzak-reconcile')->everyFiveMinutes();
+// Billing: FX cache + payment reconciliation (all gateways)
+Schedule::command('billing:fx-refresh')->everySixHours();
+Schedule::command('billing:reconcile')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('billing:grace-enforce')->dailyAt('03:10');
+Schedule::command('deployments:fail-stale')->everyTenMinutes()->withoutOverlapping(10);
+Schedule::command('billing:renewal-reminders')->hourly()->between('7:00', '19:00')->withoutOverlapping(30);

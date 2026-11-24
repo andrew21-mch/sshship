@@ -31,8 +31,12 @@ class TerminalController extends Controller
 
         $token = Str::random(48);
 
-        $creds = $server->executorSshPayload();
-        Cache::put("terminal:{$token}", $creds, now()->addSeconds(60));
+        // Only references go in the cache; the private key is read from the encrypted DB column
+        // when the executor redeems the token. Cache key is hashed so Redis never holds the token either.
+        Cache::put('terminal:'.hash('sha256', $token), [
+            'server_id' => $server->id,
+            'user_id' => $request->user()->id,
+        ], now()->addSeconds(60));
 
         return response()->json(['token' => $token]);
     }

@@ -35,11 +35,18 @@ class DeploymentWebController extends Controller
         $this->authorizeProjectView($request, $project);
         abort_if($deployment->project_id !== $project->id, 404);
 
+        $offset = max(0, (int) $request->query('offset', 0));
+        $log = app(DeploymentService::class)->logFrom($deployment, $offset);
+
         return response()->json([
-            'id'     => $deployment->id,
-            'status' => $deployment->status,
-            'log'    => $deployment->log,
-            'sha'    => $deployment->deployed_sha,
+            'id'         => $deployment->id,
+            'status'     => $deployment->status,
+            // With ?offset only the new part is sent (saves data on slow mobile connections).
+            'log'        => $request->has('offset') ? null : $log['chunk'],
+            'log_chunk'  => $log['chunk'],
+            'log_offset' => $offset,
+            'log_length' => $log['length'],
+            'sha'        => $deployment->deployed_sha,
         ]);
     }
 
@@ -74,7 +81,7 @@ class DeploymentWebController extends Controller
             while ($ticks++ < $maxTicks) {
                 $deployment->refresh();
 
-                $currentLog = $deployment->log ?? '';
+                $currentLog = app(DeploymentService::class)->logFrom($deployment)['chunk'];
                 $status     = $deployment->status;
 
                 if ($ticks === 1 || $currentLog !== $lastLog) {

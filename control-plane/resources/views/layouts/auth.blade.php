@@ -46,10 +46,10 @@
                 sshship<span class="text-white/70">.cloud</span>
             </a>
             <p class="mt-16 max-w-md font-display text-5xl font-medium leading-[0.95] tracking-tight text-white xl:text-6xl">
-                Deploy to<br>your VPS.
+                {{ __('Deploy to') }}<br>{{ __('your VPS.') }}
             </p>
             <p class="mt-6 max-w-sm text-base leading-relaxed text-white/75">
-                Connect over SSH. Ship the app. Watch the machine.
+                {{ __('Connect over SSH. Ship the app. Watch the machine.') }}
             </p>
         </div>
     </aside>
@@ -61,6 +61,7 @@
         </a>
         <div class="mx-auto w-full max-w-sm">
             @yield('content')
+            <div class="mt-8 flex justify-center">@include('partials.locale-switcher')</div>
         </div>
     </main>
 </div>

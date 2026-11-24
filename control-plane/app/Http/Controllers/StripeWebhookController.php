@@ -8,6 +8,7 @@ use App\Models\VpsOrder;
 use App\Jobs\ProvisionContaboVpsJob;
 use App\Services\StripePlanMapper;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\GatewayStatus;
 use App\Services\PlanLimits;
 use Illuminate\Support\Facades\Log;
 use Laravel\Cashier\Http\Controllers\WebhookController as CashierWebhookController;
@@ -61,39 +62,45 @@ class StripeWebhookController extends CashierWebhookController
         $mode = (string) ($obj['mode'] ?? '');
 
         if ($sessionId !== '' && $mode === 'payment' && $paid && is_string($teamId) && ctype_digit($teamId) && in_array($plan, PlanLimits::PLANS, true) && $plan !== 'free') {
-            $team = Team::find((int) $teamId);
-            if ($team) {
-                // Idempotency: ensure we only apply once per session.
-                $existing = BillingPayment::query()
-                    ->where('provider', 'stripe')
-                    ->where('provider_resource_id', $sessionId)
-                    ->first();
+            // Payload authenticity is guaranteed by Cashier's signature check.
+            $payment = null;
+            $paymentId = $meta['billing_payment_id'] ?? null;
+            if (is_string($paymentId) && ctype_digit($paymentId)) {
+                $payment = BillingPayment::query()->where('id', (int) $paymentId)->where('provider', 'stripe')->first();
+            }
+            $payment ??= BillingPayment::query()
+                ->where('provider', 'stripe')
+                ->where('provider_resource_id', $sessionId)
+                ->first();
 
-                if (! $existing) {
-                    $payment = BillingPayment::query()->create([
-                        'team_id' => $team->id,
-                        'user_id' => $team->owner_id,
-                        'provider' => 'stripe',
-                        'provider_resource_id' => $sessionId,
-                        'provider_reference' => is_string($obj['payment_intent'] ?? null) ? (string) $obj['payment_intent'] : null,
-                        'status' => 'paid',
-                        'currency' => strtoupper((string) ($obj['currency'] ?? 'USD')),
-                        'amount_cents' => (int) ($obj['amount_total'] ?? 0),
-                        'plan_code' => $plan,
-                        'interval' => in_array($interval, ['monthly', 'yearly'], true) ? $interval : 'monthly',
-                        'payer_phone' => null,
-                        'provider_payload' => $payload,
-                        'paid_at' => now(),
-                    ]);
+            // Sessions created before payment rows existed for cards (legacy in-flight checkouts).
+            if (! $payment && ($team = Team::find((int) $teamId))) {
+                $payment = BillingPayment::query()->create([
+                    'team_id' => $team->id,
+                    'user_id' => $team->owner_id,
+                    'provider' => 'stripe',
+                    'provider_resource_id' => $sessionId,
+                    'provider_reference' => 'stripe_'.$sessionId,
+                    'status' => BillingPayment::STATUS_PENDING,
+                    'currency' => strtoupper((string) ($obj['currency'] ?? 'USD')),
+                    'amount_cents' => (int) ($obj['amount_total'] ?? 0),
+                    'plan_code' => $plan,
+                    'interval' => in_array($interval, ['monthly', 'yearly'], true) ? $interval : 'monthly',
+                ]);
+            }
 
-                    app(BillingService::class)->applySuccessfulPayment($payment);
-                    Log::info('sshship: team plan applied (stripe checkout.session.completed)', [
-                        'team_id' => $team->id,
-                        'plan' => $plan,
-                        'interval' => $interval,
-                        'session_id' => $sessionId,
-                    ]);
-                }
+            if ($payment && (int) $payment->team_id === (int) $teamId) {
+                app(BillingService::class)->applyGatewayStatus($payment, new GatewayStatus(
+                    GatewayStatus::PAID,
+                    (int) ($obj['amount_total'] ?? 0),
+                    strtoupper((string) ($obj['currency'] ?? 'USD')),
+                    raw: $payload,
+                ));
+                Log::info('sshship: stripe checkout.session.completed processed', [
+                    'team_id' => $payment->team_id,
+                    'payment_id' => $payment->id,
+                    'session_id' => $sessionId,
+                ]);
             }
         }
 

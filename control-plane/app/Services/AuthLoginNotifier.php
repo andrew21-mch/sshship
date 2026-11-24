@@ -21,7 +21,7 @@ class AuthLoginNotifier
         }
 
         try {
-            Mail::to($user->email)->send(new LoginAlertMail(
+            Mail::to($user->email)->locale($user->preferredLocale())->send(new LoginAlertMail(
                 user: $user,
                 via: $this->viaLabel($via),
                 ip: (string) $request->ip(),

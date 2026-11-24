@@ -53,6 +53,10 @@ use App\Http\Controllers\MarketingVpsController;
 use App\Http\Controllers\PublicStatusPageController;
 use Illuminate\Support\Facades\Route;
 
+// ── Language switch (works signed in or out) ─────────────────────────────────
+Route::get('/locale/{locale}', [\App\Http\Controllers\LocaleController::class, 'switch'])
+    ->where('locale', '[a-z]{2}')->name('locale.switch');
+
 // ── Marketing ────────────────────────────────────────────────────────────────
 Route::view('/', 'marketing.home')->name('home');
 Route::view('/features', 'marketing.features')->name('features');
@@ -333,6 +337,9 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     // SSL check / renew
     Route::post(  'projects/{project}/ssl/check',                             [\App\Http\Controllers\Dashboard\SslController::class, 'check'])->name('ssl.check');
     Route::post(  'projects/{project}/ssl/renew',                             [\App\Http\Controllers\Dashboard\SslController::class, 'renew'])->name('ssl.renew');
+    Route::post(  'projects/{project}/ssl/dns-check',                         [\App\Http\Controllers\Dashboard\SslController::class, 'dnsCheck'])->name('ssl.dns-check')->middleware('throttle:30,1');
+    Route::post(  'projects/{project}/ssl/setup',                             [\App\Http\Controllers\Dashboard\SslController::class, 'setup'])->name('ssl.setup')->middleware('throttle:10,1');
+    Route::get(   'projects/{project}/ssl/status',                            [\App\Http\Controllers\Dashboard\SslController::class, 'status'])->name('ssl.status');
 
     // Project clone
     Route::post(  'projects/{project}/clone',                                 [\App\Http\Controllers\Dashboard\ProjectWebController::class, 'clone'])->name('projects.clone');
@@ -449,6 +456,7 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
         Route::post('/checkout/{team}/{plan}/{interval}',            [BillingController::class, 'checkoutStart'])->name('checkout.start');
         Route::get('/success',                                       [BillingController::class, 'success'])->name('success');
         Route::get('/portal/{team}',                                 [BillingController::class, 'portal'])->name('portal');
+        Route::put('/{team}/reminders',                              [BillingController::class, 'updateReminders'])->name('reminders');
     });
 
     // VPS reseller orders (optional feature)
@@ -463,6 +471,9 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     Route::get('/monitoring', [AccountMonitoringController::class, 'index'])->name('monitoring.index');
     Route::post('/monitoring/apply', [AccountMonitoringController::class, 'apply'])->name('monitoring.apply');
     Route::put('/monitoring/alert-email', [AccountMonitoringController::class, 'updateAlertEmail'])->name('monitoring.alert-email');
+    Route::put('/monitoring/phone-chat', [AccountMonitoringController::class, 'updatePhoneChat'])->name('monitoring.phone-chat');
+    Route::get('/monitoring/telegram/connect', [AccountMonitoringController::class, 'connectTelegram'])->name('monitoring.telegram.connect');
+    Route::delete('/monitoring/telegram', [AccountMonitoringController::class, 'disconnectTelegram'])->name('monitoring.telegram.disconnect');
 
     // Uptime checks
     Route::prefix('uptime')->name('uptime.')->group(function () {
@@ -479,8 +490,13 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
 // ── Stripe webhook (no auth — verified by signature) ─────────────────────────
 Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handleWebhook']);
 
-// ── Tranzak webhook (authKey validated when configured) ──────────────────────
-Route::post('/webhooks/tranzak', [\App\Http\Controllers\TranzakWebhookController::class, 'handle']);
+// ── Local payment webhooks (CSRF-exempt; status is always re-fetched from the provider API) ──
+Route::middleware('throttle:120,1')->group(function () {
+    Route::post('/webhooks/tranzak', [\App\Http\Controllers\PaymentWebhookController::class, 'tranzak'])->name('webhooks.tranzak');
+    Route::post('/webhooks/pawapay', [\App\Http\Controllers\PaymentWebhookController::class, 'pawapay'])->name('webhooks.pawapay');
+    Route::post('/webhooks/dlocal', [\App\Http\Controllers\PaymentWebhookController::class, 'dlocal'])->name('webhooks.dlocal');
+    Route::post('/webhooks/telegram', [\App\Http\Controllers\TelegramWebhookController::class, 'handle'])->name('webhooks.telegram');
+});
 
 // ── Admin panel ───────────────────────────────────────────────────────────────
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {

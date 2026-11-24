@@ -35,25 +35,34 @@ class RefreshFxRates extends Command
         }
 
         $eur = isset($rates['EUR']) ? (float) $rates['EUR'] : 0.0;
-        $gbp = isset($rates['GBP']) ? (float) $rates['GBP'] : 0.0;
-
-        if ($eur <= 0 || $gbp <= 0) {
-            $this->error('FX fetch missing EUR/GBP rates.');
+        if ($eur <= 0) {
+            $this->error('FX fetch missing EUR rate.');
             return self::FAILURE;
         }
 
-        // XAF is pegged to EUR: 1 EUR = 655.957 XAF
-        $xaf = $eur * 655.957;
+        $out = [];
+        foreach (\App\Support\Markets::currencies() as $code) {
+            if ($code === 'USD') {
+                continue;
+            }
+            $rate = isset($rates[$code]) ? (float) $rates[$code] : 0.0;
+            if ($rate > 0) {
+                $out[$code] = $rate;
+            }
+        }
+        // CFA francs are pegged to EUR: 1 EUR = 655.957 XAF/XOF. Use the peg, not market noise.
+        $out['XAF'] = $eur * 655.957;
+        $out['XOF'] = $eur * 655.957;
 
         $now = now();
-        foreach (['EUR' => $eur, 'GBP' => $gbp, 'XAF' => $xaf] as $quote => $rate) {
+        foreach ($out as $quote => $rate) {
             FxRate::query()->updateOrCreate(
                 ['base' => 'USD', 'quote' => $quote],
                 ['rate' => $rate, 'fetched_at' => $now],
             );
         }
 
-        $this->info('FX rates updated.');
+        $this->info('FX rates updated: '.count($out).' currencies.');
         return self::SUCCESS;
     }
 }

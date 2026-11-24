@@ -10,16 +10,16 @@
 
 @section('intro')
     <div>
-        You’ve been invited to join the workspace <strong>{{ $team->name }}</strong> on sshship as <strong>{{ $roleLabel }}</strong>.
+        {!! __('You’ve been invited to join the workspace :team on sshship as :role.', ['team' => '<strong>'.e($team->name).'</strong>', 'role' => '<strong>'.e($roleLabel).'</strong>']) !!}
     </div>
 @endsection
 
 @section('cta')
     <div style="margin-top:16px;">
-        <a class="btn" href="{{ $inviteUrl }}">Accept invitation</a>
+        <a class="btn" href="{{ $inviteUrl }}">{{ __('Accept invitation') }}</a>
     </div>
     <div class="tiny muted" style="margin-top:12px;">
-        If the button doesn’t work, copy this link into your browser:
+        {{ __('If the button doesn’t work, copy this link into your browser:') }}
         <div style="margin-top:6px; word-break: break-all;"><a href="{{ $inviteUrl }}">{{ $inviteUrl }}</a></div>
     </div>
 @endsection

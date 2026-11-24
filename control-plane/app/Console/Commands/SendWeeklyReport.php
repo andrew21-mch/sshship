@@ -86,7 +86,7 @@ class SendWeeklyReport extends Command
             try {
                 $to = $user->alertEmail();
                 if ($to) {
-                    Mail::to($to)->send(new WeeklyReportMail($subject, $report, $user->name));
+                    Mail::to($to)->locale($user->preferredLocale())->send(new WeeklyReportMail($subject, $report, $user->name));
                 }
             } catch (\Throwable) {
                 // non-fatal

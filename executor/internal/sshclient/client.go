@@ -6,16 +6,38 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 )
 
+// observed holds the host key presented by servers that have no pinned known_hosts yet, so the
+// control plane can pin it (trust on first use). Keyed by "host:port".
+var observed sync.Map
+
+// ObservedHostKey returns the known_hosts line last seen for an unpinned host, or "".
+func ObservedHostKey(host string, port int) string {
+	if v, ok := observed.Load(fmt.Sprintf("%s:%d", host, port)); ok {
+		return v.(string)
+	}
+	return ""
+}
+
 func hostKeyCallback(knownHosts string) (ssh.HostKeyCallback, error) {
 	knownHosts = strings.TrimSpace(knownHosts)
 	if knownHosts == "" {
-		return ssh.InsecureIgnoreHostKey(), nil
+		// Not pinned yet: accept, but record the key so the control plane can pin it.
+		return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+			h, p, err := net.SplitHostPort(hostname)
+			if err != nil {
+				h, p = hostname, "22"
+			}
+			line := knownhosts.Line([]string{knownhosts.Normalize(hostname)}, key)
+			observed.Store(h+":"+p, line)
+			return nil
+		}, nil
 	}
 	// OpenSSH known_hosts format (e.g. output of ssh-keyscan -p PORT HOST).
 	// golang.org/x/crypto/knownhosts.New reads from file paths only.

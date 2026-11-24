@@ -24,6 +24,7 @@ class Team extends Model
         'plan_grace_ends_at',
         'deployments_this_month',
         'deployments_month',
+        'renewal_reminders_enabled',
     ];
 
     protected function casts(): array
@@ -33,6 +34,8 @@ class Team extends Model
             'plan_expires_at'         => 'datetime',
             'plan_grace_ends_at'      => 'datetime',
             'deployments_month'       => 'date',
+            'renewal_reminders_enabled' => 'boolean',
+            'renewal_reminder_for_expiry' => 'datetime',
         ];
     }
 

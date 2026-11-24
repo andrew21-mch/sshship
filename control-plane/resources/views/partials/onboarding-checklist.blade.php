@@ -10,60 +10,60 @@
                 </svg>
             </span>
             <div class="min-w-0 flex-1">
-                <h2 class="text-sm font-semibold text-sky-100">Getting started</h2>
-                <p class="mt-1 text-xs text-slate-500 leading-relaxed">Three steps to your first deploy. This card hides when you’re done.</p>
+                <h2 class="text-sm font-semibold text-sky-100">{{ __('Getting started') }}</h2>
+                <p class="mt-1 text-xs text-slate-500 leading-relaxed">{{ __('Three steps to your first deploy. This card hides when you’re done.') }}</p>
                 <ol class="mt-3 space-y-2.5 text-sm">
                     <li class="flex items-start gap-2">
                         @if ($onboardingHasServer)
                             <span class="text-emerald-400 mt-0.5" aria-hidden="true">✓</span>
-                            <span class="text-slate-500 line-through">Add a server</span>
+                            <span class="text-slate-500 line-through">{{ __('Add a server') }}</span>
                         @else
                             <span class="text-slate-600 mt-0.5">1.</span>
                             <div>
-                                <a href="{{ route('servers.create') }}" class="text-sky-400 hover:text-sky-300 font-medium">Add a server</a>
-                                <p class="text-xs text-slate-600 mt-0.5">Connect a VPS with an SSH key, then Test SSH.</p>
+                                <a href="{{ route('servers.create') }}" class="text-sky-400 hover:text-sky-300 font-medium">{{ __('Add a server') }}</a>
+                                <p class="text-xs text-slate-600 mt-0.5">{{ __('Connect a VPS with an SSH key, then Test SSH.') }}</p>
                             </div>
                         @endif
                     </li>
                     <li class="flex items-start gap-2">
                         @if ($onboardingHasProject)
                             <span class="text-emerald-400 mt-0.5" aria-hidden="true">✓</span>
-                            <span class="text-slate-500 line-through">Create a project</span>
+                            <span class="text-slate-500 line-through">{{ __('Create a project') }}</span>
                         @else
                             <span class="text-slate-600 mt-0.5">2.</span>
                             <div>
                                 @if ($onboardingHasServer)
-                                    <a href="{{ route('projects.create') }}" class="text-sky-400 hover:text-sky-300 font-medium">Create a project</a>
+                                    <a href="{{ route('projects.create') }}" class="text-sky-400 hover:text-sky-300 font-medium">{{ __('Create a project') }}</a>
                                 @else
-                                    <span class="text-slate-500">Create a project</span>
+                                    <span class="text-slate-500">{{ __('Create a project') }}</span>
                                 @endif
-                                <p class="text-xs text-slate-600 mt-0.5">Point at Git or a zip, pick a template, set build steps.</p>
+                                <p class="text-xs text-slate-600 mt-0.5">{{ __('Point at Git or a zip, pick a template, set build steps.') }}</p>
                             </div>
                         @endif
                     </li>
                     <li class="flex items-start gap-2">
                         @if ($onboardingHasDeployOk)
                             <span class="text-emerald-400 mt-0.5" aria-hidden="true">✓</span>
-                            <span class="text-slate-500 line-through">Run a successful deploy</span>
+                            <span class="text-slate-500 line-through">{{ __('Run a successful deploy') }}</span>
                         @else
                             <span class="text-slate-600 mt-0.5">3.</span>
                             <div>
                                 @if ($onboardingHasProject)
-                                    <a href="{{ route('projects.index') }}" class="text-sky-400 hover:text-sky-300 font-medium">Open your project</a>
-                                    <p class="text-xs text-slate-600 mt-0.5">Click Deploy now and watch the logs until it succeeds.</p>
+                                    <a href="{{ route('projects.index') }}" class="text-sky-400 hover:text-sky-300 font-medium">{{ __('Open your project') }}</a>
+                                    <p class="text-xs text-slate-600 mt-0.5">{{ __('Click Deploy now and watch the logs until it succeeds.') }}</p>
                                 @else
-                                    <span class="text-slate-500">Run a successful deploy</span>
-                                    <p class="text-xs text-slate-600 mt-0.5">Available after you create a project.</p>
+                                    <span class="text-slate-500">{{ __('Run a successful deploy') }}</span>
+                                    <p class="text-xs text-slate-600 mt-0.5">{{ __('Available after you create a project.') }}</p>
                                 @endif
                             </div>
                         @endif
                     </li>
                 </ol>
                 <p class="mt-3 text-[11px] text-slate-600">
-                    Questions?
-                    <a href="{{ route('docs') }}" class="text-slate-400 hover:text-slate-300 underline">Docs</a>
-                    or
-                    <a href="{{ route('support.index') }}" class="text-slate-400 hover:text-slate-300 underline">open a support ticket</a>.
+                    {{ __('Questions?') }}
+                    <a href="{{ route('docs') }}" class="text-slate-400 hover:text-slate-300 underline">{{ __('Docs') }}</a>
+                    {{ __('or') }}
+                    <a href="{{ route('support.index') }}" class="text-slate-400 hover:text-slate-300 underline">{{ __('open a support ticket') }}</a>.
                 </p>
             </div>
         </div>

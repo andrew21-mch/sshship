@@ -262,8 +262,12 @@ function syncCheckoutPaymentMethod() {
     const phoneWrap = checkout.querySelector('[data-mobile-wallet-fields]');
     if (!phoneWrap) return;
 
-    const method = checkout.querySelector('input[name="payment_method"]:checked')?.value || 'momo';
-    phoneWrap.style.display = method === 'momo' ? '' : 'none';
+    const selected = checkout.querySelector('input[name="gateway"]:checked');
+    const acceptsPhone = selected?.dataset.acceptsPhone === '1';
+    const needsPhone = selected?.dataset.needsPhone === '1';
+    phoneWrap.style.display = acceptsPhone ? '' : 'none';
+    const input = phoneWrap.querySelector('input');
+    if (input) input.required = needsPhone;
 }
 
 function syncUptimeTypeFields() {
@@ -402,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (target.matches('input[name="payment_method"]')) {
+        if (target.matches('input[name="gateway"]')) {
             syncCheckoutPaymentMethod();
             return;
         }
@@ -699,14 +703,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const logPre       = document.getElementById('deployment-log');
 
         if (projectId && deploymentId && logPre) {
+            // Incremental: ask only for log bytes after what we already have (cheap on mobile data).
+            let offset = null;
+            let failures = 0;
             const poll = async () => {
                 try {
-                    const res  = await axios.get(`/projects/${projectId}/deployments/${deploymentId}/status`);
+                    const params = offset === null ? {} : { offset };
+                    const res  = await axios.get(`/projects/${projectId}/deployments/${deploymentId}/status`, { params });
                     const data = res.data || {};
-                    if (typeof data.log === 'string') {
-                        logPre.textContent = data.log;
-                        logPre.scrollTop   = logPre.scrollHeight;
+                    failures = 0;
+
+                    const nearBottom = logPre.scrollHeight - logPre.scrollTop - logPre.clientHeight < 80;
+                    if (offset === null || (typeof data.log_length === 'number' && data.log_length < offset)) {
+                        logPre.textContent = data.log_chunk ?? data.log ?? '';
+                    } else if (data.log_chunk) {
+                        logPre.textContent += data.log_chunk;
                     }
+                    if (typeof data.log_length === 'number') offset = data.log_length;
+                    if (nearBottom) logPre.scrollTop = logPre.scrollHeight;
 
                     if (data.status) {
                         container.dataset.deploymentStatus = data.status;
@@ -714,19 +728,21 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
 
                     if (data.status === 'running' || data.status === 'queued') {
-                        setTimeout(poll, 4000);
+                        setTimeout(poll, data.status === 'running' ? 2500 : 4000);
                     } else if (data.status) {
                         // Refresh page to show final status badge, timestamps, etc.
                         window.location.reload();
                     }
                 } catch {
-                    // stop polling silently
+                    // Flaky network: back off and keep trying instead of giving up.
+                    failures += 1;
+                    setTimeout(poll, Math.min(30000, 3000 * 2 ** Math.min(failures, 4)));
                 }
             };
 
             const currentStatus = container.dataset.deploymentStatus;
             if (currentStatus === 'running' || currentStatus === 'queued') {
-                setTimeout(poll, 4000);
+                setTimeout(poll, 1500);
             }
         }
     }

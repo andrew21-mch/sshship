@@ -89,7 +89,7 @@ class OnCallEscalation extends Model
     public function channels(): array
     {
         $channels = is_array($this->notify_channels) ? $this->notify_channels : ['email'];
-        $allowed = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
+        $allowed = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'whatsapp', 'telegram', 'push'];
 
         return array_values(array_intersect($channels, $allowed)) ?: ['email'];
     }

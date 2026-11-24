@@ -49,7 +49,7 @@ final class OnCallAlertRouter
 
         $setting = $this->resolver->settingForTeam($teamId);
         $assignee = $this->resolver->primary($teamId, $owner);
-        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
+        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'whatsapp', 'telegram', 'push'];
 
         $this->notifyAssignee(
             $assignee,
@@ -94,7 +94,7 @@ final class OnCallAlertRouter
         $this->quieting->resolveGroup($teamId, $owner, $sourceType, $sourceId, $title);
 
         $setting = $this->resolver->settingForTeam($teamId);
-        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
+        $allowed = $setting ? $setting->channels() : ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'whatsapp', 'telegram', 'push'];
 
         $open = $this->findOpen($teamId, $sourceType, $sourceId);
         $recipients = [];

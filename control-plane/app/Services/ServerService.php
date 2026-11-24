@@ -223,7 +223,12 @@ class ServerService
      */
     public function testSsh(Server $server): array
     {
-        return $this->executor->sshTest($server->executorSshPayload());
+        $result = $this->executor->sshTest($server->executorSshPayload());
+        if (($result['ok'] ?? false) === true) {
+            $server->pinObservedHostKey($result['host_key'] ?? null);
+        }
+
+        return $result;
     }
 
     /**

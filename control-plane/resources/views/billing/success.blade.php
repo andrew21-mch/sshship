@@ -1,8 +1,17 @@
 @extends('layouts.app')
 @php
     $isPaid = ($payment && ($payment->status ?? null) === 'paid');
+    $isFailed = ($payment && ($payment->status ?? null) === 'failed');
+    $isPending = ! $isPaid && ! $isFailed && $payment;
 @endphp
-@section('title', $isPaid ? 'Subscription Activated' : 'Payment Pending')
+@section('title', $isPaid ? 'Subscription Activated' : ($isFailed ? 'Payment Failed' : 'Payment Pending'))
+
+@if ($isPending && $payment->created_at && $payment->created_at->gt(now()->subMinutes(15)))
+    @push('head')
+        {{-- Re-check with the provider every 8s while the payer approves on their phone. --}}
+        <meta http-equiv="refresh" content="8">
+    @endpush
+@endif
 
 @section('content')
 <div class="max-w-lg mx-auto mt-16 text-center space-y-6">
@@ -22,18 +31,23 @@
 
     <div>
         @if($isPaid)
-            <h1 class="text-2xl font-bold text-slate-50">You're all set!</h1>
+            <h1 class="text-2xl font-bold text-slate-50">{{ __('You\'re all set!') }}</h1>
             <p class="mt-2 text-slate-400">
-                Your subscription is now active. Your plan limits have been updated and all features are unlocked.
+                {{ __('Your subscription is now active. Your plan limits have been updated and all features are unlocked.') }}
+            </p>
+        @elseif($isFailed)
+            <h1 class="text-2xl font-bold text-slate-50">{{ __('Payment not completed') }}</h1>
+            <p class="mt-2 text-slate-400">
+                {{ $payment->failure_reason ?: 'The payment was declined or cancelled.' }} You have not been charged for a plan.
             </p>
         @else
-            <h1 class="text-2xl font-bold text-slate-50">Payment pending</h1>
+            <h1 class="text-2xl font-bold text-slate-50">{{ __('Waiting for confirmation') }}</h1>
             <p class="mt-2 text-slate-400">
-                We’ve requested the payment. Your plan will activate automatically after we receive confirmation (webhook/worker).
+                {{ __('Approve the payment on your phone or the provider\'s page. This page updates automatically, and your plan activates as soon as the payment is confirmed. You can safely leave this page.') }}
             </p>
             @if($payment)
                 <p class="mt-3 text-xs text-slate-500">
-                    Status: <span class="font-mono text-slate-300">{{ $payment->status }}</span>
+                    {{ __('Status:') }} <span class="font-mono text-slate-300">{{ $payment->status }}</span>
                     @if($payment->provider_reference)
                         · Ref: <span class="font-mono text-slate-300">{{ $payment->provider_reference }}</span>
                     @endif
@@ -49,7 +63,7 @@
         </a>
         <a href="{{ route('dashboard') }}"
            class="rounded-lg border border-slate-700 px-6 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 transition-colors">
-            Go to dashboard
+            {{ __('Go to dashboard') }}
         </a>
     </div>
 </div>

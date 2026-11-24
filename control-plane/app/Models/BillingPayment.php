@@ -23,13 +23,33 @@ class BillingPayment extends Model
         'payer_phone',
         'provider_payload',
         'paid_at',
+        'plan_applied_at',
+        'country',
+        'failure_reason',
     ];
+
+    public const STATUS_INITIATED = 'initiated';
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_PAID = 'paid';
+    public const STATUS_FAILED = 'failed';
 
     protected $casts = [
         'amount_cents'      => 'int',
         'provider_payload'  => 'array',
         'paid_at'           => 'datetime',
+        'plan_applied_at'   => 'datetime',
     ];
+
+    /** Charged amount in major units (e.g. 3000.0 XAF, 4.99 USD). */
+    public function amountMajor(): float
+    {
+        return $this->amount_cents / 100;
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->status, [self::STATUS_INITIATED, self::STATUS_PENDING], true);
+    }
 
     public function team(): BelongsTo
     {

@@ -4,29 +4,22 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\BillingPayment;
-use App\Models\FxRate;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Team;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\Gateways\GatewayException;
+use App\Services\Billing\Gateways\GatewayRegistry;
+use App\Services\Billing\LocalPricing;
 use App\Services\Billing\ReceiptPdfRenderer;
-use App\Services\Billing\TranzakClient;
 use App\Services\PlanLimits;
+use App\Support\Markets;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Laravel\Cashier\Cashier;
 
 class BillingController extends Controller
 {
-    /** plan.interval => stackpilot.billing config key (without prefix) */
-    private const PRICE_CONFIG = [
-        'starter.monthly'  => 'stripe_price_starter_monthly',
-        'starter.yearly'   => 'stripe_price_starter_yearly',
-        'pro.monthly'      => 'stripe_price_pro_monthly',
-        'pro.yearly'       => 'stripe_price_pro_yearly',
-        'business.monthly' => 'stripe_price_business_monthly',
-        'business.yearly'  => 'stripe_price_business_yearly',
-    ];
     public function index(Request $request)
     {
         $user  = $request->user();
@@ -35,7 +28,7 @@ class BillingController extends Controller
         $team  = $owned->firstWhere('id', $tid) ?? $owned->first();
 
         if (! $team) {
-            return redirect()->route('teams.create')->with('error', 'Create a workspace before managing billing.');
+            return redirect()->route('teams.create')->with('error', __('Create a workspace before managing billing.'));
         }
 
         $plans = Plan::query()
@@ -44,11 +37,6 @@ class BillingController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        $fx = FxRate::query()
-            ->where('base', 'USD')
-            ->whereIn('quote', ['XAF', 'EUR', 'GBP'])
-            ->get()
-            ->keyBy('quote');
 
         return view('billing.index', [
             'user'          => $user,
@@ -58,7 +46,7 @@ class BillingController extends Controller
             'billingLimits' => PlanLimits::forTeam($team),
             'subscription'  => null,
             'plans'         => $plans,
-            'fx'            => $fx,
+            'localCountry'  => Markets::guessCountry($request) ?? 'CM',
         ]);
     }
 
@@ -70,7 +58,7 @@ class BillingController extends Controller
         $team  = $owned->firstWhere('id', $tid) ?? $owned->first();
 
         if (! $team) {
-            return redirect()->route('teams.create')->with('error', 'Create a workspace before viewing payments.');
+            return redirect()->route('teams.create')->with('error', __('Create a workspace before viewing payments.'));
         }
 
         $payments = BillingPayment::query()
@@ -120,42 +108,49 @@ class BillingController extends Controller
         );
     }
 
-    public function checkout(Request $request, Team $team, string $plan, string $interval = 'monthly')
+    public function checkout(Request $request, Team $team, string $plan, string $interval, GatewayRegistry $gateways, LocalPricing $pricing)
     {
         abort_if($team->owner_id !== $request->user()->id, 403);
 
-        if (! in_array($plan, PlanLimits::PLANS, true) || $plan === 'free') {
-            return $this->checkoutError('Invalid plan.', $team);
-        }
-        if (! in_array($interval, ['monthly', 'yearly'], true)) {
-            return $this->checkoutError('Invalid interval.', $team);
+        [$planRow, $price, $error] = $this->resolvePlanPrice($plan, $interval);
+        if ($error) {
+            return $this->checkoutError($error, $team);
         }
 
-        $planRow = Plan::query()->where('code', $plan)->first();
-        if (! $planRow) {
-            return $this->checkoutError('Plan not found.', $team);
-        }
-        $price = PlanPrice::query()
-            ->where('plan_id', $planRow->id)
-            ->where('interval', $interval)
-            ->where('is_active', true)
-            ->first();
-        if (! $price) {
-            return $this->checkoutError('Plan price not configured.', $team);
+        $countries = collect($gateways->supportedCountries())
+            ->filter(fn ($c) => $c !== '*' && Markets::exists($c))
+            ->sortBy(fn ($c) => Markets::name($c))
+            ->values();
+
+        $country = strtoupper((string) $request->query('country', ''));
+        if (! Markets::exists($country)) {
+            $country = Markets::guessCountry($request) ?? ($countries->contains('CM') ? 'CM' : ($countries->first() ?? 'CM'));
         }
 
-        $fxXaf = FxRate::query()->where('base', 'USD')->where('quote', 'XAF')->first();
-        $rate = $fxXaf ? (float) $fxXaf->rate : 0.0;
-        $usd = $price->usd_cents / 100;
-        $xaf = $rate > 0 ? (int) round($usd * $rate) : 0;
+        $options = [];
+        foreach ($gateways->availableFor($country) as $code => $gateway) {
+            $quote = $pricing->quote($price, $gateway->currencyFor($country), $plan);
+            $options[] = [
+                'code' => $code,
+                'label' => $gateway->label(),
+                'description' => $gateway->description($country),
+                'kind' => $gateway->kind(),
+                'needs_phone' => $gateway->kind() === 'momo',
+                'accepts_phone' => $code === 'pawapay' || $gateway->kind() === 'momo',
+                'quote' => $quote,
+            ];
+        }
 
         return view('billing.checkout', [
-            'billTeam' => $team,
-            'plan'     => $planRow,
-            'price'    => $price,
-            'usd'      => $usd,
-            'xaf'      => $xaf,
-            'interval' => $interval,
+            'billTeam'  => $team,
+            'plan'      => $planRow,
+            'price'     => $price,
+            'usd'       => $price->usd_cents / 100,
+            'interval'  => $interval,
+            'country'   => $country,
+            'countries' => $countries,
+            'options'   => $options,
+            'dialCode'  => Markets::dialCode($country),
         ]);
     }
 
@@ -170,180 +165,179 @@ class BillingController extends Controller
         }
 
         if (! in_array($plan, PlanLimits::PLANS, true) || $plan === 'free') {
-            return redirect()->route('billing.index')->with('error', 'Invalid plan.');
+            return redirect()->route('billing.index')->with('error', __('Invalid plan.'));
         }
         if (! in_array($interval, ['monthly', 'yearly'], true)) {
-            return redirect()->route('billing.index')->with('error', 'Invalid interval.');
+            return redirect()->route('billing.index')->with('error', __('Invalid interval.'));
         }
 
         $team = $user->ownedTeams()->orderBy('name')->first();
         if (! $team) {
-            return redirect()->route('teams.create')->with('error', 'Create a workspace before upgrading.');
+            return redirect()->route('teams.create')->with('error', __('Create a workspace before upgrading.'));
         }
 
         return redirect()->route('billing.checkout', [$team, $plan, $interval]);
     }
 
-    public function checkoutStart(Request $request, Team $team, string $plan, string $interval, BillingService $billing)
+    public function checkoutStart(Request $request, Team $team, string $plan, string $interval, GatewayRegistry $gateways, LocalPricing $pricing, BillingService $billing)
     {
         abort_if($team->owner_id !== $request->user()->id, 403);
 
+        [$planRow, $price, $error] = $this->resolvePlanPrice($plan, $interval);
+        if ($error) {
+            return $this->checkoutError($error, $team);
+        }
+
         $data = $request->validate([
-            'payment_method' => ['required', 'in:momo,card'],
+            'country' => ['required', 'string', 'size:2'],
+            'gateway' => ['required', 'string', 'max:32'],
             'mobile_wallet_number' => ['nullable', 'string', 'max:32'],
         ]);
+        $country = strtoupper($data['country']);
 
-        $planRow = Plan::query()->where('code', $plan)->firstOrFail();
-        $price = PlanPrice::query()->where('plan_id', $planRow->id)->where('interval', $interval)->firstOrFail();
+        $gateway = $gateways->availableFor($country)[$data['gateway']] ?? null;
+        if (! $gateway) {
+            return back()->withErrors(['gateway' => __('That payment method is not available for :country.', ['country' => Markets::name($country)])])->withInput();
+        }
 
-        if ($data['payment_method'] === 'card') {
-            if (! config('cashier.secret')) {
-                return $this->checkoutError('Card payments are not configured on this instance yet.', $team);
+        $phone = null;
+        $rawPhone = trim((string) ($data['mobile_wallet_number'] ?? ''));
+        if ($rawPhone !== '') {
+            $phone = Markets::normalizePhone($rawPhone, $country);
+            if ($phone === null) {
+                return back()->withErrors(['mobile_wallet_number' => __('Enter a valid :country mobile number.', ['country' => Markets::name($country)])])->withInput();
             }
-
-            $amount = (int) $price->usd_cents; // USD cents
-            if ($amount <= 0) {
-                return $this->checkoutError('Invalid amount.', $team);
-            }
-
-            $stripe = Cashier::stripe();
-            $session = $stripe->checkout->sessions->create([
-                'mode' => 'payment',
-                'payment_method_types' => ['card'],
-                'line_items' => [[
-                    'quantity' => 1,
-                    'price_data' => [
-                        'currency' => 'usd',
-                        'unit_amount' => $amount,
-                        'product_data' => [
-                            'name' => 'Deployer – ' . $planRow->name . ' (' . $interval . ')',
-                        ],
-                    ],
-                ]],
-                'metadata' => [
-                    'team_id' => (string) $team->id,
-                    'plan' => $plan,
-                    'interval' => $interval,
-                ],
-                'success_url' => route('billing.success') . '?stripe_session_id={CHECKOUT_SESSION_ID}&team=' . $team->id,
-                'cancel_url' => route('billing.index', ['team' => $team->id]),
-            ]);
-
-            return redirect()->away((string) ($session->url ?? route('billing.index', ['team' => $team->id])));
+        } elseif ($gateway->kind() === 'momo') {
+            return back()->withErrors(['mobile_wallet_number' => __('Your Mobile Money number is required.')])->withInput();
         }
 
-        if (! isset($data['mobile_wallet_number']) || trim((string) $data['mobile_wallet_number']) === '') {
-            return back()->withErrors(['mobile_wallet_number' => 'Mobile wallet number is required for Mobile Money.'])->withInput();
+        $quote = $pricing->quote($price, $gateway->currencyFor($country), $plan);
+        if ($quote === null || $quote['amount'] <= 0) {
+            return $this->checkoutError(__('Local pricing is temporarily unavailable. Please try again shortly or pay by card.'), $team);
         }
 
-        $fxXaf = FxRate::query()->where('base', 'USD')->where('quote', 'XAF')->first();
-        $rate = $fxXaf ? (float) $fxXaf->rate : 0.0;
-        if ($rate <= 0) {
-            return $this->checkoutError('FX rates not available yet. Try again in a minute.', $team);
-        }
-
-        $usd = $price->usd_cents / 100;
-        $amountXaf = (int) max(100, round($usd * $rate));
-
-        $ref = 'team' . $team->id . '_' . $plan . '_' . $interval . '_' . Str::lower(Str::random(10));
+        $reference = $gateway->code() === 'pawapay'
+            ? (string) Str::uuid()
+            : 'ssh_'.$team->id.'_'.Str::lower(Str::random(16));
 
         $payment = BillingPayment::query()->create([
             'team_id' => $team->id,
             'user_id' => $request->user()->id,
-            'provider' => 'tranzak',
-            'provider_reference' => $ref,
-            'status' => 'initiated',
-            'currency' => 'XAF',
-            'amount_cents' => $amountXaf * 100,
+            'provider' => $gateway->code(),
+            'provider_reference' => $reference,
+            'status' => BillingPayment::STATUS_INITIATED,
+            'currency' => $quote['currency'],
+            'amount_cents' => (int) round($quote['amount'] * 100),
             'plan_code' => $plan,
             'interval' => $interval,
-            'payer_phone' => $data['mobile_wallet_number'],
+            'payer_phone' => $phone,
+            'country' => $country,
         ]);
 
-        $client = TranzakClient::fromConfig();
-        $resp = $client->createMobileWalletCharge([
-            'amount' => $amountXaf,
-            'currencyCode' => 'XAF',
-            'description' => 'Deployer plan: ' . $planRow->name . ' (' . $interval . ')',
-            'mchTransactionRef' => $ref,
-            'mobileWalletNumber' => $data['mobile_wallet_number'],
-            'returnUrl' => route('billing.success', ['team' => $team->id, 'p' => $payment->id]),
-            'callbackUrl' => url('/webhooks/tranzak'),
-        ]);
+        $description = 'sshship '.$planRow->name.' ('.$interval.')';
+        $returnUrl = route('billing.success', ['team' => $team->id, 'p' => $payment->id]);
 
-        $requestId = (string) ($resp['data']['requestId'] ?? '');
-        $status = strtoupper((string) ($resp['data']['status'] ?? ''));
+        try {
+            $result = $gateway->initiate($payment, [
+                'phone' => $phone,
+                'email' => $request->user()->email,
+                'name' => $request->user()->name,
+                'description' => $description,
+                'statement' => 'sshship '.$planRow->name,
+                'return_url' => $returnUrl,
+                'cancel_url' => route('billing.checkout', [$team, $plan, $interval, 'country' => $country]),
+                'callback_url' => url('/webhooks/'.$gateway->code()),
+            ]);
+        } catch (GatewayException $e) {
+            $billing->markFailed($payment, $e->getMessage());
 
-        $payment->update([
-            'provider_resource_id' => $requestId !== '' ? $requestId : $payment->provider_resource_id,
-            'status' => $status === 'SUCCESSFUL' ? 'paid' : 'pending',
-            'provider_payload' => $resp,
-            'paid_at' => $status === 'SUCCESSFUL' ? now() : null,
-        ]);
+            return $this->checkoutError($e->getMessage(), $team);
+        } catch (\Throwable $e) {
+            Log::error('billing: gateway initiate failed', [
+                'payment_id' => $payment->id,
+                'provider' => $gateway->code(),
+                'error' => $e->getMessage(),
+            ]);
+            $billing->markFailed($payment, 'Could not start payment: '.mb_substr($e->getMessage(), 0, 180));
 
-        if ($payment->status === 'paid') {
-            $billing->applySuccessfulPayment($payment);
+            return $this->checkoutError(__('We could not start the payment with :method. You have not been charged. Please try again.', ['method' => __($gateway->label())]), $team);
         }
 
-        return redirect()->route('billing.success', ['team' => $team->id, 'p' => $payment->id]);
+        if ($result->redirectUrl) {
+            return redirect()->away($result->redirectUrl);
+        }
+
+        $payment->refresh();
+        if ($payment->status === BillingPayment::STATUS_INITIATED) {
+            $payment->update(['status' => BillingPayment::STATUS_PENDING]);
+        }
+
+        return redirect($returnUrl);
     }
 
-    public function success(Request $request, BillingService $billing)
+    public function success(Request $request, GatewayRegistry $gateways, BillingService $billing)
     {
-        $sessionId = (string) $request->query('stripe_session_id', '');
-        $teamId    = (int) $request->query('team', 0);
+        $user = $request->user();
+        $teamId = (int) $request->query('team', 0);
         $paymentId = (int) $request->query('p', 0);
 
-        // If Stripe checkout success, sync plan immediately.
-        if ($sessionId !== '' && $teamId > 0 && $request->user()) {
-            $team = Team::query()->where('id', $teamId)->where('owner_id', $request->user()->id)->first();
-            if ($team) {
-                try {
-                    $stripe  = Cashier::stripe();
-                    $session = $stripe->checkout->sessions->retrieve($sessionId);
-                    $paid = (string) ($session->payment_status ?? '') === 'paid';
-                    $meta = (array) ($session->metadata ?? []);
-                    $plan = (string) ($meta['plan'] ?? '');
-                    $interval = (string) ($meta['interval'] ?? 'monthly');
-
-                    if ($paid && in_array($plan, PlanLimits::PLANS, true) && $plan !== 'free') {
-                        $tmp = new BillingPayment([
-                            'team_id' => $team->id,
-                            'user_id' => $request->user()->id,
-                            'provider' => 'stripe',
-                            'provider_resource_id' => $sessionId,
-                            'status' => 'paid',
-                            'currency' => 'USD',
-                            'amount_cents' => (int) ($session->amount_total ?? 0),
-                            'plan_code' => $plan,
-                            'interval' => $interval,
-                            'paid_at' => now(),
-                        ]);
-                        $billing->applySuccessfulPayment($tmp);
-                    }
-                } catch (\Throwable $e) {
-                    // ignore; webhook/worker will still sync
-                }
-            }
-        }
-
-        $team = null;
-        if ($teamId > 0 && $request->user()) {
-            $team = Team::query()->where('id', $teamId)->where('owner_id', $request->user()->id)->first();
-        }
+        $team = $teamId > 0 ? Team::query()->where('id', $teamId)->where('owner_id', $user->id)->first() : null;
 
         $payment = null;
-        if ($paymentId > 0 && $teamId > 0) {
-            $payment = BillingPayment::query()
-                ->where('id', $paymentId)
-                ->where('team_id', $teamId)
-                ->first();
+        if ($team && $paymentId > 0) {
+            $payment = BillingPayment::query()->where('id', $paymentId)->where('team_id', $team->id)->first();
+        }
+
+        // Ask the provider directly; markPaid() is idempotent so refreshing this page is harmless.
+        if ($payment && $payment->isOpen() && ($gateway = $gateways->get($payment->provider)) && $gateway->isConfigured()) {
+            try {
+                $billing->applyGatewayStatus($payment, $gateway->fetchStatus($payment));
+                $payment->refresh();
+            } catch (\Throwable $e) {
+                Log::info('billing: success-page status check failed', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
+            }
         }
 
         return view('billing.success', [
             'team' => $team,
             'payment' => $payment,
         ]);
+    }
+
+    /**
+     * @return array{0: ?Plan, 1: ?PlanPrice, 2: ?string}
+     */
+    private function resolvePlanPrice(string $plan, string $interval): array
+    {
+        if (! in_array($plan, PlanLimits::PLANS, true) || $plan === 'free') {
+            return [null, null, __('Invalid plan.')];
+        }
+        if (! in_array($interval, ['monthly', 'yearly'], true)) {
+            return [null, null, __('Invalid interval.')];
+        }
+        $planRow = Plan::query()->where('code', $plan)->where('is_active', true)->first();
+        if (! $planRow) {
+            return [null, null, __('Plan not found.')];
+        }
+        $price = PlanPrice::query()
+            ->where('plan_id', $planRow->id)
+            ->where('interval', $interval)
+            ->where('is_active', true)
+            ->first();
+        if (! $price || $price->usd_cents <= 0) {
+            return [null, null, __('Plan price not configured.')];
+        }
+
+        return [$planRow, $price, null];
+    }
+
+    public function updateReminders(Request $request, Team $team)
+    {
+        abort_if($team->owner_id !== $request->user()->id, 403);
+        $team->forceFill(['renewal_reminders_enabled' => $request->boolean('enabled')])->save();
+
+        return redirect()->route('billing.index', ['team' => $team->id])
+            ->with('status', $team->renewal_reminders_enabled ? __('Renewal reminders turned on.') : __('Renewal reminders turned off.'));
     }
 
     public function portal(Request $request, Team $team)

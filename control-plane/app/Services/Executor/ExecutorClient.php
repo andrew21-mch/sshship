@@ -2,6 +2,8 @@
 
 namespace App\Services\Executor;
 
+use App\Models\Server;
+
 use App\DataTransferObjects\DeployPayload;
 use App\DataTransferObjects\MigratePayload;
 use App\Services\Settings\SettingsStore;
@@ -198,7 +200,21 @@ class ExecutorClient
             return ['ok' => false, 'output' => '', 'message' => 'Executor HTTP '.$response->status()];
         }
 
-        return $response->json() ?? ['ok' => false, 'output' => '', 'message' => 'Invalid response'];
+        $json = $response->json() ?? ['ok' => false, 'output' => '', 'message' => 'Invalid response'];
+
+        // First successful exec against an unpinned server: pin its host key (TOFU).
+        if (($json['ok'] ?? false) === true && ! empty($json['host_key']) && empty($sshParams['ssh_known_hosts'])) {
+            Server::query()
+                ->where('host', $sshParams['host'] ?? '')
+                ->where('port', (int) ($sshParams['port'] ?? 22))
+                ->where('ssh_user', $sshParams['ssh_user'] ?? '')
+                ->whereNull('ssh_known_hosts')
+                ->get()
+                ->each(fn (Server $s) => $s->pinObservedHostKey($json['host_key']));
+        }
+        unset($json['host_key']);
+
+        return $json;
     }
 
     /**
@@ -225,6 +241,37 @@ class ExecutorClient
         }
 
         return $response->json() ?? ['ok' => false, 'message' => 'Invalid executor response.'];
+    }
+
+    /**
+     * Live deploy log from the executor while a deployment runs.
+     *
+     * @return array{chunk: string, length: int, status: string}|null null when the executor has no log for it
+     */
+    public function liveLog(int $deploymentId, int $offset = 0): ?array
+    {
+        $secret = $this->sharedSecret();
+        if ($secret === '') {
+            return null;
+        }
+        try {
+            $res = $this->executorHttp($secret)
+                ->accept('text/plain')
+                ->timeout(5)
+                ->connectTimeout(2)
+                ->get($this->executorUrl().'/logs/'.$deploymentId, ['offset' => max(0, $offset)]);
+        } catch (\Throwable) {
+            return null;
+        }
+        if (! $res->successful()) {
+            return null;
+        }
+
+        return [
+            'chunk' => $res->body(),
+            'length' => (int) ($res->header('X-Log-Length') ?: strlen($res->body())),
+            'status' => (string) ($res->header('X-Job-Status') ?: 'unknown'),
+        ];
     }
 
     /**

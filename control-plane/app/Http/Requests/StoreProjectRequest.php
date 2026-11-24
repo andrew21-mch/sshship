@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\DomainNames;
 use App\Models\Project;
 use App\Rules\PublicEndpoint;
 use App\Rules\SafeShellCommand;
@@ -22,6 +23,9 @@ class StoreProjectRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         // Accept build_commands as a newline-separated textarea string
+        if ($this->has('nginx_domain')) {
+            $this->merge(['nginx_domain' => DomainNames::normalize($this->input('nginx_domain'))]);
+        }
         if ($this->has('build_commands') && is_string($this->build_commands)) {
             $lines = array_values(array_filter(
                 array_map('trim', explode("\n", $this->build_commands)),
@@ -119,7 +123,7 @@ class StoreProjectRequest extends FormRequest
             'git_deploy_key'  => ['nullable', 'string', new SshPrivateKey],
             'git_http_token'  => ['nullable', 'string'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
-            'nginx_domain'     => ['required_if:nginx_enabled,true', 'nullable', 'string', 'max:255'],
+            'nginx_domain'     => ['required_if:nginx_enabled,true', 'nullable', 'string', 'max:255', new DomainNames()],
             'nginx_upstream_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'nginx_config'     => ['nullable', 'string'],
             'health_check_url'  => ['nullable', 'url', 'max:2048', new PublicEndpoint()],

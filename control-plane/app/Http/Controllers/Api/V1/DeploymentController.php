@@ -76,7 +76,7 @@ class DeploymentController extends Controller
             'deployed_sha'    => $deployment->deployed_sha,
             'is_rollback'     => $deployment->is_rollback,
             'executor_job_id' => $deployment->executor_job_id,
-            'log'             => $deployment->log,
+            'log'             => $this->deployments->logFrom($deployment)['chunk'], // live while running
             'error_message'   => $deployment->error_message,
             'duration'        => $deployment->duration(),
             'started_at'      => $deployment->started_at,

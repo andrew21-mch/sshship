@@ -42,6 +42,7 @@
 
     @include('partials.theme-boot')
     @vite('resources/js/app.js')
+    @stack('head')
 </head>
 <body class="h-full bg-slate-950 text-slate-50 antialiased">
 @include('partials.stackpilot-toast')
@@ -69,7 +70,7 @@
                         {{ session('plan_error') }}
                     </div>
                     <a href="{{ route('pricing') }}" class="shrink-0 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors">
-                        Upgrade plan →
+                        {{ __('Upgrade plan →') }}
                     </a>
                 </div>
             @endif

@@ -5,12 +5,16 @@ namespace App\Services;
 use App\Models\Server;
 use App\Models\User;
 use App\Rules\WebhookUrl;
+use App\Services\Messaging\SmsGateway;
+use App\Services\Messaging\TelegramBot;
+use App\Services\Messaging\WhatsAppSender;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Critical-path outbound delivery: PagerDuty, Opsgenie, generic webhook, SMS (Twilio).
+ * Critical-path outbound delivery: PagerDuty, Opsgenie, generic webhook, SMS (Africa's Talking /
+ * Twilio), WhatsApp, Telegram, push.
  * Severity gates which sinks fire; recovery resolves PD/Opsgenie when dedupe key is known.
  */
 final class CriticalOutbound
@@ -27,6 +31,9 @@ final class CriticalOutbound
     public function __construct(
         private readonly AlertChannels $channels,
         private readonly FirebasePush $firebase,
+        private readonly SmsGateway $sms,
+        private readonly WhatsAppSender $whatsapp,
+        private readonly TelegramBot $telegram,
     ) {}
 
     /**
@@ -64,8 +71,18 @@ final class CriticalOutbound
             $this->postOutboundWebhook($user, 'trigger', $title, $body, $dedupe, $severity, $source, $component, $link, $server);
         }
 
+        // Paid channels (SMS, WhatsApp) only for critical; Telegram is free so it gets everything that passes.
         if ($allow('sms') && $severity === self::SEVERITY_CRITICAL && $this->wantsSms($user)) {
-            $this->sendSms($user, $this->smsBody($title, $body));
+            $this->sms->send((string) $user->alert_sms_phone, $this->smsBody($title, $body));
+        }
+
+        if ($allow('whatsapp') && $severity === self::SEVERITY_CRITICAL && $this->wantsWhatsApp($user)) {
+            $this->whatsapp->sendAlert((string) $user->alert_sms_phone, $title, Str::limit(trim($body), 600, '…').($link ? ' '.$link : ''));
+        }
+
+        if ($allow('telegram') && $this->wantsTelegram($user)) {
+            $icon = $severity === self::SEVERITY_CRITICAL ? '🔴' : ($severity === self::SEVERITY_WARNING ? '🟠' : 'ℹ️');
+            $this->telegram->sendToUser($user, "{$icon} {$title}\n\n".trim($body).($link ? "\n\n{$link}" : ''));
         }
 
         if ($allow('push') && $this->firebase->wantsPush($user)) {
@@ -100,6 +117,10 @@ final class CriticalOutbound
         if ($allow('webhook') && $this->wantsWebhook($user)) {
             $this->postOutboundWebhook($user, 'resolve', $title, $body, $dedupe, $severity, 'stackpilot', $server?->name ?? 'infrastructure', $link, $server);
         }
+
+        if ($allow('telegram') && $this->wantsTelegram($user)) {
+            $this->telegram->sendToUser($user, "🟢 {$title}\n\n".trim($body));
+        }
     }
 
     public function wantsPagerDuty(User $user): bool
@@ -125,16 +146,23 @@ final class CriticalOutbound
 
     public function wantsSms(User $user): bool
     {
-        $phone = trim((string) ($user->alert_sms_phone ?? ''));
-        $sid = (string) config('services.twilio.sid', '');
-        $token = (string) config('services.twilio.token', '');
-        $from = (string) config('services.twilio.from', '');
-
         return (bool) ($user->alert_channel_sms ?? false)
-            && $phone !== ''
-            && $sid !== ''
-            && $token !== ''
-            && $from !== '';
+            && filled(trim((string) ($user->alert_sms_phone ?? '')))
+            && $this->sms->isConfigured();
+    }
+
+    public function wantsWhatsApp(User $user): bool
+    {
+        return (bool) ($user->alert_channel_whatsapp ?? false)
+            && filled(trim((string) ($user->alert_sms_phone ?? '')))
+            && $this->whatsapp->isConfigured();
+    }
+
+    public function wantsTelegram(User $user): bool
+    {
+        return (bool) ($user->alert_channel_telegram ?? false)
+            && filled($user->telegram_chat_id)
+            && filled(config('services.telegram.bot_token'));
     }
 
     public function passesMinSeverity(User $user, string $severity): bool
@@ -311,28 +339,6 @@ final class CriticalOutbound
                 'error' => $e->getMessage(),
                 'host' => parse_url($url, PHP_URL_HOST),
             ]);
-        }
-    }
-
-    private function sendSms(User $user, string $body): void
-    {
-        $sid = (string) config('services.twilio.sid');
-        $token = (string) config('services.twilio.token');
-        $from = (string) config('services.twilio.from');
-        $to = trim((string) $user->alert_sms_phone);
-
-        try {
-            Http::timeout(8)
-                ->withBasicAuth($sid, $token)
-                ->asForm()
-                ->post("https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json", [
-                    'From' => $from,
-                    'To' => $to,
-                    'Body' => Str::limit($body, 320, ''),
-                ])
-                ->throw();
-        } catch (\Throwable $e) {
-            Log::warning('Twilio SMS alert failed', ['error' => $e->getMessage()]);
         }
     }
 

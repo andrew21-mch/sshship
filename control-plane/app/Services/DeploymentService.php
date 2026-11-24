@@ -9,6 +9,7 @@ use App\Models\Deployment;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\User;
+use App\Services\Executor\ExecutorClient;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -17,7 +18,8 @@ class DeploymentService
 {
     public function queueDeploy(User $user, Project $project, string $trigger = 'dashboard', bool $createDeployPathIfMissing = true): Deployment
     {
-        if ($project->user_id !== $user->id) {
+        // Workspace developers/admins may deploy, not only the project creator.
+        if (! TeamAccess::for($user)->canDeployProject($project)) {
             throw new RuntimeException('Forbidden.');
         }
 
@@ -26,7 +28,7 @@ class DeploymentService
 
     public function queueRollback(User $user, Project $project, Deployment $target): Deployment
     {
-        if ($project->user_id !== $user->id) {
+        if (! TeamAccess::for($user)->canDeployProject($project)) {
             throw new RuntimeException('Forbidden.');
         }
         if ($target->project_id !== $project->id) {
@@ -115,6 +117,28 @@ class DeploymentService
         }
 
         return $primary;
+    }
+
+    /**
+     * Log text for display: live from the executor while running, else the stored log.
+     * With $offset, only the part after that byte offset is returned (incremental polling).
+     *
+     * @return array{chunk: string, length: int}
+     */
+    public function logFrom(Deployment $deployment, int $offset = 0): array
+    {
+        if ($deployment->status === Deployment::STATUS_RUNNING) {
+            $live = app(ExecutorClient::class)->liveLog((int) $deployment->id, $offset);
+            if ($live !== null) {
+                return ['chunk' => $live['chunk'], 'length' => $live['length']];
+            }
+        }
+        $log = (string) ($deployment->log ?? '');
+
+        return [
+            'chunk' => $offset > 0 ? (string) substr($log, min($offset, strlen($log))) : $log,
+            'length' => strlen($log),
+        ];
     }
 
     public function buildPayload(Deployment $deployment, bool $createDeployPathIfMissing = true): DeployPayload

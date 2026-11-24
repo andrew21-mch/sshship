@@ -164,6 +164,25 @@ class Server extends Model
     }
 
     /**
+     * Trust on first use: store the host key the executor saw on our first successful connection.
+     * Every later SSH connection is then verified against it (protects against MITM / IP takeover).
+     */
+    public function pinObservedHostKey(mixed $line): bool
+    {
+        if (! is_string($line) || ($line = trim($line)) === '' || filled($this->ssh_known_hosts)) {
+            return false;
+        }
+        // Expect "host keytype base64key" — reject anything that isn't a single known_hosts line.
+        if (str_contains($line, "\n") || ! preg_match('/^\S+ (ssh-|ecdsa-|sk-)\S+ [A-Za-z0-9+\/=]+$/', $line)) {
+            return false;
+        }
+
+        $this->forceFill(['ssh_known_hosts' => $line])->saveQuietly();
+
+        return true;
+    }
+
+    /**
      * Fields for executor SSH endpoints (/deploy, /exec, /ssh-test) and terminal exchange.
      *
      * @return array{host: string, port: int, ssh_user: string, ssh_private_key: string, ssh_known_hosts?: string}

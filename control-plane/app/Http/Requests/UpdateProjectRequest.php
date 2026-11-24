@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\DomainNames;
 use App\Models\Project;
 use App\Rules\PublicEndpoint;
 use App\Rules\SafeShellCommand;
@@ -21,6 +22,9 @@ class UpdateProjectRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->has('nginx_domain')) {
+            $this->merge(['nginx_domain' => DomainNames::normalize($this->input('nginx_domain'))]);
+        }
         if ($this->has('build_commands') && is_string($this->build_commands)) {
             $lines = array_values(array_filter(
                 array_map('trim', explode("\n", $this->build_commands)),
@@ -146,7 +150,7 @@ class UpdateProjectRequest extends FormRequest
             'git_http_token'  => ['sometimes', 'nullable', 'string'],
             'clear_git_http_token' => ['sometimes', 'boolean'],
             'nginx_enabled'    => ['sometimes', 'boolean'],
-            'nginx_domain'     => ['sometimes', 'nullable', 'string', 'max:255'],
+            'nginx_domain'     => ['sometimes', 'nullable', 'string', 'max:255', new DomainNames()],
             'nginx_upstream_port' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:65535'],
             'nginx_config'     => ['sometimes', 'nullable', 'string'],
             'health_check_url'  => ['sometimes', 'nullable', 'url', 'max:2048', new PublicEndpoint()],

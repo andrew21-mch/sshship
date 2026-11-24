@@ -431,50 +431,10 @@
                             <dt class="text-xs text-slate-500 w-20 flex-shrink-0">Config</dt>
                             <dd class="text-xs text-slate-400">{{ $project->nginx_config ? 'Custom' : 'Auto-generated' }}</dd>
                         </div>
-                        @if ($project->ssl_enabled)
-                        <div class="flex flex-wrap items-baseline gap-2">
-                            <dt class="text-xs text-slate-500 w-20 flex-shrink-0">SSL email</dt>
-                            <dd class="text-xs text-slate-400">{{ $project->ssl_email ?: 'No email (unsafe)' }}</dd>
-                        </div>
-                        @php $sslStatus = $project->sslStatus(); $sslDays = $project->sslDaysRemaining(); @endphp
-                        <div class="flex flex-wrap items-baseline gap-2">
-                            <dt class="text-xs text-slate-500 w-20 flex-shrink-0">Cert expiry</dt>
-                            <dd class="flex items-center gap-2">
-                                @if ($sslStatus === 'valid')
-                                    <span id="ssl-badge" class="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                                        ✓ Valid · {{ $sslDays }}d left
-                                    </span>
-                                @elseif ($sslStatus === 'expiring')
-                                    <span id="ssl-badge" class="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                                        ⚠ Expiring soon · {{ $sslDays }}d left
-                                    </span>
-                                @elseif ($sslStatus === 'expired')
-                                    <span id="ssl-badge" class="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-300">
-                                        ✗ Expired
-                                    </span>
-                                @else
-                                    <span id="ssl-badge" class="text-xs text-slate-500">Not checked yet</span>
-                                @endif
-                                @if ($project->ssl_checked_at)
-                                    <span class="text-[10px] text-slate-600">Checked {{ $project->ssl_checked_at->diffForHumans() }}</span>
-                                @endif
-                            </dd>
-                        </div>
-                        <div class="flex gap-2 mt-2">
-                            <button type="button" id="ssl-check-btn" onclick="sslCheck()"
-                                    class="rounded border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-700 transition-colors">
-                                Check certificate
-                            </button>
-                            <button type="button" id="ssl-renew-btn" onclick="sslRenew()"
-                                    class="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300 hover:bg-amber-400/10 transition-colors">
-                                Renew now (certbot)
-                            </button>
-                        </div>
-                        <div id="ssl-output" class="hidden mt-2 rounded bg-slate-950 border border-slate-800 p-3 font-mono text-[11px] text-slate-400 max-h-32 overflow-y-auto whitespace-pre-wrap"></div>
-                        @endif
                     </dl>
+                    @include('projects.partials.ssl-setup', ['project' => $project, 'canManage' => $canManageProject ?? false])
                 @else
-                    <p class="text-xs text-slate-500">Not configured. <a href="{{ route('projects.edit', $project) }}" class="text-emerald-400 hover:text-emerald-300">Enable in settings.</a></p>
+                    <p class="text-xs text-slate-500">{{ __('Not configured. HTTPS needs NGINX for this project:') }} <a href="{{ route('projects.edit', $project) }}" class="text-emerald-400 hover:text-emerald-300">{{ __('turn on NGINX in settings') }}</a>{{ __(', deploy once, then set up SSL here.') }}</p>
                 @endif
             </div>
 
@@ -845,56 +805,6 @@ jobs:
     document.getElementById('health-check-btn')?.addEventListener('click',  runHealthCheck);
 
     // ── SSL check / renew ─────────────────────────────────────────────────────
-    const SSL_CHECK_URL  = '{{ route('ssl.check',  $project) }}';
-    const SSL_RENEW_URL  = '{{ route('ssl.renew',  $project) }}';
-    const sslOutput = document.getElementById('ssl-output');
-
-    async function sslCheck() {
-        const btn = document.getElementById('ssl-check-btn');
-        if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
-        sslOutput?.classList.add('hidden');
-        try {
-            const res  = await axios.post(SSL_CHECK_URL);
-            const data = res.data;
-            const badge = document.getElementById('ssl-badge');
-            if (badge && data.ok) {
-                const colMap = { valid: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10', expiring: 'text-amber-300 border-amber-500/40 bg-amber-500/10', expired: 'text-red-300 border-red-500/40 bg-red-500/10' };
-                const col   = colMap[data.status] || '';
-                badge.className = `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${col}`;
-                badge.textContent = data.status === 'valid'
-                    ? `✓ Valid · ${data.days}d left`
-                    : data.status === 'expiring'
-                    ? `⚠ Expiring · ${data.days}d left`
-                    : '✗ Expired';
-            }
-            if (sslOutput) {
-                sslOutput.textContent = data.ok
-                    ? `Expires: ${data.expires_at}\nDays remaining: ${data.days}\nStatus: ${data.status}`
-                    : `Error: ${data.error}`;
-                sslOutput.classList.remove('hidden');
-            }
-        } catch (e) {
-            if (sslOutput) { sslOutput.textContent = e.response?.data?.error || e.message; sslOutput.classList.remove('hidden'); }
-        }
-        if (btn) { btn.disabled = false; btn.textContent = 'Check certificate'; }
-    }
-
-    async function sslRenew() {
-        if (!confirm('Run certbot renew on the server? This may cause a brief service interruption.')) return;
-        const btn = document.getElementById('ssl-renew-btn');
-        if (btn) { btn.disabled = true; btn.textContent = 'Renewing…'; }
-        if (sslOutput) { sslOutput.classList.add('hidden'); }
-        try {
-            const res = await axios.post(SSL_RENEW_URL);
-            if (sslOutput) { sslOutput.textContent = res.data.output || '(no output)'; sslOutput.classList.remove('hidden'); }
-        } catch (e) {
-            if (sslOutput) { sslOutput.textContent = e.response?.data?.error || e.message; sslOutput.classList.remove('hidden'); }
-        }
-        if (btn) { btn.disabled = false; btn.textContent = 'Renew now (certbot)'; }
-    }
-
-    window.sslCheck = sslCheck;
-    window.sslRenew = sslRenew;
 })();
 </script>
 @endsection

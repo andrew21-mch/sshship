@@ -31,7 +31,10 @@ class SuspiciousIpShield
         $ip = (string) $request->ip();
 
         // Signed-in users are never blocked (avoids locking out workspace owners).
-        if ($request->user()) {
+        // Token clients (ship CLI, Observatory) aren't resolved by the session guard here, and mobile
+        // carriers put thousands of users behind one CGNAT IP, so API tokens are left to Sanctum +
+        // per-user rate limits instead of IP bans.
+        if ($request->user() || $request->bearerToken()) {
             return $next($request);
         }
 
