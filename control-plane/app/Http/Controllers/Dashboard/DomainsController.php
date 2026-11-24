@@ -22,7 +22,9 @@ class DomainsController extends Controller
         $access = $this->teamAccess($request);
         $serverId = (int) $request->query('server', 0);
 
-        $allServers = $access->serversQuery()->orderBy('name')->get(['id', 'public_id', 'name', 'host', 'domains_scanned_at', 'domains_scan_error']);
+        // team_id / user_id are required: permission checks (canManageServer) read them.
+        $allServers = $access->serversQuery()->orderBy('name')
+            ->get(['id', 'public_id', 'name', 'host', 'team_id', 'user_id', 'domains_scanned_at', 'domains_scan_error']);
         $servers = $serverId > 0 ? $allServers->where('id', $serverId)->values() : $allServers;
         $servers->load(['domains.project:id,name']);
 

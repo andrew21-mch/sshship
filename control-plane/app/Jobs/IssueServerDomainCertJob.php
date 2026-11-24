@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\InAppNotification;
 use App\Models\ServerDomain;
 use App\Models\User;
+use App\Services\Ssl\NginxSiteBuilder;
 use App\Services\Ssl\ServerTlsScanner;
 use App\Services\Ssl\SslSetupService;
 use App\Services\ServerService;
@@ -31,6 +32,8 @@ class IssueServerDomainCertJob implements ShouldQueue
         public int $serverDomainId,
         public ?int $actorId = null,
         public bool $forceRenew = false,
+        /** When set, create an NGINX site first: ['type' => 'proxy'|'static', 'port' => int, 'root' => string, 'www' => bool] */
+        public ?array $site = null,
     ) {}
 
     /** @return array<int, object> */
@@ -47,7 +50,7 @@ class IssueServerDomainCertJob implements ShouldQueue
         return now()->addMinutes(30);
     }
 
-    public function handle(SslSetupService $ssl, ServerService $servers, ServerTlsScanner $scanner): void
+    public function handle(SslSetupService $ssl, ServerService $servers, ServerTlsScanner $scanner, NginxSiteBuilder $sites): void
     {
         $domain = ServerDomain::query()->with('server')->find($this->serverDomainId);
         if (! $domain || ! $domain->server) {
@@ -56,6 +59,25 @@ class IssueServerDomainCertJob implements ShouldQueue
 
         $names = $this->names($domain);
         $email = $this->actorId ? User::query()->whereKey($this->actorId)->value('email') : null;
+        $siteLog = '';
+
+        // One-click "add domain": make sure NGINX has a site for it before asking for a certificate.
+        if ($this->site !== null) {
+            try {
+                $res = $servers->execScript($domain->server, $sites->script($names, $this->site), 240);
+            } catch (\Throwable $e) {
+                $this->finish($domain, false, __('Could not reach the server: :error', ['error' => $e->getMessage()]), '');
+
+                return;
+            }
+            $siteLog = (string) ($res['output'] ?? '')."\n";
+            if (! ($res['ok'] ?? false) || ! str_contains($siteLog, 'SSHSHIP_SITE=')) {
+                preg_match('/SSHSHIP_ERROR=(\w+)/', $siteLog, $m);
+                $this->finish($domain, false, $ssl->explain($m[1] ?? null, $siteLog), $siteLog.($res['message'] ?? ''));
+
+                return;
+            }
+        }
 
         try {
             $result = $servers->execScript($domain->server, $ssl->scriptForNames($names, $email, $this->forceRenew), 360);
@@ -65,7 +87,7 @@ class IssueServerDomainCertJob implements ShouldQueue
             return;
         }
 
-        $output = (string) ($result['output'] ?? '').(isset($result['message']) ? "\n".$result['message'] : '');
+        $output = $siteLog.(string) ($result['output'] ?? '').(isset($result['message']) ? "\n".$result['message'] : '');
         $parsed = $ssl->parseResult((bool) ($result['ok'] ?? false), $output);
         if (! $parsed['ok']) {
             $this->finish($domain, false, (string) $parsed['error'], $output);
@@ -94,6 +116,13 @@ class IssueServerDomainCertJob implements ShouldQueue
     private function names(ServerDomain $domain): array
     {
         $names = [$domain->hostname];
+        if ($this->site !== null) {
+            if (! empty($this->site['www']) && ! str_starts_with($domain->hostname, 'www.')) {
+                $names[] = 'www.'.$domain->hostname;
+            }
+
+            return $names;
+        }
         // Cover the www / apex twin in the same NGINX site with one certificate.
         $twin = str_starts_with($domain->hostname, 'www.') ? substr($domain->hostname, 4) : 'www.'.$domain->hostname;
         $hasTwin = ServerDomain::query()

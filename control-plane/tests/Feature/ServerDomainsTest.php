@@ -179,7 +179,7 @@ class ServerDomainsTest extends TestCase
             ->assertOk()
             ->assertSee('prod')
             ->assertSee('api.example.com')
-            ->assertSee('Enable HTTPS')
+            ->assertSee('data-action="enable"', false)
             ->assertSee('Wrong certificate')
             ->assertSee('/etc/nginx/sites-enabled/shop');
     }
@@ -189,5 +189,115 @@ class ServerDomainsTest extends TestCase
         Queue::fake();
         $this->actingAs($this->owner)->get(route('domains.index'))->assertOk();
         Queue::assertPushed(\App\Jobs\ScanServerDomainsJob::class);
+    }
+
+    private function fakeDns(array $map): void
+    {
+        $this->app->instance(\App\Services\Ssl\DnsResolver::class, new class($map) extends \App\Services\Ssl\DnsResolver {
+            public function __construct(private array $map) {}
+
+            public function ips(string $host): array
+            {
+                return $this->map[$host] ?? [];
+            }
+        });
+    }
+
+    public function test_add_domain_checks_dns_first_and_allows_issue_anyway(): void
+    {
+        Queue::fake();
+        $this->fakeDns(['203.0.113.10' => ['203.0.113.10'], 'new.example.com' => ['104.21.3.4']]);
+        $url = route('servers.domains.add', $this->server);
+
+        $this->actingAs($this->owner)->postJson($url, ['hostname' => 'new.example.com', 'type' => 'proxy', 'port' => 3000])
+            ->assertStatus(422)->assertJson(['dns_mismatch' => true]);
+        Queue::assertNothingPushed();
+
+        $this->actingAs($this->owner)->postJson($url, ['hostname' => 'https://New.Example.com/', 'type' => 'proxy', 'port' => 3000, 'www' => 1, 'force' => 1])
+            ->assertStatus(202)->assertJson(['hostname' => 'new.example.com', 'state' => 'issuing']);
+        Queue::assertPushed(IssueServerDomainCertJob::class, fn ($j) => $j->site === ['type' => 'proxy', 'port' => 3000, 'root' => '', 'www' => true]);
+    }
+
+    public function test_add_domain_validates_input(): void
+    {
+        Queue::fake();
+        $url = route('servers.domains.add', $this->server);
+        $this->actingAs($this->owner)->postJson($url, ['hostname' => 'x.com;reboot', 'type' => 'proxy', 'port' => 80, 'force' => 1])->assertStatus(422);
+        $this->actingAs($this->owner)->postJson($url, ['hostname' => 'x.example.com', 'type' => 'static', 'root' => '/var/www/../etc', 'force' => 1])->assertStatus(422);
+        $this->actingAs($this->owner)->postJson($url, ['hostname' => 'x.example.com', 'type' => 'static', 'root' => '/var/www/x;rm', 'force' => 1])->assertStatus(422);
+        $this->actingAs($this->owner)->postJson($url, ['hostname' => '203.0.113.5', 'type' => 'proxy', 'port' => 80, 'force' => 1])->assertStatus(422);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_one_click_job_creates_site_issues_and_verifies(): void
+    {
+        $newScan = $this->scanOutput()."SITE\t/etc/nginx/sites-available/sshship-new.example.com.conf\tnew.example.com\t1\t/etc/letsencrypt/live/new.example.com/fullchain.pem\n"
+            ."CERT\tnew.example.com\t".now()->addDays(89)->format('M j H:i:s Y')." GMT\tC = US, O = Let's Encrypt, CN = R11\tnew.example.com\n";
+        $calls = [];
+        $mock = Mockery::mock(ServerService::class);
+        $mock->shouldReceive('execScript')->andReturnUsing(function ($server, $script) use (&$calls, $newScan) {
+            $calls[] = $script;
+
+            return match (count($calls)) {
+                1 => ['ok' => true, 'output' => "==> Creating NGINX site\nSSHSHIP_SITE=created file=/etc/nginx/sites-available/sshship-new.example.com.conf\n"],
+                2 => ['ok' => true, 'output' => "SSHSHIP_OK=1 name=new.example.com\n"],
+                default => ['ok' => true, 'output' => $newScan],
+            };
+        });
+        $this->app->instance(ServerService::class, $mock);
+        Http::fake(['https://new.example.com/*' => Http::response('', 302)]);
+
+        $domain = ServerDomain::query()->create(['server_id' => $this->server->id, 'hostname' => 'new.example.com', 'ssl_status' => 'issuing']);
+        app()->call([new IssueServerDomainCertJob($domain->id, $this->owner->id, false, ['type' => 'proxy', 'port' => 8080, 'root' => '', 'www' => false]), 'handle']);
+
+        $this->assertStringContainsString("base64 -d", $calls[0]);
+        $this->assertStringContainsString(base64_encode(app(\App\Services\Ssl\NginxSiteBuilder::class)->config(['new.example.com'], ['type' => 'proxy', 'port' => 8080])), $calls[0]);
+        $this->assertStringContainsString("-d 'new.example.com'", $calls[1]);
+
+        $domain->refresh();
+        $this->assertSame('active', $domain->state());
+        $this->assertTrue($domain->verified_public);
+        $this->assertStringContainsString('/etc/nginx/sites-available/sshship-new.example.com.conf', (string) $domain->nginx_file);
+    }
+
+    public function test_nginx_site_config_shapes(): void
+    {
+        $b = app(\App\Services\Ssl\NginxSiteBuilder::class);
+        $proxy = $b->config(['a.example.com', 'www.a.example.com'], ['type' => 'proxy', 'port' => 3000]);
+        $this->assertStringContainsString('server_name a.example.com www.a.example.com;', $proxy);
+        $this->assertStringContainsString('proxy_pass http://127.0.0.1:3000;', $proxy);
+        $this->assertStringContainsString('proxy_set_header Host $host;', $proxy);
+        $static = $b->config(['a.example.com'], ['type' => 'static', 'root' => '/var/www/site']);
+        $this->assertStringContainsString('root /var/www/site;', $static);
+        $this->assertStringContainsString('try_files $uri $uri/ =404;', $static);
+    }
+
+    public function test_domains_page_has_one_click_controls(): void
+    {
+        Queue::fake();
+        $this->actingAs($this->owner)->get(route('domains.index'))
+            ->assertOk()
+            ->assertSee('data-toggle-add>', false)
+            ->assertSee('+ Add domain &amp; HTTPS', false)
+            ->assertSee('Set up domain &amp; HTTPS', false)
+            ->assertSee('data-auto-scan', false)
+            // the project domain not in NGINX yet gets a one-click button
+            ->assertSee('data-prefill-add', false);
+    }
+
+    public function test_viewer_sees_status_but_no_action_buttons(): void
+    {
+        Queue::fake();
+        $this->fakeServer($this->scanOutput());
+        app(ServerTlsScanner::class)->scan($this->server);
+        $viewer = User::factory()->create(['email_verified_at' => now()]);
+        TeamMember::query()->create(['team_id' => $this->server->team_id, 'user_id' => $viewer->id, 'role' => TeamMember::ROLE_VIEWER, 'accepted_at' => now()]);
+        $viewer->forceFill(['current_team_id' => $this->server->team_id])->save();
+
+        $this->actingAs($viewer)->get(route('domains.index'))
+            ->assertOk()
+            ->assertSee('api.example.com')
+            ->assertDontSee('data-action="enable"', false)
+            ->assertDontSee('data-toggle-add>', false);
     }
 }

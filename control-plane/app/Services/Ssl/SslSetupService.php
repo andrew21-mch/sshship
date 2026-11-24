@@ -159,6 +159,7 @@ BASH;
             $code === 'needs_root' => __('The SSH user needs root or passwordless sudo to install certificates.'),
             $code === 'no_nginx' => __('NGINX is not installed on this server. Turn on NGINX for this project and deploy once.'),
             $code === 'certbot_install_failed' => __('Could not install certbot automatically. Install it on the server (apt install certbot python3-certbot-nginx) and try again.'),
+            $code === 'nginx_invalid' => __('NGINX rejected the new site configuration, so nothing was changed. See the log below.'),
             $code === 'no_server_block' => __('NGINX has no site for this domain yet. Turn on NGINX for this project, deploy once, then set up SSL.'),
             str_contains($o, 'nxdomain') || str_contains($o, 'dns problem') => __('The domain does not resolve. Create an A record pointing to your server and wait a few minutes for DNS to update.'),
             str_contains($o, 'timeout during connect') || str_contains($o, 'firewall') || str_contains($o, 'connection refused') => __('Let’s Encrypt could not reach your server on port 80. Open ports 80 and 443 in the server firewall and your cloud provider’s security group.'),
