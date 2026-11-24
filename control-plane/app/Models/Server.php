@@ -38,6 +38,7 @@ class Server extends Model
             'infra_health_ignore' => 'array',
             'metrics_fail_streak' => 'integer',
             'unreachable_notified_at' => 'datetime',
+            'domains_scanned_at' => 'datetime',
         ];
     }
 
@@ -111,6 +112,11 @@ class Server extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(ServerGroup::class, 'server_group_id');
+    }
+
+    public function domains(): HasMany
+    {
+        return $this->hasMany(ServerDomain::class)->orderBy('hostname');
     }
 
     public function projects(): HasMany
