@@ -345,7 +345,11 @@ exit 1
 }
 
 func Run(ctx context.Context, p *Payload, sshRetries int) Result {
-	log := &joblog.Buffer{}
+	return RunWithLog(ctx, p, sshRetries, &joblog.Buffer{})
+}
+
+// RunWithLog is Run with a caller-owned buffer, so the log can be read live while the deploy runs.
+func RunWithLog(ctx context.Context, p *Payload, sshRetries int, log *joblog.Buffer) Result {
 	jobID := p.DeploymentID
 	if jobID == "" {
 		jobID = "unknown"

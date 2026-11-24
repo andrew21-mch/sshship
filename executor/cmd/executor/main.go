@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -23,6 +24,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/stackpilot/executor/internal/config"
 	"github.com/stackpilot/executor/internal/deploy"
+	"github.com/stackpilot/executor/internal/joblog"
 	"github.com/stackpilot/executor/internal/migrate"
 	"github.com/stackpilot/executor/internal/sshclient"
 	"golang.org/x/crypto/ssh"
@@ -160,6 +162,7 @@ func main() {
 
 	sem := make(chan struct{}, cfg.MaxConcurrent)
 	store := newJobStore(500, 6*time.Hour)
+	var live sync.Map // deployment_id → *joblog.Buffer while running
 
 	mux := http.NewServeMux()
 
@@ -211,8 +214,17 @@ func main() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Duration(cfg.DeployTimeoutS)*time.Second)
 		defer cancel()
 
-		res := deploy.Run(ctx, p, cfg.SSHRetries)
+		// Live log: /logs/{deployment_id} serves this buffer while the deploy is running.
+		buf := &joblog.Buffer{}
+		if p.DeploymentID != "" {
+			live.Store(p.DeploymentID, buf)
+			store.set(p.DeploymentID, jobRecord{Status: "running"})
+		}
+		res := deploy.RunWithLog(ctx, p, cfg.SSHRetries, buf)
 		store.set(res.JobID, jobRecord{Status: res.Status, Logs: res.Logs, Error: res.Error, SHA: res.SHA})
+		if p.DeploymentID != "" {
+			live.Delete(p.DeploymentID)
+		}
 
 		writeJSON(w, http.StatusOK, map[string]any{
 			"job_id": res.JobID,
@@ -307,13 +319,28 @@ func main() {
 			return
 		}
 		id := r.PathValue("id")
+		// ?offset=N returns only bytes after N (cheap incremental polling on slow links).
+		offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		if v, ok := live.Load(id); ok {
+			buf := v.(*joblog.Buffer)
+			w.Header().Set("X-Log-Length", strconv.Itoa(buf.Len()))
+			w.Header().Set("X-Job-Status", "running")
+			_, _ = w.Write([]byte(buf.From(offset)))
+			return
+		}
 		rec, ok := store.get(id)
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte(rec.Logs))
+		w.Header().Set("X-Log-Length", strconv.Itoa(len(rec.Logs)))
+		w.Header().Set("X-Job-Status", rec.Status)
+		logs := rec.Logs
+		if offset > 0 && offset <= len(logs) {
+			logs = logs[offset:]
+		}
+		_, _ = w.Write([]byte(logs))
 	})
 
 	// ── POST /exec ────────────────────────────────────────────────────────────

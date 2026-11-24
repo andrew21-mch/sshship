@@ -244,6 +244,37 @@ class ExecutorClient
     }
 
     /**
+     * Live deploy log from the executor while a deployment runs.
+     *
+     * @return array{chunk: string, length: int, status: string}|null null when the executor has no log for it
+     */
+    public function liveLog(int $deploymentId, int $offset = 0): ?array
+    {
+        $secret = $this->sharedSecret();
+        if ($secret === '') {
+            return null;
+        }
+        try {
+            $res = $this->executorHttp($secret)
+                ->accept('text/plain')
+                ->timeout(5)
+                ->connectTimeout(2)
+                ->get($this->executorUrl().'/logs/'.$deploymentId, ['offset' => max(0, $offset)]);
+        } catch (\Throwable) {
+            return null;
+        }
+        if (! $res->successful()) {
+            return null;
+        }
+
+        return [
+            'chunk' => $res->body(),
+            'length' => (int) ($res->header('X-Log-Length') ?: strlen($res->body())),
+            'status' => (string) ($res->header('X-Job-Status') ?: 'unknown'),
+        ];
+    }
+
+    /**
      * GET /health on the executor (no auth — use only on a private bind address).
      *
      * @return array{ok: bool, detail: string}

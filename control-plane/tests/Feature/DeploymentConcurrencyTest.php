@@ -88,4 +88,35 @@ class DeploymentConcurrencyTest extends TestCase
 
         $this->assertSame(Deployment::STATUS_FAILED, $deployment->fresh()->status);
     }
+
+    public function test_running_deployment_serves_live_incremental_log(): void
+    {
+        Queue::fake();
+        config(['executor.url' => 'http://executor.test', 'executor.shared_secret' => 's']);
+        [$owner, , $project] = $this->setupProject();
+        $deployment = app(DeploymentService::class)->queueDeploy($owner, $project);
+        $deployment->update(['status' => Deployment::STATUS_RUNNING, 'started_at' => now()]);
+
+        \Illuminate\Support\Facades\Http::fake([
+            'executor.test/logs/*' => function ($request) {
+                $full = "step 1\nstep 2\n";
+                parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $q);
+                $off = (int) ($q['offset'] ?? 0);
+
+                return \Illuminate\Support\Facades\Http::response(substr($full, $off), 200, [
+                    'X-Log-Length' => (string) strlen($full),
+                    'X-Job-Status' => 'running',
+                ]);
+            },
+        ]);
+
+        $url = "/projects/{$project->id}/deployments/{$deployment->id}/status";
+        $this->actingAs($owner)->getJson($url)
+            ->assertOk()
+            ->assertJson(['log' => "step 1\nstep 2\n", 'log_length' => 14]);
+
+        $this->actingAs($owner)->getJson($url.'?offset=7')
+            ->assertOk()
+            ->assertJson(['log' => null, 'log_chunk' => "step 2\n", 'log_length' => 14]);
+    }
 }
