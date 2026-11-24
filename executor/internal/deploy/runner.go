@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -1027,26 +1028,34 @@ func boolToInt(b bool) int {
 }
 
 // runCertbot obtains/renews an SSL certificate via certbot.
+// Every hostname and the email are shell-quoted; Validate() has already rejected anything odd.
 func runCertbot(ctx context.Context, client *ssh.Client, p *Payload, log *joblog.Buffer) error {
 	_ = ctx
 
-	email := p.SslEmail
-	domain := p.NginxDomain
-
-	var script string
-	if email != "" {
-		script = fmt.Sprintf(`set -euo pipefail
-echo "==> Obtaining SSL certificate for %s"
-certbot --nginx -d %s --non-interactive --agree-tos -m %s --redirect
-echo "==> SSL certificate obtained/renewed successfully"
-`, domain, domain, email)
-	} else {
-		script = fmt.Sprintf(`set -euo pipefail
-echo "==> Obtaining SSL certificate for %s (no email)"
-certbot --nginx -d %s --non-interactive --agree-tos --register-unsafely-without-email --redirect
-echo "==> SSL certificate obtained/renewed successfully"
-`, domain, domain)
+	names, err := DomainNames(p.NginxDomain)
+	if err != nil {
+		return err
 	}
+	var dFlags []string
+	for _, n := range names {
+		if strings.HasPrefix(n, "*.") || net.ParseIP(n) != nil {
+			continue // wildcards need DNS-01, and IPs can't get a standard certificate
+		}
+		dFlags = append(dFlags, "-d "+ShellQuote(n))
+	}
+	if len(dFlags) == 0 {
+		return fmt.Errorf("no hostnames eligible for HTTP validation (wildcards need DNS validation)")
+	}
+	account := "--register-unsafely-without-email"
+	if p.SslEmail != "" {
+		account = "-m " + ShellQuote(p.SslEmail)
+	}
+
+	script := fmt.Sprintf(`set -euo pipefail
+echo "==> Obtaining SSL certificate for %s"
+certbot --nginx %s --non-interactive --agree-tos %s --redirect --keep-until-expiring
+echo "==> SSL certificate obtained/renewed successfully"
+`, ShellQuote(strings.Join(names, " ")), strings.Join(dFlags, " "), account)
 
 	log.WriteString("--- ssl/certbot ---\n")
 	out, err := sshclient.RunScript(client, script)

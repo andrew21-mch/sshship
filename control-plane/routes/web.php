@@ -337,6 +337,9 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     // SSL check / renew
     Route::post(  'projects/{project}/ssl/check',                             [\App\Http\Controllers\Dashboard\SslController::class, 'check'])->name('ssl.check');
     Route::post(  'projects/{project}/ssl/renew',                             [\App\Http\Controllers\Dashboard\SslController::class, 'renew'])->name('ssl.renew');
+    Route::post(  'projects/{project}/ssl/dns-check',                         [\App\Http\Controllers\Dashboard\SslController::class, 'dnsCheck'])->name('ssl.dns-check')->middleware('throttle:30,1');
+    Route::post(  'projects/{project}/ssl/setup',                             [\App\Http\Controllers\Dashboard\SslController::class, 'setup'])->name('ssl.setup')->middleware('throttle:10,1');
+    Route::get(   'projects/{project}/ssl/status',                            [\App\Http\Controllers\Dashboard\SslController::class, 'status'])->name('ssl.status');
 
     // Project clone
     Route::post(  'projects/{project}/clone',                                 [\App\Http\Controllers\Dashboard\ProjectWebController::class, 'clone'])->name('projects.clone');

@@ -27,14 +27,16 @@ class CheckSslCertificates extends Command
                 continue;
             }
 
-            $domain = trim($project->nginx_domain);
+            // First certificate hostname only; values are shell-quoted (never trust stored strings).
+            $domain = app(\App\Services\Ssl\SslSetupService::class)->certificateNames($project)[0] ?? null;
+            if (! $domain) {
+                continue;
+            }
 
             // Run openssl check on the server to avoid firewall issues
-            $script = <<<BASH
-timeout 10 openssl s_client -connect {$domain}:443 -servername {$domain} </dev/null 2>/dev/null \
-  | openssl x509 -noout -enddate 2>/dev/null \
-  | sed 's/notAfter=//'
-BASH;
+            $hostArg = escapeshellarg($domain.':443');
+            $sniArg = escapeshellarg($domain);
+            $script = "timeout 10 openssl s_client -connect {$hostArg} -servername {$sniArg} </dev/null 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | sed 's/notAfter=//'";
 
             try {
                 $result = $serverService->execScript($project->server, $script);
