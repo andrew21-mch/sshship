@@ -171,7 +171,9 @@ class SslSetupTest extends TestCase
             ->assertOk()
             ->assertSee('app.example.com')
             ->assertSee('HTTP only')
-            ->assertSee(route('projects.show', $this->project).'#ssl-panel', false);
+            // Managers get a one-click button pre-filled with the project's domain.
+            ->assertSee('data-prefill-add', false)
+            ->assertSee('data-hostname="app.example.com"', false);
 
         $this->project->forceFill(['ssl_enabled' => true, 'ssl_expires_at' => now()->addDays(60)])->save();
         $this->actingAs($this->owner)->get(route('domains.index'))->assertSee('HTTPS active');
