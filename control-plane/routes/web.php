@@ -337,6 +337,10 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     // SSL check / renew
     Route::post(  'projects/{project}/ssl/check',                             [\App\Http\Controllers\Dashboard\SslController::class, 'check'])->name('ssl.check');
     Route::post(  'projects/{project}/ssl/renew',                             [\App\Http\Controllers\Dashboard\SslController::class, 'renew'])->name('ssl.renew');
+    Route::post(  'servers/{server}/domains/scan',                           [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'scan'])->name('servers.domains.scan')->middleware('throttle:12,1');
+    Route::post(  'server-domains/{serverDomain}/https',                      [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'enable'])->name('server-domains.enable')->middleware('throttle:10,1');
+    Route::post(  'server-domains/{serverDomain}/renew',                      [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'renew'])->name('server-domains.renew')->middleware('throttle:10,1');
+    Route::get(   'server-domains/{serverDomain}',                            [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'status'])->name('server-domains.status');
     Route::get(   'domains',                                                 [\App\Http\Controllers\Dashboard\DomainsController::class, 'index'])->name('domains.index');
     Route::post(  'projects/{project}/ssl/dns-check',                         [\App\Http\Controllers\Dashboard\SslController::class, 'dnsCheck'])->name('ssl.dns-check')->middleware('throttle:30,1');
     Route::post(  'projects/{project}/ssl/setup',                             [\App\Http\Controllers\Dashboard\SslController::class, 'setup'])->name('ssl.setup')->middleware('throttle:10,1');

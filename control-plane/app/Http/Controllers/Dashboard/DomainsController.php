@@ -3,35 +3,67 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ScanServerDomainsJob;
+use App\Rules\DomainNames;
 use App\Support\HttpsState;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
-/** Every project domain in the workspace with its HTTPS status and the next step to take. */
+/**
+ * Domains & HTTPS, per server: everything NGINX actually serves (from a scan of /etc/nginx and the
+ * certificates on 443) plus project domains that are not configured on the server yet.
+ */
 class DomainsController extends Controller
 {
+    private const RESCAN_AFTER_HOURS = 6;
+
     public function index(Request $request)
     {
         $access = $this->teamAccess($request);
         $serverId = (int) $request->query('server', 0);
 
+        $allServers = $access->serversQuery()->orderBy('name')->get(['id', 'public_id', 'name', 'host', 'domains_scanned_at', 'domains_scan_error']);
+        $servers = $serverId > 0 ? $allServers->where('id', $serverId)->values() : $allServers;
+        $servers->load(['domains.project:id,name']);
+
         $projects = $access->projectsQuery()
-            ->with('server:id,name,host,public_id')
-            ->when($serverId > 0, fn ($q) => $q->where('server_id', $serverId))
-            ->orderBy('name')
+            ->whereIn('server_id', $servers->pluck('id'))
             ->get();
 
-        $rows = $projects->map(fn ($p) => ['project' => $p, 'https' => HttpsState::for($p)]);
+        $groups = [];
+        foreach ($servers as $server) {
+            // Keep scans fresh without making the page wait on SSH.
+            if ((! $server->domains_scanned_at || $server->domains_scanned_at->lt(now()->subHours(self::RESCAN_AFTER_HOURS)))
+                && Cache::add('domains-scan-kick:'.$server->id, 1, now()->addMinutes(10))) {
+                ScanServerDomainsJob::dispatch($server->id);
+            }
 
-        // Things that need attention first, then the rest.
-        $order = ['failed' => 0, 'expired' => 1, 'expiring' => 2, 'not_set_up' => 3, 'issuing' => 4, 'active' => 5];
-        $rows = $rows->sortBy(fn ($r) => $order[$r['https']['key']] ?? 9)->values();
+            $hostnames = $server->domains->pluck('hostname')->all();
+            $pending = $projects->where('server_id', $server->id)
+                ->filter(function ($p) use ($hostnames) {
+                    $names = DomainNames::split((string) $p->nginx_domain);
+
+                    return $names === [] || array_diff($names, $hostnames) !== [];
+                })
+                ->map(fn ($p) => ['project' => $p, 'https' => HttpsState::for($p)])
+                ->values();
+
+            $groups[] = [
+                'server' => $server,
+                'domains' => $server->domains->sortBy(fn ($d) => [
+                    ['failed' => 0, 'expired' => 1, 'mismatch' => 2, 'http' => 3, 'expiring' => 4, 'issuing' => 5, 'active' => 6][$d->state()] ?? 9,
+                    $d->hostname,
+                ])->values(),
+                'pending' => $pending,
+            ];
+        }
 
         return view('domains.index', [
             'title' => __('Domains & HTTPS'),
-            'rows' => $rows,
-            'servers' => $access->serversQuery()->orderBy('name')->get(['id', 'name']),
+            'groups' => $groups,
+            'servers' => $allServers,
             'serverId' => $serverId,
-            'counts' => $rows->countBy(fn ($r) => $r['https']['key']),
+            'canManage' => fn ($server) => $access->canManageServer($server),
         ]);
     }
 }

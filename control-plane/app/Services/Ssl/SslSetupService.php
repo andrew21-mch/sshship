@@ -62,10 +62,19 @@ class SslSetupService
     /** Bash run on the server. Every interpolated value is shell-quoted. */
     public function issueScript(Project $project, bool $forceRenew = false): string
     {
-        $names = $this->certificateNames($project);
+        return $this->scriptForNames($this->certificateNames($project), $project->ssl_email, $forceRenew);
+    }
+
+    /**
+     * certbot --nginx for any hostnames that already have an NGINX server block (project or not).
+     *
+     * @param  list<string>  $names  validated hostnames; the first one names the certificate
+     */
+    public function scriptForNames(array $names, ?string $email, bool $forceRenew = false): string
+    {
         $d = implode(' ', array_map(fn ($n) => '-d '.escapeshellarg($n), $names));
-        $account = filled($project->ssl_email)
-            ? '-m '.escapeshellarg((string) $project->ssl_email)
+        $account = filled($email)
+            ? '-m '.escapeshellarg((string) $email)
             : '--register-unsafely-without-email';
         $renew = $forceRenew ? '--force-renewal' : '--keep-until-expiring';
         $primary = escapeshellarg($names[0] ?? '');
