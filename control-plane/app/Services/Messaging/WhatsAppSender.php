@@ -23,12 +23,18 @@ class WhatsAppSender
 
     public function sendAlert(string $to, string $title, string $details): bool
     {
-        return $this->sendTemplate($to, (string) config('services.whatsapp.alert_template'), [$title, $details]);
+        return $this->sendTemplate($to, (string) config('services.whatsapp.alert_template'), [$title, $details], $this->languageFor(app()->getLocale()));
     }
 
     public function sendRenewal(string $to, string $workspace, string $plan, string $when, string $link): bool
     {
-        return $this->sendTemplate($to, (string) config('services.whatsapp.renewal_template'), [$workspace, $plan, $when, $link]);
+        return $this->sendTemplate($to, (string) config('services.whatsapp.renewal_template'), [$workspace, $plan, $when, $link], $this->languageFor(app()->getLocale()));
+    }
+
+    /** Use the UI locale when a template translation for it is approved, else the default language. */
+    private function languageFor(string $locale): ?string
+    {
+        return in_array($locale, (array) config('services.whatsapp.template_languages', []), true) ? $locale : null;
     }
 
     /**

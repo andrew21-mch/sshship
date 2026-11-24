@@ -194,7 +194,7 @@ class SupportTicketController extends Controller
         }
 
         try {
-            Mail::to($user->email)->send(new SupportTicketReplyMail(
+            Mail::to($user->email)->locale($user->preferredLocale())->send(new SupportTicketReplyMail(
                 ticket: $ticket,
                 body: $body,
                 threadUrl: url('/support/'.$ticket->id),

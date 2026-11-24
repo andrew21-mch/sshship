@@ -6,14 +6,14 @@
 
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-            <h1 class="text-xl font-semibold text-slate-50">Payments</h1>
+            <h1 class="text-xl font-semibold text-slate-50">{{ __('Payments') }}</h1>
             <p class="mt-1 text-sm text-slate-400">History for this workspace (team).</p>
         </div>
 
         <div class="flex items-center gap-3">
             @if($ownedTeams->count() > 1)
             <form method="get" action="{{ route('billing.payments') }}" class="shrink-0">
-                <label class="sr-only">Workspace</label>
+                <label class="sr-only">{{ __('Workspace') }}</label>
                 <select name="team" onchange="this.form.submit()" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200">
                     @foreach($ownedTeams as $t)
                         <option value="{{ $t->id }}" @selected($t->id === $billTeam->id)>{{ $t->name }}</option>
@@ -41,7 +41,7 @@
 
             <a href="{{ route('billing.index', ['team' => $billTeam->id]) }}#billing-plans"
                class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 transition-colors">
-                ← Billing
+                {{ __('← Billing') }}
             </a>
         </div>
     </div>
@@ -49,18 +49,18 @@
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         @if($payments->isEmpty())
             <div class="py-16 text-center">
-                <p class="text-sm text-slate-400">No payments yet.</p>
+                <p class="text-sm text-slate-400">{{ __('No payments yet.') }}</p>
             </div>
         @else
             <table class="w-full text-sm">
                 <thead class="bg-slate-800/50 border-b border-slate-800">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Provider</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Plan</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">Amount</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">Receipt</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ __('Date') }}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ __('Provider') }}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ __('Status') }}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ __('Plan') }}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ __('Amount') }}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ __('Receipt') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800/60">
@@ -102,7 +102,7 @@
                             <td class="px-4 py-3.5 text-right">
                                 <a href="{{ route('billing.payments.receipt', $p) }}"
                                    class="text-xs text-emerald-400 hover:text-emerald-300 transition-colors">
-                                    Download
+                                    {{ __('Download') }}
                                 </a>
                             </td>
                         </tr>

@@ -21,17 +21,17 @@
                 <div class="text-sm">
                     @if($isExpired)
                         <p class="font-medium text-slate-100">
-                            Your <span class="capitalize">{{ $plan }}</span> plan expired for <span class="text-slate-200">{{ $t->name }}</span>.
+                            {!! __('Your :plan plan expired for :team.', ['plan' => '<span class="capitalize">'.e($plan).'</span>', 'team' => '<span class="text-slate-200">'.e($t->name).'</span>']) !!}
                         </p>
                         <p class="mt-0.5 text-xs text-slate-300/80">
                             You’re currently on Free limits. @if($graceEnds) Your data is kept until {{ $graceEnds->format('M j, Y') }}. @endif Renew to restore paid features.
                         </p>
                     @else
                         <p class="font-medium text-slate-100">
-                            Your <span class="capitalize">{{ $plan }}</span> plan for <span class="text-slate-200">{{ $t->name }}</span> expires {{ $expiresAt->diffForHumans() }}.
+                            {!! __('Your :plan plan for :team expires :when.', ['plan' => '<span class="capitalize">'.e($plan).'</span>', 'team' => '<span class="text-slate-200">'.e($t->name).'</span>', 'when' => e($expiresAt->diffForHumans())]) !!}
                         </p>
                         <p class="mt-0.5 text-xs text-slate-300/80">
-                            Renew now to avoid dropping to Free limits.
+                            {{ __('Renew now to avoid dropping to Free limits.') }}
                         </p>
                     @endif
                 </div>
@@ -39,7 +39,7 @@
 
             <a href="{{ route('billing.index', ['team' => $t->id]) }}#billing-plans"
                class="shrink-0 rounded-lg {{ $isExpired ? 'bg-red-500 hover:bg-red-400' : 'bg-amber-500 hover:bg-amber-400' }} px-3 py-1.5 text-xs font-semibold text-slate-950 transition-colors">
-                Renew now →
+                {{ __('Renew now →') }}
             </a>
         </div>
     </div>

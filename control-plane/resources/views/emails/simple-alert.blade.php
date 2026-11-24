@@ -15,10 +15,10 @@
 @section('cta')
     @if($url)
         <div style="margin-top:16px;">
-            <a class="btn" href="{{ $url }}">Open</a>
+            <a class="btn" href="{{ $url }}">{{ __('Open') }}</a>
         </div>
         <div class="tiny muted" style="margin-top:12px;">
-            If the button doesn’t work, copy this link into your browser:
+            {{ __('If the button doesn’t work, copy this link into your browser:') }}
             <div style="margin-top:6px; word-break: break-all;"><a href="{{ $url }}">{{ $url }}</a></div>
         </div>
     @endif

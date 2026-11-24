@@ -25,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(\App\Http\Middleware\TrustProxies::class);
         $middleware->statefulApi();
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->web(append: [\App\Http\Middleware\SetLocale::class]);
+        // Locale cookie holds only "en"/"fr"; keep it readable without decryption.
+        $middleware->encryptCookies(except: ['locale']);
         // Payment providers can't send CSRF tokens; each webhook verifies itself (signature / API re-fetch).
         $middleware->validateCsrfTokens(except: ['stripe/*', 'webhooks/*']);
         $middleware->alias([

@@ -142,7 +142,7 @@ class AccountMonitoringController extends Controller
 
         $user->save();
 
-        return back()->with('status', 'Alert delivery settings updated.');
+        return back()->with('status', __('Alert delivery settings updated.'));
     }
 
     /** Mobile number + SMS / WhatsApp / Telegram toggles. */
@@ -163,7 +163,7 @@ class AccountMonitoringController extends Controller
                 ? Markets::normalizePhone($raw, 'XX') // full international number: trust its own code
                 : (Markets::exists($country) ? Markets::normalizePhone($raw, $country) : null);
             if ($digits === null) {
-                return back()->withErrors(['alert_sms_phone' => 'Enter a valid mobile number (pick the country, or start with +).'])->withInput();
+                return back()->withErrors(['alert_sms_phone' => __('Enter a valid mobile number (pick the country, or start with +).')])->withInput();
             }
             $user->alert_sms_phone = '+'.$digits;
         }
@@ -175,14 +175,14 @@ class AccountMonitoringController extends Controller
         }
         $user->save();
 
-        return back()->with('status', 'Phone and chat alerts updated.');
+        return back()->with('status', __('Phone and chat alerts updated.'));
     }
 
     public function connectTelegram(Request $request, TelegramBot $bot): RedirectResponse
     {
         $url = $bot->connectUrl($request->user());
         if (! $url) {
-            return back()->with('error', 'Telegram alerts are not set up on this instance yet.');
+            return back()->with('error', __('Telegram alerts are not set up on this instance yet.'));
         }
 
         return redirect()->away($url);
@@ -196,6 +196,6 @@ class AccountMonitoringController extends Controller
         }
         $user->forceFill(['telegram_chat_id' => null, 'alert_channel_telegram' => false])->save();
 
-        return back()->with('status', 'Telegram disconnected.');
+        return back()->with('status', __('Telegram disconnected.'));
     }
 }

@@ -70,7 +70,7 @@ class AlertEmailDigest
         }
 
         try {
-            Mail::to($to)->send(new SimpleAlertMail(
+            Mail::to($to)->locale($user->preferredLocale())->send(new SimpleAlertMail(
                 subjectLine: $subjectLine,
                 title: $title,
                 body: $body,

@@ -80,6 +80,8 @@ return [
         // Template "sshship_renewal": body with {{1}} workspace, {{2}} plan, {{3}} when, {{4}} renew link
         'renewal_template' => env('WHATSAPP_RENEWAL_TEMPLATE', 'sshship_renewal'),
         'template_language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'en'),
+        // Languages you have approved template translations for, e.g. "en,fr".
+        'template_languages' => array_values(array_filter(array_map('trim', explode(',', (string) env('WHATSAPP_TEMPLATE_LANGUAGES', 'en'))))),
     ],
 
     // Telegram bot for free alerts. Users connect with one tap (t.me/<bot>?start=<token>).

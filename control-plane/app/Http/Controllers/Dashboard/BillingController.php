@@ -28,7 +28,7 @@ class BillingController extends Controller
         $team  = $owned->firstWhere('id', $tid) ?? $owned->first();
 
         if (! $team) {
-            return redirect()->route('teams.create')->with('error', 'Create a workspace before managing billing.');
+            return redirect()->route('teams.create')->with('error', __('Create a workspace before managing billing.'));
         }
 
         $plans = Plan::query()
@@ -58,7 +58,7 @@ class BillingController extends Controller
         $team  = $owned->firstWhere('id', $tid) ?? $owned->first();
 
         if (! $team) {
-            return redirect()->route('teams.create')->with('error', 'Create a workspace before viewing payments.');
+            return redirect()->route('teams.create')->with('error', __('Create a workspace before viewing payments.'));
         }
 
         $payments = BillingPayment::query()
@@ -165,15 +165,15 @@ class BillingController extends Controller
         }
 
         if (! in_array($plan, PlanLimits::PLANS, true) || $plan === 'free') {
-            return redirect()->route('billing.index')->with('error', 'Invalid plan.');
+            return redirect()->route('billing.index')->with('error', __('Invalid plan.'));
         }
         if (! in_array($interval, ['monthly', 'yearly'], true)) {
-            return redirect()->route('billing.index')->with('error', 'Invalid interval.');
+            return redirect()->route('billing.index')->with('error', __('Invalid interval.'));
         }
 
         $team = $user->ownedTeams()->orderBy('name')->first();
         if (! $team) {
-            return redirect()->route('teams.create')->with('error', 'Create a workspace before upgrading.');
+            return redirect()->route('teams.create')->with('error', __('Create a workspace before upgrading.'));
         }
 
         return redirect()->route('billing.checkout', [$team, $plan, $interval]);
@@ -197,7 +197,7 @@ class BillingController extends Controller
 
         $gateway = $gateways->availableFor($country)[$data['gateway']] ?? null;
         if (! $gateway) {
-            return back()->withErrors(['gateway' => 'That payment method is not available for '.Markets::name($country).'.'])->withInput();
+            return back()->withErrors(['gateway' => __('That payment method is not available for :country.', ['country' => Markets::name($country)])])->withInput();
         }
 
         $phone = null;
@@ -205,15 +205,15 @@ class BillingController extends Controller
         if ($rawPhone !== '') {
             $phone = Markets::normalizePhone($rawPhone, $country);
             if ($phone === null) {
-                return back()->withErrors(['mobile_wallet_number' => 'Enter a valid '.Markets::name($country).' mobile number.'])->withInput();
+                return back()->withErrors(['mobile_wallet_number' => __('Enter a valid :country mobile number.', ['country' => Markets::name($country)])])->withInput();
             }
         } elseif ($gateway->kind() === 'momo') {
-            return back()->withErrors(['mobile_wallet_number' => 'Your Mobile Money number is required.'])->withInput();
+            return back()->withErrors(['mobile_wallet_number' => __('Your Mobile Money number is required.')])->withInput();
         }
 
         $quote = $pricing->quote($price, $gateway->currencyFor($country), $plan);
         if ($quote === null || $quote['amount'] <= 0) {
-            return $this->checkoutError('Local pricing is temporarily unavailable. Please try again shortly or pay by card.', $team);
+            return $this->checkoutError(__('Local pricing is temporarily unavailable. Please try again shortly or pay by card.'), $team);
         }
 
         $reference = $gateway->code() === 'pawapay'
@@ -260,7 +260,7 @@ class BillingController extends Controller
             ]);
             $billing->markFailed($payment, 'Could not start payment: '.mb_substr($e->getMessage(), 0, 180));
 
-            return $this->checkoutError('We could not start the payment with '.$gateway->label().'. You have not been charged. Please try again.', $team);
+            return $this->checkoutError(__('We could not start the payment with :method. You have not been charged. Please try again.', ['method' => __($gateway->label())]), $team);
         }
 
         if ($result->redirectUrl) {
@@ -310,14 +310,14 @@ class BillingController extends Controller
     private function resolvePlanPrice(string $plan, string $interval): array
     {
         if (! in_array($plan, PlanLimits::PLANS, true) || $plan === 'free') {
-            return [null, null, 'Invalid plan.'];
+            return [null, null, __('Invalid plan.')];
         }
         if (! in_array($interval, ['monthly', 'yearly'], true)) {
-            return [null, null, 'Invalid interval.'];
+            return [null, null, __('Invalid interval.')];
         }
         $planRow = Plan::query()->where('code', $plan)->where('is_active', true)->first();
         if (! $planRow) {
-            return [null, null, 'Plan not found.'];
+            return [null, null, __('Plan not found.')];
         }
         $price = PlanPrice::query()
             ->where('plan_id', $planRow->id)
@@ -325,7 +325,7 @@ class BillingController extends Controller
             ->where('is_active', true)
             ->first();
         if (! $price || $price->usd_cents <= 0) {
-            return [null, null, 'Plan price not configured.'];
+            return [null, null, __('Plan price not configured.')];
         }
 
         return [$planRow, $price, null];
@@ -337,7 +337,7 @@ class BillingController extends Controller
         $team->forceFill(['renewal_reminders_enabled' => $request->boolean('enabled')])->save();
 
         return redirect()->route('billing.index', ['team' => $team->id])
-            ->with('status', $team->renewal_reminders_enabled ? 'Renewal reminders turned on.' : 'Renewal reminders turned off.');
+            ->with('status', $team->renewal_reminders_enabled ? __('Renewal reminders turned on.') : __('Renewal reminders turned off.'));
     }
 
     public function portal(Request $request, Team $team)

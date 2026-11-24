@@ -4,13 +4,13 @@
 @section('description', 'Configure how monitoring alerts are delivered.')
 
 @section('breadcrumb')
-    <span class="text-sm text-slate-400">Alert delivery</span>
+    <span class="text-sm text-slate-400">{{ __('Alert delivery') }}</span>
 @endsection
 
 @section('topbar-actions')
     @if($observatoryUrl)
-        <a href="{{ $observatoryUrl }}" class="btn-primary-sm" title="Open Observatory">
-            Open Observatory
+        <a href="{{ $observatoryUrl }}" class="btn-primary-sm" title="{{ __('Open Observatory') }}">
+            {{ __('Open Observatory') }}
         </a>
     @endif
 @endsection
@@ -29,12 +29,12 @@
     @endif
 
     <div class="rounded-xl border border-sky-500/25 bg-sky-500/5 p-5 space-y-3">
-        <h1 class="text-xl font-semibold text-slate-50">Monitoring lives in Observatory</h1>
+        <h1 class="text-xl font-semibold text-slate-50">{{ __('Monitoring lives in Observatory') }}</h1>
         <p class="text-sm text-slate-400">
-            Charts, uptime, incidents, dashboards, and SSO are in Observatory. This page is only for alert delivery channels.
+            {{ __('Charts, uptime, incidents, dashboards, and SSO are in Observatory. This page is only for alert delivery channels.') }}
         </p>
         @if($observatoryUrl)
-            <a href="{{ $observatoryUrl }}" class="btn-primary inline-flex">Open Observatory →</a>
+            <a href="{{ $observatoryUrl }}" class="btn-primary inline-flex">{{ __('Open Observatory →') }}</a>
         @endif
     </div>
 
@@ -46,11 +46,11 @@
 
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h2 class="text-sm font-semibold text-slate-100">Alert delivery</h2>
-                <p class="mt-0.5 text-[11px] text-slate-500">One setup for all servers — email, Slack, Discord. In-app bell is always on.</p>
+                <h2 class="text-sm font-semibold text-slate-100">{{ __('Alert delivery') }}</h2>
+                <p class="mt-0.5 text-[11px] text-slate-500">{{ __('One setup for all servers — email, Slack, Discord. In-app bell is always on.') }}</p>
             </div>
             <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors shrink-0">
-                Save delivery settings
+                {{ __('Save delivery settings') }}
             </button>
         </div>
 
@@ -61,7 +61,7 @@
                        class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
                 <span>
                     <span class="block text-xs font-medium text-slate-200">Email</span>
-                    <span class="block text-[11px] text-slate-500 mt-0.5">Summaries + downtime mail</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">{{ __('Summaries + downtime mail') }}</span>
                 </span>
             </label>
             <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
@@ -70,7 +70,7 @@
                        class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
                 <span>
                     <span class="block text-xs font-medium text-slate-200">Slack</span>
-                    <span class="block text-[11px] text-slate-500 mt-0.5">Incoming webhook for all servers</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">{{ __('Incoming webhook for all servers') }}</span>
                 </span>
             </label>
             <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 cursor-pointer">
@@ -79,21 +79,21 @@
                        class="mt-0.5 h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-sky-500">
                 <span>
                     <span class="block text-xs font-medium text-slate-200">Discord</span>
-                    <span class="block text-[11px] text-slate-500 mt-0.5">Webhook for all servers</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">{{ __('Webhook for all servers') }}</span>
                 </span>
             </label>
         </div>
 
         <div class="grid gap-3 lg:grid-cols-2">
             <div class="space-y-1">
-                <label for="alert_email" class="block text-[11px] font-medium text-slate-400">Alert email</label>
+                <label for="alert_email" class="block text-[11px] font-medium text-slate-400">{{ __('Alert email') }}</label>
                 <input id="alert_email" name="alert_email" type="email"
                        value="{{ old('alert_email', $user->alert_email) }}"
                        placeholder="{{ $user->email }}"
                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
             </div>
             <div class="space-y-1">
-                <label for="infra_email_digest_minutes" class="block text-[11px] font-medium text-slate-400">Email summary every</label>
+                <label for="infra_email_digest_minutes" class="block text-[11px] font-medium text-slate-400">{{ __('Email summary every') }}</label>
                 <select id="infra_email_digest_minutes" name="infra_email_digest_minutes"
                         class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
                     @php
@@ -110,7 +110,7 @@
                 </select>
             </div>
             <div class="space-y-1 lg:col-span-2">
-                <label for="unreachable_alert_cooldown_minutes" class="block text-[11px] font-medium text-slate-400">Unreachable reminder every</label>
+                <label for="unreachable_alert_cooldown_minutes" class="block text-[11px] font-medium text-slate-400">{{ __('Unreachable reminder every') }}</label>
                 <select id="unreachable_alert_cooldown_minutes" name="unreachable_alert_cooldown_minutes"
                         class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
                     @php
@@ -134,18 +134,18 @@
                 </select>
             </div>
             <div class="space-y-1">
-                <label for="alert_slack_webhook" class="block text-[11px] font-medium text-slate-400">Slack webhook URL</label>
+                <label for="alert_slack_webhook" class="block text-[11px] font-medium text-slate-400">{{ __('Slack webhook URL') }}</label>
                 <input id="alert_slack_webhook" name="alert_slack_webhook" type="url"
                        value="{{ old('alert_slack_webhook', $user->alert_slack_webhook) }}"
-                       placeholder="https://hooks.slack.com/services/…"
+                       placeholder="{{ __('https://hooks.slack.com/services/…') }}"
                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
                 @error('alert_slack_webhook')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
             </div>
             <div class="space-y-1">
-                <label for="alert_discord_webhook" class="block text-[11px] font-medium text-slate-400">Discord webhook URL</label>
+                <label for="alert_discord_webhook" class="block text-[11px] font-medium text-slate-400">{{ __('Discord webhook URL') }}</label>
                 <input id="alert_discord_webhook" name="alert_discord_webhook" type="url"
                        value="{{ old('alert_discord_webhook', $user->alert_discord_webhook) }}"
-                       placeholder="https://discord.com/api/webhooks/…"
+                       placeholder="{{ __('https://discord.com/api/webhooks/…') }}"
                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
                 @error('alert_discord_webhook')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
             </div>
@@ -155,9 +155,9 @@
     {{-- Phone & chat: SMS, WhatsApp, Telegram --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5 space-y-4">
         <div>
-            <h2 class="text-sm font-semibold text-slate-100">Phone &amp; chat alerts</h2>
+            <h2 class="text-sm font-semibold text-slate-100">{{ __('Phone & chat alerts') }}</h2>
             <p class="mt-0.5 text-[11px] text-slate-500">
-                Critical alerts by SMS or WhatsApp, and every alert on Telegram (free). Billing renewal reminders use the same channels.
+                {{ __('Critical alerts by SMS or WhatsApp, and every alert on Telegram (free). Billing renewal reminders use the same channels.') }}
             </p>
         </div>
 
@@ -167,11 +167,11 @@
                 <p class="text-xs font-semibold text-slate-200">Telegram</p>
                 <p class="text-[11px] text-slate-500">
                     @if (! $telegramReady)
-                        Not set up on this instance yet.
+                        {{ __('Not set up on this instance yet.') }}
                     @elseif ($user->telegram_chat_id)
-                        Connected. Alerts arrive in your chat with the bot.
+                        {{ __('Connected. Alerts arrive in your chat with the bot.') }}
                     @else
-                        Tap connect, then press <span class="text-slate-300">Start</span> in Telegram.
+                        {{ __('Tap connect, then press Start in Telegram.') }}
                     @endif
                 </p>
             </div>
@@ -180,11 +180,11 @@
                     <form method="POST" action="{{ route('monitoring.telegram.disconnect') }}">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500">Disconnect</button>
+                        <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500">{{ __('Disconnect') }}</button>
                     </form>
                 @else
                     <a href="{{ route('monitoring.telegram.connect') }}" target="_blank" rel="noopener"
-                       class="rounded-lg bg-sky-500 px-3 py-1.5 text-[11px] font-semibold text-slate-950 hover:bg-sky-400">Connect Telegram</a>
+                       class="rounded-lg bg-sky-500 px-3 py-1.5 text-[11px] font-semibold text-slate-950 hover:bg-sky-400">{{ __('Connect Telegram') }}</a>
                 @endif
             @endif
         </div>
@@ -194,7 +194,7 @@
             @method('PUT')
             <div class="grid gap-2 sm:grid-cols-[180px_1fr]">
                 <div class="space-y-1">
-                    <label for="phone_country" class="block text-[11px] font-medium text-slate-400">Country</label>
+                    <label for="phone_country" class="block text-[11px] font-medium text-slate-400">{{ __('Country') }}</label>
                     <select id="phone_country" name="phone_country"
                             class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
                         @foreach (collect(\App\Support\Markets::COUNTRIES)->sortBy(fn ($c) => $c[0]) as $code => $c)
@@ -203,10 +203,10 @@
                     </select>
                 </div>
                 <div class="space-y-1">
-                    <label for="alert_sms_phone" class="block text-[11px] font-medium text-slate-400">Mobile number</label>
+                    <label for="alert_sms_phone" class="block text-[11px] font-medium text-slate-400">{{ __('Mobile number') }}</label>
                     <input id="alert_sms_phone" name="alert_sms_phone" type="tel" inputmode="tel" autocomplete="tel"
                            value="{{ old('alert_sms_phone', $user->alert_sms_phone) }}"
-                           placeholder="Local number, or +country code"
+                           placeholder="{{ __('Local number, or +country code') }}"
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
                     @error('alert_sms_phone')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
                 </div>
@@ -215,23 +215,23 @@
             <div class="grid gap-2 sm:grid-cols-3">
                 <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 {{ $smsProvider ? 'cursor-pointer' : 'opacity-50' }}">
                     <input type="checkbox" name="alert_channel_sms" value="1" class="mt-0.5" @checked($user->alert_channel_sms) @disabled(! $smsProvider)>
-                    <span><span class="block text-xs text-slate-200">SMS</span>
-                        <span class="block text-[11px] text-slate-500">{{ $smsProvider ? 'Critical alerts only' : 'Not set up yet' }}</span></span>
+                    <span><span class="block text-xs text-slate-200">{{ __('SMS') }}</span>
+                        <span class="block text-[11px] text-slate-500">{{ $smsProvider ? __('Critical alerts only') : __('Not set up yet') }}</span></span>
                 </label>
                 <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 {{ $whatsappReady ? 'cursor-pointer' : 'opacity-50' }}">
                     <input type="checkbox" name="alert_channel_whatsapp" value="1" class="mt-0.5" @checked($user->alert_channel_whatsapp) @disabled(! $whatsappReady)>
                     <span><span class="block text-xs text-slate-200">WhatsApp</span>
-                        <span class="block text-[11px] text-slate-500">{{ $whatsappReady ? 'Critical alerts only' : 'Not set up yet' }}</span></span>
+                        <span class="block text-[11px] text-slate-500">{{ $whatsappReady ? __('Critical alerts only') : __('Not set up yet') }}</span></span>
                 </label>
                 <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 {{ $user->telegram_chat_id ? 'cursor-pointer' : 'opacity-50' }}">
                     <input type="checkbox" name="alert_channel_telegram" value="1" class="mt-0.5" @checked($user->alert_channel_telegram) @disabled(! $user->telegram_chat_id)>
                     <span><span class="block text-xs text-slate-200">Telegram</span>
-                        <span class="block text-[11px] text-slate-500">{{ $user->telegram_chat_id ? 'All alerts' : 'Connect first' }}</span></span>
+                        <span class="block text-[11px] text-slate-500">{{ $user->telegram_chat_id ? __('All alerts') : __('Connect first') }}</span></span>
                 </label>
             </div>
 
             <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
-                Save phone &amp; chat settings
+                {{ __('Save phone & chat settings') }}
             </button>
         </form>
     </div>

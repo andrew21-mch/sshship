@@ -17,24 +17,24 @@
     <div class="panel">
         <div style="display:flex; flex-wrap:wrap; gap: 10px; justify-content:space-between;">
             <div>
-                <div class="tiny muted">Workspace</div>
+                <div class="tiny muted">{{ __('Workspace') }}</div>
                 <div style="font-weight:850; margin-top:2px;">{{ $team->name }}</div>
             </div>
             <div style="text-align:right;">
-                <div class="tiny muted">Amount</div>
+                <div class="tiny muted">{{ __('Amount') }}</div>
                 <div style="font-weight:900; font-size:16px; margin-top:2px;">{{ $amt }} {{ $currency }}</div>
             </div>
         </div>
         <div style="margin-top: 12px;">
-            <div><strong>Status:</strong> {{ $status }}</div>
-            <div><strong>Provider:</strong> {{ strtoupper((string) $payment->provider) }}</div>
-            <div><strong>Plan:</strong> {{ ucfirst((string) $payment->plan_code) }} ({{ (string) $payment->interval }})</div>
-            <div><strong>Date:</strong> {{ $date?->format('Y-m-d H:i:s') ?? '—' }}</div>
-            <div><strong>Receipt #:</strong> {{ $payment->id }}</div>
+            <div><strong>{{ __('Status:') }}</strong> {{ $status }}</div>
+            <div><strong>{{ __('Provider:') }}</strong> {{ strtoupper((string) $payment->provider) }}</div>
+            <div><strong>{{ __('Plan:') }}</strong> {{ ucfirst((string) $payment->plan_code) }} ({{ (string) $payment->interval }})</div>
+            <div><strong>{{ __('Date:') }}</strong> {{ $date?->format('Y-m-d H:i:s') ?? '—' }}</div>
+            <div><strong>{{ __('Receipt #:') }}</strong> {{ $payment->id }}</div>
             @if($payment->provider_reference)
-                <div><strong>Reference:</strong> <span class="mono">{{ $payment->provider_reference }}</span></div>
+                <div><strong>{{ __('Reference:') }}</strong> <span class="mono">{{ $payment->provider_reference }}</span></div>
             @elseif($payment->provider_resource_id)
-                <div><strong>Request id:</strong> <span class="mono">{{ $payment->provider_resource_id }}</span></div>
+                <div><strong>{{ __('Request id:') }}</strong> <span class="mono">{{ $payment->provider_resource_id }}</span></div>
             @endif
         </div>
     </div>
@@ -42,10 +42,10 @@
 
 @section('cta')
     <div style="margin-top:16px;">
-        <a class="btn" href="{{ $receiptUrl }}">Download receipt</a>
+        <a class="btn" href="{{ $receiptUrl }}">{{ __('Download receipt') }}</a>
     </div>
     <div class="tiny muted" style="margin-top:12px;">
-        Tip: open the receipt and use “Print / Save as PDF”.
+        {{ __('Tip: open the receipt and use “Print / Save as PDF”.') }}
     </div>
 @endsection
 

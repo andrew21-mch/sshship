@@ -74,10 +74,10 @@
 
             <div class="tiny muted">
                 <div>
-                    Sent by <a href="{{ $appUrl }}">{{ $appName }}</a>.
+                    {{ __('Sent by') }} <a href="{{ $appUrl }}">{{ $appName }}</a>.
                 </div>
                 <div style="margin-top:6px;">
-                    If you didn't expect this email, you can ignore it.
+                    {{ __('If you didn\'t expect this email, you can ignore it.') }}
                 </div>
             </div>
         </div>

@@ -9,11 +9,12 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements MustVerifyEmail, HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -29,6 +30,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'infra_email_digest_minutes',
         'unreachable_alert_cooldown_minutes',
         'alert_channel_email',
+        'locale',
         'alert_channel_telegram',
         'alert_channel_whatsapp',
         'alert_channel_slack',
@@ -91,6 +93,14 @@ class User extends Authenticatable implements MustVerifyEmail
             'weekly_report_email_enabled'   => 'boolean',
             'login_alert_email_enabled'     => 'boolean',
         ];
+    }
+
+    /** Mail and notifications sent to this user use their language (Laravel HasLocalePreference). */
+    public function preferredLocale(): string
+    {
+        $l = (string) ($this->locale ?? '');
+
+        return in_array($l, (array) config('stackpilot.locales', ['en']), true) ? $l : (string) config('app.locale', 'en');
     }
 
     public function isAdmin(): bool

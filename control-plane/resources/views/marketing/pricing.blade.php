@@ -17,22 +17,21 @@
         {{-- Header --}}
         <div class="mb-14 sm:mb-20">
             <h1 class="max-w-3xl font-display text-4xl font-medium tracking-tight text-slate-50 sm:text-6xl" data-motion-item>
-                Start free.
+                {{ __('Start free.') }}
             </h1>
             <p class="mt-6 max-w-xl text-base leading-relaxed text-slate-400 sm:text-lg" data-motion-item>
-                Deploy to your own VPS on every plan. Metrics and alerts start on Starter.
-                You pay for your servers, not ours.
-                <span id="currency-badge" class="text-slate-500">Prices in USD</span>
+                {{ __('Deploy to your own VPS on every plan. Metrics and alerts start on Starter. You pay for your servers, not ours.') }}
+                <span id="currency-badge" class="text-slate-500">{{ __('Prices in USD') }}</span>
             </p>
 
             <div class="mt-8 flex items-center gap-6 text-sm">
                 <button type="button" data-billing-mode="monthly"
                         class="font-medium text-slate-50 transition-colors">
-                    Monthly
+                    {{ __('Monthly') }}
                 </button>
                 <button type="button" data-billing-mode="yearly"
                         class="font-medium text-slate-500 transition-colors hover:text-slate-200">
-                    Yearly · 20% off
+                    {{ __('Yearly · 20% off') }}
                 </button>
             </div>
         </div>
@@ -43,13 +42,13 @@
             {{-- Free --}}
             <div class="flex flex-col border border-slate-800 p-6">
                 <div>
-                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Free</p>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">{{ __('Free') }}</p>
                     <div class="mt-3 flex items-baseline gap-1">
                         <span class="text-4xl font-bold text-slate-50">$0</span>
                         <span class="text-slate-400 text-sm">/mo</span>
                     </div>
-                    <p class="mt-1 text-xs text-slate-500 h-4">Forever free</p>
-                    <p class="mt-4 text-sm text-slate-400">Deploy your first project. No card needed.</p>
+                    <p class="mt-1 text-xs text-slate-500 h-4">{{ __('Forever free') }}</p>
+                    <p class="mt-4 text-sm text-slate-400">{{ __('Deploy your first project. No card needed.') }}</p>
                 </div>
 
                 <ul class="mt-6 space-y-2 text-sm text-slate-300 flex-1">
@@ -64,32 +63,32 @@
                     ] as $f)
                     <li class="flex items-center gap-2">
                         <svg class="h-3.5 w-3.5 text-emerald-400 shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M12.207 4.793a1 1 0 0 1 0 1.414l-5 5a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L6.5 9.086l4.293-4.293a1 1 0 0 1 1.414 0z"/></svg>
-                        {{ $f }}
+                        {{ __($f) }}
                     </li>
                     @endforeach
                 </ul>
 
                 <p class="mt-4 text-xs text-slate-500">
-                    Metrics &amp; threshold alerts on Starter+. Docker/systemd &amp; log-pattern alerts on Pro+.
+                    {{ __('Metrics & threshold alerts on Starter+. Docker/systemd & log-pattern alerts on Pro+.') }}
                 </p>
 
                 <a href="{{ route('register') }}"
                    class="mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
-                    Get started free
+                    {{ __('Get started free') }}
                 </a>
             </div>
 
             {{-- Starter --}}
             <div class="flex flex-col border border-slate-800 p-6">
                 <div>
-                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Starter</p>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ __('Starter') }}</p>
                     <div class="mt-3 flex items-baseline gap-1">
                         <span class="monthly-price text-4xl font-bold text-slate-50">$5</span>
                         <span class="yearly-price hidden text-4xl font-bold text-slate-50">$4</span>
                         <span class="text-slate-400 text-sm">/mo</span>
                     </div>
                     <p class="mt-1 text-xs text-slate-500 h-4 yearly-note hidden">Billed $48/yr · Save $12</p>
-                    <p class="mt-4 text-sm text-slate-400">For solo devs running real projects.</p>
+                    <p class="mt-4 text-sm text-slate-400">{{ __('For solo devs running real projects.') }}</p>
                 </div>
 
                 <ul class="mt-6 space-y-2 text-sm text-slate-300 flex-1">
@@ -107,33 +106,33 @@
                     ] as $f)
                     <li class="flex items-center gap-2">
                         <svg class="h-3.5 w-3.5 text-emerald-400 shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M12.207 4.793a1 1 0 0 1 0 1.414l-5 5a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L6.5 9.086l4.293-4.293a1 1 0 0 1 1.414 0z"/></svg>
-                        {{ $f }}
+                        {{ __($f) }}
                     </li>
                     @endforeach
                 </ul>
 
                 <a href="{{ auth()->check() ? route('billing.quick', ['starter', 'monthly']) : route('register') }}"
                    class="starter-monthly-btn mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
-                    Subscribe
+                    {{ __('Subscribe') }}
                 </a>
                 <a href="{{ auth()->check() ? route('billing.quick', ['starter', 'yearly']) : route('register') }}"
                    class="starter-yearly-btn hidden mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
-                    Subscribe
+                    {{ __('Subscribe') }}
                 </a>
             </div>
 
             {{-- Pro (highlighted) --}}
             <div class="relative flex flex-col border border-slate-500 p-6">
                 <div>
-                    <p class="text-xs font-medium text-slate-400">Most popular</p>
-                    <p class="mt-2 text-xs font-semibold uppercase tracking-wider text-slate-300">Pro</p>
+                    <p class="text-xs font-medium text-slate-400">{{ __('Most popular') }}</p>
+                    <p class="mt-2 text-xs font-semibold uppercase tracking-wider text-slate-300">{{ __('Pro') }}</p>
                     <div class="mt-3 flex items-baseline gap-1">
                         <span class="monthly-price text-4xl font-bold text-slate-50">$12</span>
                         <span class="yearly-price hidden text-4xl font-bold text-slate-50">$9</span>
                         <span class="text-slate-400 text-sm">/mo</span>
                     </div>
                     <p class="mt-1 text-xs text-slate-500 h-4 yearly-note hidden">Billed $108/yr · Save $36</p>
-                    <p class="mt-4 text-sm text-slate-400">Teams shipping to production daily.</p>
+                    <p class="mt-4 text-sm text-slate-400">{{ __('Teams shipping to production daily.') }}</p>
                 </div>
 
                 <ul class="mt-6 space-y-2 text-sm text-slate-300 flex-1">
@@ -157,32 +156,32 @@
                     ] as $f)
                     <li class="flex items-center gap-2">
                         <svg class="h-3.5 w-3.5 text-emerald-400 shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M12.207 4.793a1 1 0 0 1 0 1.414l-5 5a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L6.5 9.086l4.293-4.293a1 1 0 0 1 1.414 0z"/></svg>
-                        {{ $f }}
+                        {{ __($f) }}
                     </li>
                     @endforeach
                 </ul>
 
                 <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'monthly']) : route('register') }}"
                    class="pro-monthly-btn mt-7 block w-full bg-slate-50 px-4 py-2.5 text-center text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
-                    Subscribe
+                    {{ __('Subscribe') }}
                 </a>
                 <a href="{{ auth()->check() ? route('billing.quick', ['pro', 'yearly']) : route('register') }}"
                    class="pro-yearly-btn mt-7 hidden block w-full bg-slate-50 px-4 py-2.5 text-center text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
-                    Subscribe
+                    {{ __('Subscribe') }}
                 </a>
             </div>
 
             {{-- Business --}}
             <div class="flex flex-col border border-slate-800 p-6">
                 <div>
-                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Business</p>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">{{ __('Business') }}</p>
                     <div class="mt-3 flex items-baseline gap-1">
                         <span class="monthly-price text-4xl font-bold text-slate-50">$24</span>
                         <span class="yearly-price hidden text-4xl font-bold text-slate-50">$19</span>
                         <span class="text-slate-400 text-sm">/mo</span>
                     </div>
                     <p class="mt-1 text-xs text-slate-500 h-4 yearly-note hidden">Billed $228/yr · Save $60</p>
-                    <p class="mt-4 text-sm text-slate-400">Growing companies with large teams.</p>
+                    <p class="mt-4 text-sm text-slate-400">{{ __('Growing companies with large teams.') }}</p>
                 </div>
 
                 <ul class="mt-6 space-y-2 text-sm text-slate-300 flex-1">
@@ -198,25 +197,25 @@
                     ] as $f)
                     <li class="flex items-center gap-2">
                         <svg class="h-3.5 w-3.5 text-emerald-400 shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M12.207 4.793a1 1 0 0 1 0 1.414l-5 5a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L6.5 9.086l4.293-4.293a1 1 0 0 1 1.414 0z"/></svg>
-                        {{ $f }}
+                        {{ __($f) }}
                     </li>
                     @endforeach
                 </ul>
 
                 <a href="{{ auth()->check() ? route('billing.quick', ['business', 'monthly']) : route('register') }}"
                    class="business-monthly-btn mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
-                    Subscribe
+                    {{ __('Subscribe') }}
                 </a>
                 <a href="{{ auth()->check() ? route('billing.quick', ['business', 'yearly']) : route('register') }}"
                    class="business-yearly-btn hidden mt-7 block w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-center text-sm font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
-                    Subscribe
+                    {{ __('Subscribe') }}
                 </a>
             </div>
         </div>
 
         {{-- Trial note --}}
         <p class="mt-8 text-center text-sm text-slate-500">
-            The <span class="text-slate-300">Free</span> tier needs no card. Paid plans use Stripe Checkout. If this sshship instance offers a subscription trial, you’ll see it at checkout.
+            {{ __('The Free plan needs no card. Paid plans are prepaid monthly or yearly with Mobile Money, local cards or an international card.') }}
         </p>
 
         {{-- Location-based pricing notice (auto-detected, no callout for any specific region) --}}
@@ -228,17 +227,17 @@
             </div>
             <button type="button" data-dismiss-local-pricing
                     class="shrink-0 text-slate-500 hover:text-slate-300 transition-colors text-xs">
-                Dismiss
+                {{ __('Dismiss') }}
             </button>
         </div>
 
         {{-- Comparison table --}}
         <div class="mt-20 max-w-4xl mx-auto overflow-x-auto">
-            <h2 class="text-2xl font-bold text-slate-50 text-center mb-8">Compare plans</h2>
+            <h2 class="text-2xl font-bold text-slate-50 text-center mb-8">{{ __('Compare plans') }}</h2>
             <table class="w-full text-sm border-collapse">
                 <thead>
                     <tr class="border-b border-slate-800">
-                        <th class="text-left py-3 pr-6 text-slate-400 font-medium w-1/3">Feature</th>
+                        <th class="text-left py-3 pr-6 text-slate-400 font-medium w-1/3">{{ __('Feature') }}</th>
                         @foreach(['Free', 'Starter', 'Pro', 'Business'] as $plan)
                             <th class="text-center py-3 px-3 text-slate-300 font-semibold {{ $plan === 'Pro' ? 'text-emerald-400' : '' }}">{{ $plan }}</th>
                         @endforeach
@@ -274,7 +273,7 @@
                     @endphp
                     @foreach ($rows as [$label, $free, $starter, $pro, $biz])
                     <tr class="hover:bg-slate-800/20 transition-colors">
-                        <td class="py-3 pr-6 text-slate-400">{{ $label }}</td>
+                        <td class="py-3 pr-6 text-slate-400">{{ __($label) }}</td>
                         @foreach([$free, $starter, $pro, $biz] as $val)
                         <td class="py-3 px-3 text-center">
                             @if ($val === true)
@@ -282,7 +281,7 @@
                             @elseif ($val === false)
                                 <svg class="h-4 w-4 text-slate-700 mx-auto" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 011.06 0L8 6.94l3.22-3.22a.75.75 0 111.06 1.06L9.06 8l3.22 3.22a.75.75 0 11-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 01-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 010-1.06z"/></svg>
                             @else
-                                <span class="text-slate-300 text-xs font-medium">{{ $val }}</span>
+                                <span class="text-slate-300 text-xs font-medium">{{ __($val) }}</span>
                             @endif
                         </td>
                         @endforeach
@@ -294,7 +293,7 @@
 
         {{-- FAQ --}}
         <div class="mt-20 max-w-3xl mx-auto">
-            <h2 class="text-2xl font-bold text-slate-50 text-center mb-8">Common questions</h2>
+            <h2 class="text-2xl font-bold text-slate-50 text-center mb-8">{{ __('Common questions') }}</h2>
             <div class="space-y-3">
                 @foreach([
                     ['Do I need to provide my own servers?',
@@ -314,10 +313,10 @@
                 ] as [$q, $a])
                 <details class="group cursor-pointer border-b border-slate-800 py-4">
                     <summary class="flex items-center justify-between text-sm font-medium text-slate-200 list-none select-none">
-                        {{ $q }}
+                        {{ __($q) }}
                         <svg class="h-4 w-4 text-slate-500 shrink-0 ml-4 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
                     </summary>
-                    <p class="mt-3 text-sm text-slate-400">{{ $a }}</p>
+                    <p class="mt-3 text-sm text-slate-400">{{ __($a) }}</p>
                 </details>
                 @endforeach
             </div>
@@ -325,11 +324,11 @@
 
         {{-- Bottom CTA --}}
         <div class="mt-20 text-center">
-            <h2 class="text-2xl font-bold text-slate-50">Ready to deploy?</h2>
-            <p class="mt-3 text-slate-400">Start on the free plan. No card. No commitment.</p>
+            <h2 class="text-2xl font-bold text-slate-50">{{ __('Ready to deploy?') }}</h2>
+            <p class="mt-3 text-slate-400">{{ __('Start on the free plan. No card. No commitment.') }}</p>
             <a href="{{ route('register') }}"
                class="mt-6 inline-flex items-center bg-slate-50 px-6 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-slate-200">
-                Create free account
+                {{ __('Create free account') }}
             </a>
         </div>
 

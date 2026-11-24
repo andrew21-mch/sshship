@@ -162,7 +162,7 @@ class BillingService
         }
 
         try {
-            Mail::to($email)->send(new BillingPaymentReceiptMail($team, $payment, $team->owner?->name));
+            Mail::to($email)->locale($team->owner?->preferredLocale() ?? config('app.locale'))->send(new BillingPaymentReceiptMail($team, $payment, $team->owner?->name));
         } catch (\Throwable $e) {
             Log::warning('Payment receipt email failed', [
                 'payment_id' => $payment->id,

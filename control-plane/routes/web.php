@@ -53,6 +53,10 @@ use App\Http\Controllers\MarketingVpsController;
 use App\Http\Controllers\PublicStatusPageController;
 use Illuminate\Support\Facades\Route;
 
+// ── Language switch (works signed in or out) ─────────────────────────────────
+Route::get('/locale/{locale}', [\App\Http\Controllers\LocaleController::class, 'switch'])
+    ->where('locale', '[a-z]{2}')->name('locale.switch');
+
 // ── Marketing ────────────────────────────────────────────────────────────────
 Route::view('/', 'marketing.home')->name('home');
 Route::view('/features', 'marketing.features')->name('features');

@@ -164,6 +164,9 @@ return [
         return 'https://observatory.'.$host;
     })(),
 
+    // UI languages. English strings are the translation keys; French lives in lang/fr.json.
+    'locales' => ['en', 'fr'],
+
     'billing' => [
         /*
         | Optional paid-plan trial in days (Stripe subscription trial).

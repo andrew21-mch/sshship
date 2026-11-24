@@ -6,13 +6,13 @@
 
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-            <h1 class="text-xl font-semibold text-slate-50">Billing & subscription</h1>
-            <p class="mt-1 text-sm text-slate-400">Subscriptions are per <strong class="text-slate-300">workspace</strong> (team). Limits for the app follow your <a href="{{ route('dashboard') }}" class="text-emerald-400 hover:underline">active workspace</a>.</p>
+            <h1 class="text-xl font-semibold text-slate-50">{{ __('Billing & subscription') }}</h1>
+            <p class="mt-1 text-sm text-slate-400">{{ __('Plans are per workspace (team). App limits follow your active workspace.') }}</p>
         </div>
         <div class="flex items-center gap-3">
             @if($ownedTeams->count() > 1)
             <form method="get" action="{{ route('billing.index') }}" class="shrink-0">
-                <label class="sr-only">Workspace</label>
+                <label class="sr-only">{{ __('Workspace') }}</label>
                 <select name="team" data-auto-submit-select class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200">
                     @foreach($ownedTeams as $t)
                         <option value="{{ $t->id }}" @selected($t->id === $billTeam->id)>{{ $t->name }}</option>
@@ -23,7 +23,7 @@
 
             <a href="{{ route('billing.payments', ['team' => $billTeam->id]) }}"
                class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 transition-colors">
-                Payments →
+                {{ __('Payments →') }}
             </a>
         </div>
     </div>
@@ -70,7 +70,7 @@
                         @method('PUT')
                         <input type="hidden" name="enabled" value="{{ $billTeam->renewal_reminders_enabled ? 0 : 1 }}">
                         <button type="submit" class="text-[11px] text-slate-500 hover:text-slate-300 underline-offset-2 hover:underline">
-                            {{ $billTeam->renewal_reminders_enabled ? 'Renewal reminders on (7, 3, 1 days before) · turn off' : 'Renewal reminders off · turn on' }}
+                            {{ $billTeam->renewal_reminders_enabled ? __('Renewal reminders on (7, 3, 1 days before) · turn off') : __('Renewal reminders off · turn on') }}
                         </button>
                     </form>
                 @endif
@@ -125,10 +125,10 @@
                     Renew yearly (−20%)
                 </a>
             @elseif($billingLimits->isFree())
-                <a href="{{ route('pricing') }}" class="btn-primary-sm">Compare plans →</a>
+                <a href="{{ route('pricing') }}" class="btn-primary-sm">{{ __('Compare plans →') }}</a>
             @else
                 <a href="#billing-plans" class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors">
-                    Change plan →
+                    {{ __('Change plan →') }}
                 </a>
             @endif
         </div>
@@ -156,8 +156,8 @@
         <h2 class="text-sm font-semibold text-slate-300 mb-4">{{ $sectionTitle }}</h2>
         <div class="flex items-center gap-3 mb-5">
             <div class="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 p-1 text-xs">
-                <button type="button" data-billing-mode="monthly" class="rounded-full px-4 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">Monthly</button>
-                <button type="button" data-billing-mode="yearly" class="rounded-full px-4 py-1.5 font-medium transition-colors text-slate-400 hover:text-slate-200">Yearly <span class="ml-1 text-emerald-400 font-semibold">–20%</span></button>
+                <button type="button" data-billing-mode="monthly" class="rounded-full px-4 py-1.5 font-medium transition-colors bg-slate-700 text-slate-50">{{ __('Monthly') }}</button>
+                <button type="button" data-billing-mode="yearly" class="rounded-full px-4 py-1.5 font-medium transition-colors text-slate-400 hover:text-slate-200">{{ __('Yearly') }} <span class="ml-1 text-emerald-400 font-semibold">–20%</span></button>
             </div>
         </div>
 
@@ -193,7 +193,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <p class="text-xs font-semibold {{ $textClass }} uppercase tracking-wider">{{ $p->name }}</p>
                         @if($isCurrent)
-                            <span class="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">Current</span>
+                            <span class="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">{{ __('Current') }}</span>
                         @endif
                     </div>
                     <div class="mt-2 flex items-baseline gap-2">
@@ -206,7 +206,7 @@
                             {{ number_format($localQ['amount'], \App\Support\Markets::isZeroDecimal($localQ['currency']) ? 0 : 2) }} {{ $localQ['currency'] }} / month in {{ \App\Support\Markets::name($localCountry) }}
                         </p>
                     @endif
-                    <p class="mt-3 text-[11px] text-slate-500 leading-relaxed">Mobile Money, local card or international card at checkout.</p>
+                    <p class="mt-3 text-[11px] text-slate-500 leading-relaxed">{{ __('Mobile Money, local card or international card at checkout.') }}</p>
                     <div class="mt-4 space-y-2">
                         <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'monthly']) }}" class="monthly-link block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">{{ $ctaLabel }}</a>
                         <a href="{{ route('billing.checkout', [$billTeam, $p->code, 'yearly']) }}" class="yearly-link hidden block w-full rounded-lg {{ $btnClass }} px-4 py-2 text-center text-xs font-semibold text-slate-950 transition-colors">{{ $ctaLabel }}</a>

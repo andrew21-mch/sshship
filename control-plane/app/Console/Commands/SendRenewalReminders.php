@@ -54,7 +54,14 @@ class SendRenewalReminders extends Command
                         continue;
                     }
 
-                    $this->remind($team, $team->owner, $stage, $sms, $whatsapp, $telegram);
+                    // Build every message (email, SMS, WhatsApp, Telegram) in the owner's language.
+                    $previous = app()->getLocale();
+                    app()->setLocale($team->owner->preferredLocale());
+                    try {
+                        $this->remind($team, $team->owner, $stage, $sms, $whatsapp, $telegram);
+                    } finally {
+                        app()->setLocale($previous);
+                    }
                     $team->forceFill([
                         'renewal_reminder_stage' => $stage,
                         'renewal_reminder_for_expiry' => $team->plan_expires_at,
@@ -123,7 +130,7 @@ class SendRenewalReminders extends Command
         InAppNotification::notify($owner->id, 'billing.renewal', $title, $body, $link);
 
         try {
-            Mail::to($owner->email)->send(new SimpleAlertMail(
+            Mail::to($owner->email)->locale($owner->preferredLocale())->send(new SimpleAlertMail(
                 subjectLine: $title,
                 title: $title,
                 body: $body,

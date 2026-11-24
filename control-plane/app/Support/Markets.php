@@ -78,7 +78,7 @@ final class Markets
 
     public static function name(string $country): string
     {
-        return self::COUNTRIES[strtoupper($country)][0] ?? strtoupper($country);
+        return __(self::COUNTRIES[strtoupper($country)][0] ?? strtoupper($country));
     }
 
     public static function currency(string $country): string

@@ -9,7 +9,7 @@
 
 @section('intro')
     <div>
-        We received a request to reset your password. If you didn’t request this, you can ignore this email.
+        {{ __('We received a request to reset your password. If you didn’t request this, you can ignore this email.') }}
     </div>
 @endsection
 
@@ -21,10 +21,10 @@
 
 @section('cta')
     <div style="margin-top:16px;">
-        <a class="btn" href="{{ $resetUrl }}">Reset password</a>
+        <a class="btn" href="{{ $resetUrl }}">{{ __('Reset password') }}</a>
     </div>
     <div class="tiny muted" style="margin-top:12px;">
-        If the button doesn’t work, copy this link into your browser:
+        {{ __('If the button doesn’t work, copy this link into your browser:') }}
         <div style="margin-top:6px; word-break: break-all;"><a href="{{ $resetUrl }}">{{ $resetUrl }}</a></div>
     </div>
 @endsection

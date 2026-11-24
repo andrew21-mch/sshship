@@ -68,12 +68,12 @@
 
             @if($locked)
                 <a href="{{ route('pricing') }}"
-                   title="Upgrade to {{ $reqPlan }} to unlock {{ $item['label'] }}"
+                   title="{{ __('Upgrade to :plan to unlock :feature', ['plan' => $reqPlan, 'feature' => __($item['label'])]) }}"
                    class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 cursor-pointer hover:bg-slate-800/50 transition-colors">
                     <svg class="h-4 w-4 shrink-0 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}" />
                     </svg>
-                    <span class="flex-1">{{ $item['label'] }}</span>
+                    <span class="flex-1">{{ __($item['label']) }}</span>
                     <svg class="h-3 w-3 text-slate-700 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75"/>
                         <rect x="3" y="10.5" width="18" height="11.25" rx="2.25"/>
@@ -88,7 +88,7 @@
                          fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}" />
                     </svg>
-                    <span class="flex-1">{{ $item['label'] }}</span>
+                    <span class="flex-1">{{ __($item['label']) }}</span>
                     @if(!empty($item['external']) || !empty($item['external_handoff']))
                         <svg class="h-3 w-3 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
                     @endif
@@ -117,7 +117,7 @@
                         {{ ucfirst($plan) }}
                     </span>
                 @else
-                    <span class="text-[9px] font-bold uppercase tracking-wider text-amber-400">Upgrade</span>
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-amber-400">{{ __('Upgrade') }}</span>
                 @endif
             </span>
         </a>
@@ -129,7 +129,7 @@
             <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('profile.*') ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-300' }}" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
             </svg>
-            Profile
+            {{ __('Profile') }}
         </a>
 
         {{-- Admin link (only for admins) --}}
@@ -140,7 +140,7 @@
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
             </svg>
-            Admin panel
+            {{ __('Admin panel') }}
         </a>
         <a href="{{ route('admin.support-tickets.index') }}"
            class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
@@ -148,7 +148,7 @@
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H15m-9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H3.375m12.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-1.5m-12.75 0h1.5m-1.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h9.75m-9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H3.375"/>
             </svg>
-            Support tickets
+            {{ __('Support tickets') }}
         </a>
         <a href="{{ route('admin.system') }}"
            class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
@@ -156,7 +156,7 @@
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
             </svg>
-            Platform health
+            {{ __('Platform health') }}
         </a>
         <a href="{{ route('admin.executor-settings.edit') }}"
            class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
@@ -164,7 +164,7 @@
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12a7.5 7.5 0 0115 0v1.125c0 1.036.84 1.875 1.875 1.875H22.5m-18 0h16.125c1.036 0 1.875.84 1.875 1.875V18a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 18v-2.25m0-3.75V12" />
             </svg>
-            Executor settings
+            {{ __('Executor settings') }}
         </a>
         @if(\Illuminate\Support\Facades\Route::has('admin.logs'))
             <a href="{{ route('admin.logs') }}"
@@ -173,10 +173,12 @@
                 <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 17h6m-6-4h6m-7.5 8h9A2.25 2.25 0 0019.5 18.75V7.5L14.25 2.25H7.5A2.25 2.25 0 005.25 4.5v14.25A2.25 2.25 0 007.5 21z" />
                 </svg>
-                Logs
+                {{ __('Logs') }}
             </a>
         @endif
         @endif
+
+        <div class="px-3 py-2">@include('partials.locale-switcher')</div>
 
         <form method="POST" action="{{ route('logout') }}">
             @csrf
@@ -185,7 +187,7 @@
                 <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-red-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
                 </svg>
-                Sign out
+                {{ __('Sign out') }}
             </button>
         </form>
     </div>
