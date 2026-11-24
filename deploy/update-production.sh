@@ -197,6 +197,8 @@ npm run build
 echo "==> Migrate + clear caches"
 php artisan migrate --force
 php artisan optimize:clear || true
+# Rebuild config/route/view/event caches (clearing alone left production uncached on every request).
+php artisan optimize || { echo "WARN: cache build failed; running uncached" >&2; php artisan optimize:clear || true; }
 
 echo "==> Build executor"
 cd "$EX_DIR"
@@ -253,6 +255,7 @@ echo "==> Restart services"
 systemctl restart sshship-queue sshship-scheduler sshship-executor 2>/dev/null \
   || systemctl restart stackpilot-queue stackpilot-scheduler stackpilot-executor 2>/dev/null \
   || true
+bash "$REPO_DIR/deploy/scripts/tune-web.sh" "$PHP_FPM_SERVICE" || echo "WARN: performance tuning skipped" >&2
 systemctl reload "$PHP_FPM_SERVICE" 2>/dev/null || systemctl restart "$PHP_FPM_SERVICE" 2>/dev/null || true
 
 echo

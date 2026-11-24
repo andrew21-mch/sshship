@@ -521,7 +521,10 @@
     {{-- Projects on this server --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="border-b border-slate-800 px-5 py-3.5">
-            <h2 class="text-sm font-semibold text-slate-200">Projects on this server</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold text-slate-200">{{ __('Projects on this server') }}</h2>
+                <a href="{{ route('domains.index', ['server' => $server->id]) }}" class="text-xs text-emerald-400 hover:text-emerald-300">{{ __('Domains & HTTPS →') }}</a>
+            </div>
         </div>
         @if ($server->projects->isEmpty())
             <div class="px-5 py-8 text-center text-sm text-slate-500">
@@ -534,6 +537,7 @@
                     <tr class="text-xs text-slate-500 uppercase tracking-wider border-b border-slate-800">
                         <th class="px-5 py-3 text-left">Name</th>
                         <th class="px-5 py-3 text-left">Type</th>
+                        <th class="px-5 py-3 text-left">{{ __('Domain / HTTPS') }}</th>
                         <th class="px-5 py-3 text-left">Last deploy</th>
                         <th class="px-5 py-3 text-left">Health</th>
                         <th class="px-5 py-3"></th>
@@ -552,6 +556,18 @@
                         <tr class="hover:bg-slate-800/20 transition-colors">
                             <td class="px-5 py-3 font-medium text-slate-200">{{ $project->name }}</td>
                             <td class="px-5 py-3 text-xs text-slate-400 uppercase">{{ $project->deployment_type }}</td>
+                            @php
+                                $https = \App\Support\HttpsState::for($project);
+                            @endphp
+                            <td class="px-5 py-3 text-xs">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if ($https['domain'])<span class="font-mono text-slate-300">{{ $https['domain'] }}</span>@endif
+                                    <span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] {{ \App\Support\HttpsState::badgeClass($https['tone']) }}">{{ $https['label'] }}</span>
+                                    @if (in_array($https['key'], ['not_set_up', 'failed', 'expired', 'expiring'], true))
+                                        <a href="{{ $https['url'] }}" class="text-emerald-400 hover:text-emerald-300">{{ $https['action'] }} →</a>
+                                    @endif
+                                </div>
+                            </td>
                             <td class="px-5 py-3 text-xs text-slate-400">
                                 @if ($lastDeploy)
                                     <span class="inline-flex items-center gap-1.5">

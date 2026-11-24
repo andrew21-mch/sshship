@@ -89,18 +89,34 @@ class AppServiceProvider extends ServiceProvider
 
         // Share plan limits with every view so Blade can do @if($limits->can('feature'))
         // without each controller having to pass it manually.
+        // This composer runs for EVERY view (each partial and component), so compute once per request.
+        // It first runs at render time, after the controller, so plan changes made in the request are seen.
         View::composer('*', function ($view) {
             /** @var \App\Models\User|null $user */
             $user = \Illuminate\Support\Facades\Auth::user();
-            if ($user !== null) {
-                $view->with('limits', PlanLimits::for($user));
-
-                // Also share the active billing workspace so global banners can show expiry/renewal.
-                $team = $user->current_team_id
-                    ? Team::query()->select(['id', 'name', 'plan', 'plan_expires_at'])->find($user->current_team_id)
-                    : null;
-                $view->with('activeBillingTeam', $team);
+            if ($user === null) {
+                return;
             }
+
+            $request = app()->bound('request') ? request() : null;
+            $key = 'view-shared:'.$user->getKey().':'.($user->current_team_id ?? 0);
+            $shared = $request?->attributes->get($key);
+            if (! is_array($shared)) {
+                $shared = [
+                    'limits' => PlanLimits::for($user),
+                    // Active billing workspace for global expiry/renewal banners.
+                    'activeBillingTeam' => $user->current_team_id
+                        ? Team::query()->select(['id', 'name', 'plan', 'plan_expires_at'])->find($user->current_team_id)
+                        : null,
+                ];
+                $request?->attributes->set($key, $shared);
+            }
+
+            // Never override a "limits" variable a controller passed explicitly.
+            if (! array_key_exists('limits', $view->getData())) {
+                $view->with('limits', $shared['limits']);
+            }
+            $view->with('activeBillingTeam', $shared['activeBillingTeam']);
         });
     }
 }

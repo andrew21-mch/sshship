@@ -458,8 +458,13 @@ php artisan config:clear
 php artisan route:clear || true
 php artisan migrate --force
 
-echo "==> Clearing application caches"
+echo "==> Clearing and rebuilding application caches"
 php artisan optimize:clear || true
+php artisan optimize || { echo "WARN: cache build failed; running uncached" >&2; php artisan optimize:clear || true; }
+
+echo "==> Performance tuning (OPcache, gzip)"
+bash "$APP_DIR/deploy/scripts/tune-web.sh" "$PHP_FPM_SERVICE" || echo "WARN: performance tuning skipped" >&2
+systemctl reload "$PHP_FPM_SERVICE" 2>/dev/null || true
 
 echo "==> Building Go executor"
 cd "$APP_DIR/executor"
