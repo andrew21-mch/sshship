@@ -151,5 +151,89 @@
             </div>
         </div>
     </form>
+
+    {{-- Phone & chat: SMS, WhatsApp, Telegram --}}
+    <div class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5 space-y-4">
+        <div>
+            <h2 class="text-sm font-semibold text-slate-100">Phone &amp; chat alerts</h2>
+            <p class="mt-0.5 text-[11px] text-slate-500">
+                Critical alerts by SMS or WhatsApp, and every alert on Telegram (free). Billing renewal reminders use the same channels.
+            </p>
+        </div>
+
+        {{-- Telegram: one-tap connect --}}
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-3">
+            <div class="min-w-0">
+                <p class="text-xs font-semibold text-slate-200">Telegram</p>
+                <p class="text-[11px] text-slate-500">
+                    @if (! $telegramReady)
+                        Not set up on this instance yet.
+                    @elseif ($user->telegram_chat_id)
+                        Connected. Alerts arrive in your chat with the bot.
+                    @else
+                        Tap connect, then press <span class="text-slate-300">Start</span> in Telegram.
+                    @endif
+                </p>
+            </div>
+            @if ($telegramReady)
+                @if ($user->telegram_chat_id)
+                    <form method="POST" action="{{ route('monitoring.telegram.disconnect') }}">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500">Disconnect</button>
+                    </form>
+                @else
+                    <a href="{{ route('monitoring.telegram.connect') }}" target="_blank" rel="noopener"
+                       class="rounded-lg bg-sky-500 px-3 py-1.5 text-[11px] font-semibold text-slate-950 hover:bg-sky-400">Connect Telegram</a>
+                @endif
+            @endif
+        </div>
+
+        <form method="POST" action="{{ route('monitoring.phone-chat') }}" class="space-y-3">
+            @csrf
+            @method('PUT')
+            <div class="grid gap-2 sm:grid-cols-[180px_1fr]">
+                <div class="space-y-1">
+                    <label for="phone_country" class="block text-[11px] font-medium text-slate-400">Country</label>
+                    <select id="phone_country" name="phone_country"
+                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500">
+                        @foreach (collect(\App\Support\Markets::COUNTRIES)->sortBy(fn ($c) => $c[0]) as $code => $c)
+                            <option value="{{ $code }}" @selected(old('phone_country', $phoneCountry) === $code)>{{ $c[0] }} (+{{ $c[2] }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label for="alert_sms_phone" class="block text-[11px] font-medium text-slate-400">Mobile number</label>
+                    <input id="alert_sms_phone" name="alert_sms_phone" type="tel" inputmode="tel" autocomplete="tel"
+                           value="{{ old('alert_sms_phone', $user->alert_sms_phone) }}"
+                           placeholder="Local number, or +country code"
+                           class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-slate-500 font-mono">
+                    @error('alert_sms_phone')<p class="text-[11px] text-red-400">{{ $message }}</p>@enderror
+                </div>
+            </div>
+
+            <div class="grid gap-2 sm:grid-cols-3">
+                <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 {{ $smsProvider ? 'cursor-pointer' : 'opacity-50' }}">
+                    <input type="checkbox" name="alert_channel_sms" value="1" class="mt-0.5" @checked($user->alert_channel_sms) @disabled(! $smsProvider)>
+                    <span><span class="block text-xs text-slate-200">SMS</span>
+                        <span class="block text-[11px] text-slate-500">{{ $smsProvider ? 'Critical alerts only' : 'Not set up yet' }}</span></span>
+                </label>
+                <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 {{ $whatsappReady ? 'cursor-pointer' : 'opacity-50' }}">
+                    <input type="checkbox" name="alert_channel_whatsapp" value="1" class="mt-0.5" @checked($user->alert_channel_whatsapp) @disabled(! $whatsappReady)>
+                    <span><span class="block text-xs text-slate-200">WhatsApp</span>
+                        <span class="block text-[11px] text-slate-500">{{ $whatsappReady ? 'Critical alerts only' : 'Not set up yet' }}</span></span>
+                </label>
+                <label class="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2.5 {{ $user->telegram_chat_id ? 'cursor-pointer' : 'opacity-50' }}">
+                    <input type="checkbox" name="alert_channel_telegram" value="1" class="mt-0.5" @checked($user->alert_channel_telegram) @disabled(! $user->telegram_chat_id)>
+                    <span><span class="block text-xs text-slate-200">Telegram</span>
+                        <span class="block text-[11px] text-slate-500">{{ $user->telegram_chat_id ? 'All alerts' : 'Connect first' }}</span></span>
+                </label>
+            </div>
+
+            <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                Save phone &amp; chat settings
+            </button>
+        </form>
+    </div>
 </div>
 @endsection

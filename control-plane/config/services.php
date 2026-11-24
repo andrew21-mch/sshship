@@ -63,6 +63,33 @@ return [
         'from' => env('TWILIO_FROM_NUMBER'),
     ],
 
+    // Africa's Talking SMS — preferred over Twilio when configured (cheaper, local sender IDs).
+    'africastalking' => [
+        'username' => env('AFRICASTALKING_USERNAME'),   // "sandbox" for the sandbox app
+        'api_key' => env('AFRICASTALKING_API_KEY'),
+        'from' => env('AFRICASTALKING_SENDER_ID'),      // optional approved sender ID / shortcode
+    ],
+
+    // WhatsApp Cloud API (Meta). Business-initiated messages must use approved templates.
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v21.0'),
+        // Template "sshship_alert": body "{{1}} — {{2}}" (title, details)
+        'alert_template' => env('WHATSAPP_ALERT_TEMPLATE', 'sshship_alert'),
+        // Template "sshship_renewal": body with {{1}} workspace, {{2}} plan, {{3}} when, {{4}} renew link
+        'renewal_template' => env('WHATSAPP_RENEWAL_TEMPLATE', 'sshship_renewal'),
+        'template_language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'en'),
+    ],
+
+    // Telegram bot for free alerts. Users connect with one tap (t.me/<bot>?start=<token>).
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'bot_username' => env('TELEGRAM_BOT_USERNAME'),
+        // Random string; Telegram echoes it in X-Telegram-Bot-Api-Secret-Token on every webhook.
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+    ],
+
     'opsgenie' => [
         'base_url' => env('OPSGENIE_API_BASE', 'https://api.opsgenie.com'),
     ],

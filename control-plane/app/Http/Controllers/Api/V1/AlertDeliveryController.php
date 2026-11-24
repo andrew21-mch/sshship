@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Services\Messaging\SmsGateway;
+use App\Services\Messaging\TelegramBot;
+use App\Services\Messaging\WhatsAppSender;
 use App\Http\Controllers\Controller;
 use App\Models\PushDevice;
 use App\Models\User;
@@ -39,6 +42,8 @@ class AlertDeliveryController extends Controller
             'alert_channel_opsgenie' => ['sometimes', 'boolean'],
             'alert_channel_webhook' => ['sometimes', 'boolean'],
             'alert_channel_sms' => ['sometimes', 'boolean'],
+            'alert_channel_whatsapp' => ['sometimes', 'boolean'],
+            'alert_channel_telegram' => ['sometimes', 'boolean'],
             'alert_channel_push' => ['sometimes', 'boolean'],
             'alert_slack_webhook' => ['nullable', 'string', 'max:2048', new WebhookUrl('slack')],
             'alert_discord_webhook' => ['nullable', 'string', 'max:2048', new WebhookUrl('discord')],
@@ -72,6 +77,7 @@ class AlertDeliveryController extends Controller
             'alert_channel_opsgenie',
             'alert_channel_webhook',
             'alert_channel_sms',
+            'alert_channel_whatsapp',
             'alert_channel_push',
         ] as $flag) {
             if ($request->exists($flag)) {
@@ -115,6 +121,11 @@ class AlertDeliveryController extends Controller
                 : null;
         }
 
+        // Telegram can only be enabled once a chat is linked (linking happens via the bot).
+        if (array_key_exists('alert_channel_telegram', $data)) {
+            $user->alert_channel_telegram = (bool) $data['alert_channel_telegram'] && filled($user->telegram_chat_id);
+        }
+
         $user->save();
 
         return response()->json([
@@ -142,6 +153,13 @@ class AlertDeliveryController extends Controller
             'alert_channel_opsgenie' => (bool) ($user->alert_channel_opsgenie ?? false),
             'alert_channel_webhook' => (bool) ($user->alert_channel_webhook ?? false),
             'alert_channel_sms' => (bool) ($user->alert_channel_sms ?? false),
+            'alert_channel_whatsapp' => (bool) ($user->alert_channel_whatsapp ?? false),
+            'alert_channel_telegram' => (bool) ($user->alert_channel_telegram ?? false),
+            'telegram_connected' => filled($user->telegram_chat_id),
+            'telegram_configured' => app(TelegramBot::class)->isConfigured(),
+            'telegram_connect_url' => route('monitoring.index', ['settings' => 1]),
+            'whatsapp_configured' => app(WhatsAppSender::class)->isConfigured(),
+            'sms_provider' => app(SmsGateway::class)->provider(),
             'alert_channel_push' => (bool) ($user->alert_channel_push ?? false) && $firebaseReady,
             'has_slack_webhook' => filled($user->alert_slack_webhook),
             'has_discord_webhook' => filled($user->alert_discord_webhook),
@@ -158,9 +176,7 @@ class AlertDeliveryController extends Controller
             'alert_sms_phone' => $user->alert_sms_phone,
             'alert_critical_min_severity' => $user->alert_critical_min_severity ?: CriticalOutbound::SEVERITY_CRITICAL,
             'alert_mute_until' => $user->alert_mute_until?->toIso8601String(),
-            'sms_configured' => filled(config('services.twilio.sid'))
-                && filled(config('services.twilio.token'))
-                && filled(config('services.twilio.from')),
+            'sms_configured' => app(SmsGateway::class)->isConfigured(),
             'firebase_configured' => $firebaseReady,
             'firebase_web' => $this->firebase->webConfig(),
             'push_device_count' => PushDevice::query()->where('user_id', $user->id)->count(),

@@ -13,7 +13,7 @@ import {
 import type { OnCallChannel } from '../api/types';
 import { ApiError } from '../api/errors';
 
-const CHANNELS: OnCallChannel[] = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
+const CHANNELS: OnCallChannel[] = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'whatsapp', 'telegram', 'push'];
 
 function fromDatetimeLocal(value: string): string | null {
   if (!value.trim()) return null;

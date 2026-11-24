@@ -331,6 +331,15 @@ class BillingController extends Controller
         return [$planRow, $price, null];
     }
 
+    public function updateReminders(Request $request, Team $team)
+    {
+        abort_if($team->owner_id !== $request->user()->id, 403);
+        $team->forceFill(['renewal_reminders_enabled' => $request->boolean('enabled')])->save();
+
+        return redirect()->route('billing.index', ['team' => $team->id])
+            ->with('status', $team->renewal_reminders_enabled ? 'Renewal reminders turned on.' : 'Renewal reminders turned off.');
+    }
+
     public function portal(Request $request, Team $team)
     {
         return redirect()->route('billing.index', ['team' => $team->id]);

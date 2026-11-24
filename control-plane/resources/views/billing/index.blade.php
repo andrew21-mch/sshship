@@ -28,6 +28,9 @@
         </div>
     </div>
 
+    @if (session('status'))
+        <div class="rounded-lg border border-slate-700 bg-slate-900/60 px-4 py-3 text-sm text-slate-300">{{ session('status') }}</div>
+    @endif
     @if (session('error'))
         <div class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ session('error') }}</div>
     @endif
@@ -62,6 +65,14 @@
                     @else
                         <p class="text-xs text-slate-500 mt-0.5">Expires {{ $billTeam->plan_expires_at->format('M j, Y') }}</p>
                     @endif
+                    <form method="POST" action="{{ route('billing.reminders', $billTeam) }}" class="mt-1.5">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="enabled" value="{{ $billTeam->renewal_reminders_enabled ? 0 : 1 }}">
+                        <button type="submit" class="text-[11px] text-slate-500 hover:text-slate-300 underline-offset-2 hover:underline">
+                            {{ $billTeam->renewal_reminders_enabled ? 'Renewal reminders on (7, 3, 1 days before) · turn off' : 'Renewal reminders off · turn on' }}
+                        </button>
+                    </form>
                 @endif
             </div>
             <span class="rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider {{ $pc['badge'] }}">

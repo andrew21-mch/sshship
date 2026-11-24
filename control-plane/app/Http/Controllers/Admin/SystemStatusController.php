@@ -89,6 +89,12 @@ class SystemStatusController extends Controller
                     : 'Optional — add keys in .env to offer it at checkout',
             ];
         }
+        $sms = app(\App\Services\Messaging\SmsGateway::class)->provider();
+        $checks['sms'] = ['ok' => $sms !== null, 'label' => 'SMS', 'detail' => $sms ? 'Provider: '.$sms : "Optional — set AFRICASTALKING_* (or TWILIO_*)"];
+        $wa = app(\App\Services\Messaging\WhatsAppSender::class)->isConfigured();
+        $checks['whatsapp'] = ['ok' => $wa, 'label' => 'WhatsApp', 'detail' => $wa ? 'Cloud API configured (templates must be approved)' : 'Optional — set WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID'];
+        $tg = app(\App\Services\Messaging\TelegramBot::class)->isConfigured() && filled(config('services.telegram.webhook_secret'));
+        $checks['telegram'] = ['ok' => $tg, 'label' => 'Telegram bot', 'detail' => $tg ? 'Configured — run php artisan telegram:set-webhook once' : 'Optional — set TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME, TELEGRAM_WEBHOOK_SECRET'];
         $fxAge = \App\Models\FxRate::query()->where('base', 'USD')->max('fetched_at');
         $checks['fx'] = [
             'ok'     => $fxAge !== null && \Illuminate\Support\Carbon::parse($fxAge)->gt(now()->subHours((int) config('stackpilot.billing.fx_max_age_hours', 72))),

@@ -19,7 +19,7 @@ use Illuminate\Validation\Rule;
 class OnCallController extends Controller
 {
     /** @var list<string> */
-    private const CHANNELS = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'push'];
+    private const CHANNELS = ['email', 'slack', 'discord', 'pagerduty', 'opsgenie', 'webhook', 'sms', 'whatsapp', 'telegram', 'push'];
 
     public function show(Request $request, OnCallResolver $resolver): JsonResponse
     {

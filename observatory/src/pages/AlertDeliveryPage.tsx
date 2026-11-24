@@ -35,6 +35,12 @@ export function AlertDeliveryPage() {
   const [channelOpsgenie, setChannelOpsgenie] = useState(false);
   const [channelWebhook, setChannelWebhook] = useState(false);
   const [channelSms, setChannelSms] = useState(false);
+  const [channelWhatsapp, setChannelWhatsapp] = useState(false);
+  const [channelTelegram, setChannelTelegram] = useState(false);
+  const [telegramConnected, setTelegramConnected] = useState(false);
+  const [telegramConfigured, setTelegramConfigured] = useState(false);
+  const [telegramConnectUrl, setTelegramConnectUrl] = useState('');
+  const [whatsappConfigured, setWhatsappConfigured] = useState(false);
   const [channelPush, setChannelPush] = useState(false);
   const [slackWebhook, setSlackWebhook] = useState('');
   const [discordWebhook, setDiscordWebhook] = useState('');
@@ -67,6 +73,12 @@ export function AlertDeliveryPage() {
     setChannelOpsgenie(d.alert_channel_opsgenie);
     setChannelWebhook(d.alert_channel_webhook);
     setChannelSms(d.alert_channel_sms);
+    setChannelWhatsapp(d.alert_channel_whatsapp);
+    setChannelTelegram(d.alert_channel_telegram);
+    setTelegramConnected(d.telegram_connected);
+    setTelegramConfigured(d.telegram_configured);
+    setTelegramConnectUrl(d.telegram_connect_url);
+    setWhatsappConfigured(d.whatsapp_configured);
     setChannelPush(d.alert_channel_push);
     setSlackWebhook(d.alert_slack_webhook ?? '');
     setDiscordWebhook(d.alert_discord_webhook ?? '');
@@ -110,6 +122,8 @@ export function AlertDeliveryPage() {
       alert_channel_opsgenie: channelOpsgenie,
       alert_channel_webhook: channelWebhook,
       alert_channel_sms: channelSms,
+      alert_channel_whatsapp: channelWhatsapp,
+      alert_channel_telegram: channelTelegram,
       alert_channel_push: channelPush,
       alert_slack_webhook: slackWebhook.trim() || null,
       alert_discord_webhook: discordWebhook.trim() || null,
@@ -283,7 +297,31 @@ export function AlertDeliveryPage() {
           </label>
           <label className="flex items-center gap-2 text-sm text-slate-300">
             <input type="checkbox" checked={channelSms} onChange={(e) => setChannelSms(e.target.checked)} />
-            SMS{!smsConfigured ? ' (Twilio not configured)' : ''}
+            SMS{!smsConfigured ? ' (not configured)' : ''}
+          </label>
+          <label className={`flex items-center gap-2 text-sm ${whatsappConfigured ? 'text-slate-300' : 'text-slate-500'}`}>
+            <input
+              type="checkbox"
+              checked={channelWhatsapp}
+              disabled={!whatsappConfigured}
+              onChange={(e) => setChannelWhatsapp(e.target.checked)}
+            />
+            WhatsApp{!whatsappConfigured ? ' (not configured)' : ''}
+          </label>
+          <label className={`flex items-center gap-2 text-sm ${telegramConnected ? 'text-slate-300' : 'text-slate-500'}`}>
+            <input
+              type="checkbox"
+              checked={channelTelegram}
+              disabled={!telegramConnected}
+              onChange={(e) => setChannelTelegram(e.target.checked)}
+            />
+            Telegram
+            {telegramConfigured && !telegramConnected ? (
+              <a href={telegramConnectUrl} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">
+                (connect)
+              </a>
+            ) : null}
+            {!telegramConfigured ? ' (not configured)' : ''}
           </label>
           <label className={`flex items-center gap-2 text-sm ${firebaseConfigured ? 'text-slate-300' : 'text-slate-500'}`}>
             <input
@@ -417,14 +455,14 @@ export function AlertDeliveryPage() {
 
         <div>
           <label className="field-label" htmlFor="sms-phone">
-            SMS phone (E.164)
+            Mobile number for SMS / WhatsApp (E.164)
           </label>
           <input
             id="sms-phone"
             className="field"
             value={smsPhone}
             onChange={(e) => setSmsPhone(e.target.value)}
-            placeholder="+15551234567"
+            placeholder="+237680000000"
           />
         </div>
 
