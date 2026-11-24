@@ -162,4 +162,28 @@ class SslSetupTest extends TestCase
             ->put(route('projects.update', $this->project), ['name' => 'app', 'nginx_enabled' => 1, 'nginx_domain' => 'a.com && rm -rf /'])
             ->assertSessionHasErrors('nginx_domain');
     }
+
+    public function test_domains_page_lists_domains_with_next_step(): void
+    {
+        $this->project->forceFill(['nginx_domain' => 'app.example.com'])->save();
+
+        $this->actingAs($this->owner)->get(route('domains.index'))
+            ->assertOk()
+            ->assertSee('app.example.com')
+            ->assertSee('HTTP only')
+            ->assertSee(route('projects.show', $this->project).'#ssl-panel', false);
+
+        $this->project->forceFill(['ssl_enabled' => true, 'ssl_expires_at' => now()->addDays(60)])->save();
+        $this->actingAs($this->owner)->get(route('domains.index'))->assertSee('HTTPS active');
+    }
+
+    public function test_server_page_shows_https_column(): void
+    {
+        $this->project->forceFill(['nginx_domain' => 'app.example.com'])->save();
+
+        $this->actingAs($this->owner)->get(route('servers.show', $this->project->server))
+            ->assertOk()
+            ->assertSee('Domain / HTTPS')
+            ->assertSee('Set up HTTPS');
+    }
 }

@@ -52,12 +52,48 @@ function toast(message, variant = 'info') {
     }
 }
 
+// Navigation feedback: a thin top progress bar appears instantly; the full-screen overlay only
+// shows if the next page is genuinely slow, so fast navigations never flash a blocking spinner.
+let overlayTimer = null;
+
+function progressBar() {
+    let bar = document.getElementById('nav-progress');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'nav-progress';
+        bar.setAttribute('aria-hidden', 'true');
+        bar.style.cssText = 'position:fixed;top:0;left:0;height:2px;width:0;z-index:10000;'
+            + 'background:linear-gradient(90deg,#34d399,#38bdf8);box-shadow:0 0 8px rgba(56,189,248,.6);'
+            + 'transition:width 8s cubic-bezier(.1,.7,.1,1),opacity .2s;opacity:0;pointer-events:none';
+        document.body.appendChild(bar);
+    }
+    return bar;
+}
+
 function showGlobalLoader() {
-    document.getElementById('global-loader')?.classList.remove('hidden');
+    const bar = progressBar();
+    bar.style.transition = 'none';
+    bar.style.width = '0';
+    bar.style.opacity = '1';
+    // Next frame: animate towards 90% while the server responds.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        bar.style.transition = 'width 8s cubic-bezier(.1,.7,.1,1),opacity .2s';
+        bar.style.width = '90%';
+    }));
+    clearTimeout(overlayTimer);
+    overlayTimer = setTimeout(() => {
+        document.getElementById('global-loader')?.classList.remove('hidden');
+    }, 1500);
 }
 
 function hideGlobalLoader() {
+    clearTimeout(overlayTimer);
     document.getElementById('global-loader')?.classList.add('hidden');
+    const bar = document.getElementById('nav-progress');
+    if (bar) {
+        bar.style.opacity = '0';
+        bar.style.width = '0';
+    }
 }
 
 function getNotificationUi() {
@@ -323,7 +359,7 @@ async function detectLocalPricing() {
         USD: { flag: '\u{1F1FA}\u{1F1F8}', currency: 'USD', note: 'Prices shown in USD.' },
         EUR: { flag: '\u{1F1EA}\u{1F1FA}', currency: 'EUR', note: 'Prices shown in USD · charged in EUR at checkout.' },
         GBP: { flag: '\u{1F1EC}\u{1F1E7}', currency: 'GBP', note: 'Prices shown in USD · charged in GBP at checkout.' },
-        PPP: { flag: '\u{1F30D}', currency: 'local', note: 'Prices shown in USD · local pricing applied automatically at checkout based on your billing country.' },
+        PPP: { flag: '\u{1F30D}', currency: 'local', note: 'Prices shown in USD · pay in your local currency (Mobile Money or local cards) at checkout.' },
     };
 
     const countryTier = {

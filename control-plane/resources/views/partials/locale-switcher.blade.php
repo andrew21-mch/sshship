@@ -1,5 +1,7 @@
 {{-- EN / FR switch. Saves to the account when signed in, and to a cookie either way. --}}
-@php($current = app()->getLocale())
+@php
+    $current = app()->getLocale();
+@endphp
 <nav class="inline-flex items-center gap-1 text-xs {{ $class ?? 'text-slate-500' }}" aria-label="{{ __('Language') }}">
     @foreach (['en' => 'EN', 'fr' => 'FR'] as $code => $label)
         @if ($code === $current)

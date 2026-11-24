@@ -161,9 +161,19 @@ class TeamAccess
             return null;
         }
 
+        // Permission checks call this for every menu item / card on a page; cache per request.
+        $request = app()->bound('request') ? request() : null;
+        $memoKey = 'team-role:'.$this->user->getKey().':'.$teamId;
+        $memo = $request?->attributes->get($memoKey);
+        if (is_string($memo)) {
+            return $memo;
+        }
+
         $team = Team::query()->find($teamId);
         $role = $this->roleIn($team);
         if ($team && $role !== null) {
+            $request?->attributes->set($memoKey, $role);
+
             return $role;
         }
 
