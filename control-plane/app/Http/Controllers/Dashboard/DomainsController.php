@@ -24,9 +24,9 @@ class DomainsController extends Controller
 
         // team_id / user_id are required: permission checks (canManageServer) read them.
         $allServers = $access->serversQuery()->orderBy('name')
-            ->get(['id', 'public_id', 'name', 'host', 'team_id', 'user_id', 'domains_scanned_at', 'domains_scan_error']);
+            ->get(['id', 'public_id', 'name', 'host', 'ssh_user', 'sudo_password', 'team_id', 'user_id', 'domains_scanned_at', 'domains_scan_error', 'certificates_listed']);
         $servers = $serverId > 0 ? $allServers->where('id', $serverId)->values() : $allServers;
-        $servers->load(['domains.project:id,name']);
+        $servers->load(['domains.project:id,name', 'certificates']);
 
         $projects = $access->projectsQuery()
             ->whereIn('server_id', $servers->pluck('id'))

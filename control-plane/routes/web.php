@@ -338,7 +338,9 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     Route::post(  'projects/{project}/ssl/check',                             [\App\Http\Controllers\Dashboard\SslController::class, 'check'])->name('ssl.check');
     Route::post(  'projects/{project}/ssl/renew',                             [\App\Http\Controllers\Dashboard\SslController::class, 'renew'])->name('ssl.renew');
     Route::post(  'servers/{server}/domains/scan',                           [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'scan'])->name('servers.domains.scan')->middleware('throttle:12,1');
+    Route::put(   'servers/{server}/sudo-password',                          [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'sudoPassword'])->name('servers.sudo-password')->middleware('throttle:10,1');
     Route::post(  'servers/{server}/domains',                                [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'add'])->name('servers.domains.add')->middleware('throttle:10,1');
+    Route::delete('server-certificates/{serverCertificate}',                  [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'destroyCertificate'])->name('server-certificates.destroy')->middleware('throttle:20,1');
     Route::post(  'server-domains/{serverDomain}/https',                      [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'enable'])->name('server-domains.enable')->middleware('throttle:10,1');
     Route::post(  'server-domains/{serverDomain}/renew',                      [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'renew'])->name('server-domains.renew')->middleware('throttle:10,1');
     Route::get(   'server-domains/{serverDomain}',                            [\App\Http\Controllers\Dashboard\ServerDomainsController::class, 'status'])->name('server-domains.status');

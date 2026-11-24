@@ -62,15 +62,53 @@ class SslSetupService
     /** Bash run on the server. Every interpolated value is shell-quoted. */
     public function issueScript(Project $project, bool $forceRenew = false): string
     {
-        return $this->scriptForNames($this->certificateNames($project), $project->ssl_email, $forceRenew);
+        return $this->scriptForNames($this->certificateNames($project), $project->ssl_email, $forceRenew, $project->server?->sudo_password);
     }
 
     /**
      * certbot --nginx for any hostnames that already have an NGINX server block (project or not).
+     * The three step scripts chained (used by the project flow, which runs as one job).
      *
      * @param  list<string>  $names  validated hostnames; the first one names the certificate
      */
-    public function scriptForNames(array $names, ?string $email, bool $forceRenew = false): string
+    public function scriptForNames(array $names, ?string $email, bool $forceRenew = false, ?string $sudoPassword = null): string
+    {
+        return $this->prepareScript($sudoPassword)."\n"
+            .$this->requestScript($names, $email, $forceRenew, $sudoPassword)."\n"
+            .$this->renewalScript($sudoPassword);
+    }
+
+
+    /** Step: root/sudo, nginx present, certbot + nginx plugin installed. */
+    public function prepareScript(?string $sudoPassword = null): string
+    {
+        return SudoShell::header($sudoPassword)."\n".<<<'BASH'
+if ! command -v nginx >/dev/null 2>&1; then echo "SSHSHIP_ERROR=no_nginx"; exit 1; fi
+echo "==> nginx: $(nginx -v 2>&1)"
+
+if ! command -v certbot >/dev/null 2>&1 || ! $SUDO certbot plugins 2>/dev/null | grep -q nginx; then
+  echo "==> Installing certbot"
+  if command -v apt-get >/dev/null 2>&1; then
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq && \
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx
+  elif command -v dnf >/dev/null 2>&1; then
+    $SUDO dnf install -y -q certbot python3-certbot-nginx
+  elif command -v yum >/dev/null 2>&1; then
+    $SUDO yum install -y -q certbot python3-certbot-nginx
+  fi
+  command -v certbot >/dev/null 2>&1 || { echo "SSHSHIP_ERROR=certbot_install_failed"; exit 1; }
+fi
+echo "==> certbot: $(certbot --version 2>&1)"
+echo "SSHSHIP_STEP_OK"
+BASH;
+    }
+
+    /**
+     * Step: NGINX has a site for the first name, then certbot --nginx. Prints expiry + SSHSHIP_OK.
+     *
+     * @param  list<string>  $names
+     */
+    public function requestScript(array $names, ?string $email, bool $forceRenew = false, ?string $sudoPassword = null): string
     {
         $d = implode(' ', array_map(fn ($n) => '-d '.escapeshellarg($n), $names));
         $account = filled($email)
@@ -78,57 +116,63 @@ class SslSetupService
             : '--register-unsafely-without-email';
         $renew = $forceRenew ? '--force-renewal' : '--keep-until-expiring';
         $primary = escapeshellarg($names[0] ?? '');
-        $firstName = escapeshellarg($names[0] ?? '');
+        $grep = $this->grepWord($names[0] ?? '');
+        $display = $this->display($names);
 
-        return <<<BASH
-set -uo pipefail
-SUDO=""
-if [ "\$(id -u)" != "0" ]; then
-  if sudo -n true 2>/dev/null; then SUDO="sudo -n"; else
-    echo "SSHSHIP_ERROR=needs_root"; exit 1
-  fi
-fi
-
-if ! command -v nginx >/dev/null 2>&1; then echo "SSHSHIP_ERROR=no_nginx"; exit 1; fi
-
-if ! command -v certbot >/dev/null 2>&1 || ! \$SUDO certbot plugins 2>/dev/null | grep -q nginx; then
-  echo "==> Installing certbot"
-  if command -v apt-get >/dev/null 2>&1; then
-    \$SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq && \
-    \$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx
-  elif command -v dnf >/dev/null 2>&1; then
-    \$SUDO dnf install -y -q certbot python3-certbot-nginx
-  elif command -v yum >/dev/null 2>&1; then
-    \$SUDO yum install -y -q certbot python3-certbot-nginx
-  fi
-  command -v certbot >/dev/null 2>&1 || { echo "SSHSHIP_ERROR=certbot_install_failed"; exit 1; }
-fi
-
-if ! \$SUDO nginx -T 2>/dev/null | grep -Eq "server_name[^;]*[[:space:]]{$this->grepWord($names[0] ?? '')}([[:space:];]|\$)"; then
+        return SudoShell::header($sudoPassword)."\n".<<<BASH
+if ! \$SUDO nginx -T 2>/dev/null | grep -Eq "server_name[^;]*[[:space:]]{$grep}([[:space:];]|\$)"; then
   echo "SSHSHIP_ERROR=no_server_block"; exit 1
 fi
 
-echo "==> Requesting certificate for {$this->display($names)}"
+echo "==> Requesting certificate for {$display}"
 \$SUDO certbot --nginx {$d} --non-interactive --agree-tos {$account} --redirect {$renew} 2>&1
 rc=\$?
 if [ \$rc -ne 0 ]; then echo "SSHSHIP_ERROR=certbot_failed"; exit \$rc; fi
-
-# Make sure automatic renewal is scheduled (systemd timer, snap timer, or a cron fallback).
-if \$SUDO systemctl list-unit-files 2>/dev/null | grep -q '^certbot.timer'; then
-  \$SUDO systemctl enable --now certbot.timer >/dev/null 2>&1 && echo "SSHSHIP_RENEWAL=systemd"
-elif \$SUDO systemctl list-unit-files 2>/dev/null | grep -q '^snap.certbot.renew.timer'; then
-  echo "SSHSHIP_RENEWAL=snap"
-else
-  ( \$SUDO crontab -l 2>/dev/null | grep -v 'certbot renew'; echo "17 3 * * * certbot renew --quiet --deploy-hook 'systemctl reload nginx'" ) | \$SUDO crontab - && echo "SSHSHIP_RENEWAL=cron"
-fi
-
-\$SUDO nginx -t >/dev/null 2>&1 && \$SUDO systemctl reload nginx >/dev/null 2>&1 || true
 
 CERT="/etc/letsencrypt/live/"{$primary}"/fullchain.pem"
 if \$SUDO test -f "\$CERT"; then
   echo "SSHSHIP_EXPIRES=\$(\$SUDO openssl x509 -noout -enddate -in "\$CERT" | sed 's/notAfter=//')"
 fi
-echo "SSHSHIP_OK=1 name="{$firstName}
+echo "SSHSHIP_OK=1 name="{$primary}
+BASH;
+    }
+
+    /**
+     * certbot delete for a certificate no NGINX site references. Re-checks the live NGINX config
+     * first so a certificate that became used since the last scan is never removed.
+     */
+    public function deleteScript(string $certName, ?string $sudoPassword = null): string
+    {
+        $name = escapeshellarg($certName);
+
+        return SudoShell::header($sudoPassword)."\n".<<<BASH
+NAME={$name}
+if ! \$SUDO test -d "/etc/letsencrypt/live/\$NAME"; then echo "SSHSHIP_ERROR=cert_not_found"; exit 1; fi
+if \$SUDO nginx -T 2>/dev/null | grep -qF -- "/etc/letsencrypt/live/\$NAME/"; then echo "SSHSHIP_ERROR=cert_in_use"; exit 1; fi
+echo "==> Deleting certificate \$NAME"
+if ! \$SUDO certbot delete --cert-name "\$NAME" --non-interactive 2>&1; then echo "SSHSHIP_ERROR=certbot_delete_failed"; exit 1; fi
+echo "SSHSHIP_DELETED=1"
+BASH;
+    }
+
+    /** Step: make sure certificates renew automatically, then reload nginx. */
+    public function renewalScript(?string $sudoPassword = null): string
+    {
+        return SudoShell::header($sudoPassword)."\n".<<<'BASH'
+# Make sure automatic renewal is scheduled (systemd timer, snap timer, or a cron fallback).
+if $SUDO systemctl list-unit-files 2>/dev/null | grep -q '^certbot.timer'; then
+  $SUDO systemctl enable --now certbot.timer >/dev/null 2>&1 && echo "SSHSHIP_RENEWAL=systemd"
+  echo "==> Renewal: systemd timer certbot.timer enabled"
+elif $SUDO systemctl list-unit-files 2>/dev/null | grep -q '^snap.certbot.renew.timer'; then
+  echo "SSHSHIP_RENEWAL=snap"
+  echo "==> Renewal: snap timer present"
+else
+  ( $SUDO crontab -l 2>/dev/null | grep -v 'certbot renew'; echo "17 3 * * * certbot renew --quiet --deploy-hook 'systemctl reload nginx'" ) | $SUDO crontab - && echo "SSHSHIP_RENEWAL=cron"
+  echo "==> Renewal: daily cron job installed"
+fi
+$SUDO nginx -t >/dev/null 2>&1 && $SUDO systemctl reload nginx >/dev/null 2>&1 || true
+echo "==> nginx reloaded"
+echo "SSHSHIP_STEP_OK"
 BASH;
     }
 
@@ -156,9 +200,15 @@ BASH;
         $o = strtolower($output);
 
         return match (true) {
-            $code === 'needs_root' => __('The SSH user needs root or passwordless sudo to install certificates.'),
+            $code === 'needs_root', $code === 'sudo_password_needed' => __('This SSH user can use sudo, but sudo asks for a password. Save the sudo password for this server (stored encrypted) and retry — or allow passwordless sudo for this user.'),
+            $code === 'sudo_password_wrong' => __('The saved sudo password was rejected. Update it for this server and retry.'),
+            $code === 'no_sudo' => __('This SSH user is not allowed to use sudo. Connect as root, or add the user to the sudo group.'),
+            $code === 'sudo_no_cache' => __('The sudo password works, but this server’s sudo is set to ask for it on every command (timestamp_timeout=0). Allow passwordless sudo for this user, or connect as root.'),
             $code === 'no_nginx' => __('NGINX is not installed on this server. Turn on NGINX for this project and deploy once.'),
             $code === 'certbot_install_failed' => __('Could not install certbot automatically. Install it on the server (apt install certbot python3-certbot-nginx) and try again.'),
+            $code === 'cert_in_use' => __('NGINX still uses this certificate, so it was not deleted. Remove it from the NGINX site first.'),
+            $code === 'cert_not_found' => __('This certificate no longer exists on the server. Rescan to refresh the list.'),
+            $code === 'certbot_delete_failed' => __('certbot could not delete the certificate. See the server output.'),
             $code === 'nginx_invalid' => __('NGINX rejected the new site configuration, so nothing was changed. See the log below.'),
             $code === 'no_server_block' => __('NGINX has no site for this domain yet. Turn on NGINX for this project, deploy once, then set up SSL.'),
             str_contains($o, 'nxdomain') || str_contains($o, 'dns problem') => __('The domain does not resolve. Create an A record pointing to your server and wait a few minutes for DNS to update.'),

@@ -72,6 +72,11 @@ class ServerDomainsTest extends TestCase
             'deploy_path' => '/var/www/shop', 'build_commands' => [], 'nginx_enabled' => true, 'nginx_domain' => 'shop.example.com',
             'ssl_enabled' => false,
         ]);
+        $this->fakeDns([
+            '203.0.113.10' => ['203.0.113.10'],
+            'api.example.com' => ['203.0.113.10'],
+            'new.example.com' => ['203.0.113.10'],
+        ]);
     }
 
     private function fakeServer(string ...$outputs): void
@@ -140,8 +145,8 @@ class ServerDomainsTest extends TestCase
 
     public function test_job_issues_rescans_and_verifies_from_internet(): void
     {
-        // 1st call: initial scan; 2nd: certbot; 3rd: re-scan now showing api cert.
-        $this->fakeServer($this->scanOutput(), "Congratulations!\nSSHSHIP_OK=1 name=api.example.com\n", $this->scanOutput(true));
+        // initial scan, then prepare → request → renewal → re-scan (now serving the api cert).
+        $this->fakeServer($this->scanOutput(), "SSHSHIP_STEP_OK\n", "Congratulations!\nSSHSHIP_OK=1 name=api.example.com\n", "SSHSHIP_RENEWAL=systemd\nSSHSHIP_STEP_OK\n", $this->scanOutput(true));
         app(ServerTlsScanner::class)->scan($this->server);
         $api = ServerDomain::query()->where('hostname', 'api.example.com')->first();
         $api->forceFill(['ssl_status' => 'issuing'])->save();
@@ -153,11 +158,16 @@ class ServerDomainsTest extends TestCase
         $this->assertSame('active', $api->state());
         $this->assertTrue($api->verified_public);
         $this->assertNull($api->ssl_error);
+        // Every step recorded, in order, all done; marker lines hidden from the output people read.
+        $this->assertSame(['dns', 'prepare', 'request', 'renewal', 'scan', 'verify'], array_column($api->ssl_steps, 'key'));
+        $this->assertSame(['done'], array_values(array_unique(array_column($api->ssl_steps, 'status'))));
+        $this->assertStringContainsString('Congratulations!', $api->ssl_steps[2]['output']);
+        $this->assertStringNotContainsString('SSHSHIP_', implode("\n", array_column($api->ssl_steps, 'output')));
     }
 
     public function test_job_reports_when_port_443_is_closed_to_the_internet(): void
     {
-        $this->fakeServer($this->scanOutput(), "SSHSHIP_OK=1 name=api.example.com\n", $this->scanOutput(true));
+        $this->fakeServer($this->scanOutput(), "SSHSHIP_STEP_OK\n", "SSHSHIP_OK=1 name=api.example.com\n", "SSHSHIP_STEP_OK\n", $this->scanOutput(true));
         app(ServerTlsScanner::class)->scan($this->server);
         $api = ServerDomain::query()->where('hostname', 'api.example.com')->first();
         Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timed out'));
@@ -167,6 +177,9 @@ class ServerDomainsTest extends TestCase
         $api->refresh();
         $this->assertFalse($api->verified_public);
         $this->assertStringContainsString('port 443', (string) $api->ssl_error);
+        $verify = collect($api->ssl_steps)->firstWhere('key', 'verify');
+        $this->assertSame('failed', $verify['status']);
+        $this->assertStringContainsString('port 443', $verify['error']);
     }
 
     public function test_domains_page_shows_scanned_domains_grouped_by_server(): void
@@ -240,7 +253,9 @@ class ServerDomainsTest extends TestCase
 
             return match (count($calls)) {
                 1 => ['ok' => true, 'output' => "==> Creating NGINX site\nSSHSHIP_SITE=created file=/etc/nginx/sites-available/sshship-new.example.com.conf\n"],
-                2 => ['ok' => true, 'output' => "SSHSHIP_OK=1 name=new.example.com\n"],
+                2 => ['ok' => true, 'output' => "SSHSHIP_STEP_OK\n"],
+                3 => ['ok' => true, 'output' => "SSHSHIP_OK=1 name=new.example.com\n"],
+                4 => ['ok' => true, 'output' => "SSHSHIP_STEP_OK\n"],
                 default => ['ok' => true, 'output' => $newScan],
             };
         });
@@ -252,12 +267,13 @@ class ServerDomainsTest extends TestCase
 
         $this->assertStringContainsString("base64 -d", $calls[0]);
         $this->assertStringContainsString(base64_encode(app(\App\Services\Ssl\NginxSiteBuilder::class)->config(['new.example.com'], ['type' => 'proxy', 'port' => 8080])), $calls[0]);
-        $this->assertStringContainsString("-d 'new.example.com'", $calls[1]);
+        $this->assertStringContainsString("-d 'new.example.com'", $calls[2]);
 
         $domain->refresh();
         $this->assertSame('active', $domain->state());
         $this->assertTrue($domain->verified_public);
         $this->assertStringContainsString('/etc/nginx/sites-available/sshship-new.example.com.conf', (string) $domain->nginx_file);
+        $this->assertSame(['dns', 'site', 'prepare', 'request', 'renewal', 'scan', 'verify'], array_column($domain->ssl_steps, 'key'));
     }
 
     public function test_nginx_site_config_shapes(): void
@@ -278,8 +294,9 @@ class ServerDomainsTest extends TestCase
         $this->actingAs($this->owner)->get(route('domains.index'))
             ->assertOk()
             ->assertSee('data-toggle-add>', false)
-            ->assertSee('+ Add domain &amp; HTTPS', false)
-            ->assertSee('Set up domain &amp; HTTPS', false)
+            ->assertSee('+ Add domain &amp; SSL', false)
+            ->assertSee('Add domain &amp; issue SSL', false)
+            ->assertSee('id="ssl-modal"', false)
             ->assertSee('data-auto-scan', false)
             // the project domain not in NGINX yet gets a one-click button
             ->assertSee('data-prefill-add', false);
@@ -299,5 +316,61 @@ class ServerDomainsTest extends TestCase
             ->assertSee('api.example.com')
             ->assertDontSee('data-action="enable"', false)
             ->assertDontSee('data-toggle-add>', false);
+    }
+
+    public function test_failure_stops_at_the_failing_step_and_skips_the_rest(): void
+    {
+        $this->fakeServer(
+            $this->scanOutput(),
+            "SSHSHIP_STEP_OK\n",
+            "Certbot failed to authenticate some domains\nDetail: Timeout during connect (likely firewall problem)\nSSHSHIP_ERROR=certbot_failed\n",
+        );
+        app(ServerTlsScanner::class)->scan($this->server);
+        $api = ServerDomain::query()->where('hostname', 'api.example.com')->first();
+
+        app()->call([new IssueServerDomainCertJob($api->id, $this->owner->id), 'handle']);
+
+        $api->refresh();
+        $byKey = collect($api->ssl_steps)->keyBy('key');
+        $this->assertSame('done', $byKey['prepare']['status']);
+        $this->assertSame('failed', $byKey['request']['status']);
+        $this->assertStringContainsString('port 80', $byKey['request']['error']);
+        $this->assertStringContainsString('Timeout during connect', $byKey['request']['output']);
+        $this->assertSame(['skipped'], array_values(array_unique([$byKey['renewal']['status'], $byKey['scan']['status'], $byKey['verify']['status']])));
+        $this->assertSame('failed', $api->state());
+    }
+
+    public function test_dns_mismatch_is_a_warning_not_a_stop(): void
+    {
+        $this->fakeDns(['203.0.113.10' => ['203.0.113.10'], 'api.example.com' => ['104.21.9.9']]);
+        $this->fakeServer($this->scanOutput(), "SSHSHIP_STEP_OK\n", "SSHSHIP_OK=1 name=api.example.com\n", "SSHSHIP_STEP_OK\n", $this->scanOutput(true));
+        app(ServerTlsScanner::class)->scan($this->server);
+        $api = ServerDomain::query()->where('hostname', 'api.example.com')->first();
+        Http::fake(['https://api.example.com/*' => Http::response('ok')]);
+
+        app()->call([new IssueServerDomainCertJob($api->id, $this->owner->id), 'handle']);
+
+        $dns = collect($api->fresh()->ssl_steps)->firstWhere('key', 'dns');
+        $this->assertSame('warning', $dns['status']);
+        $this->assertStringContainsString('104.21.9.9', $dns['output']);
+        $this->assertSame('active', $api->fresh()->state());
+    }
+
+    public function test_clicking_issue_ssl_seeds_steps_for_the_modal_and_status_returns_them(): void
+    {
+        Queue::fake();
+        $this->fakeServer($this->scanOutput());
+        app(ServerTlsScanner::class)->scan($this->server);
+        $api = ServerDomain::query()->where('hostname', 'api.example.com')->first();
+
+        $this->actingAs($this->owner)->postJson(route('server-domains.enable', $api))
+            ->assertStatus(202)
+            ->assertJsonPath('state', 'issuing')
+            ->assertJsonPath('steps.0.key', 'dns')
+            ->assertJsonPath('steps.0.status', 'pending')
+            ->assertJsonCount(6, 'steps');
+
+        $this->actingAs($this->owner)->getJson(route('server-domains.status', $api))
+            ->assertOk()->assertJsonCount(6, 'steps')->assertJsonPath('url', 'https://api.example.com');
     }
 }
