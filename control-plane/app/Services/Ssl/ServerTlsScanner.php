@@ -4,6 +4,7 @@ namespace App\Services\Ssl;
 
 use App\Models\Project;
 use App\Models\Server;
+use App\Models\ServerCertificate;
 use App\Models\ServerDomain;
 use App\Rules\DomainNames;
 use App\Services\ServerService;
@@ -27,7 +28,7 @@ class ServerTlsScanner
     public function scan(Server $server): array
     {
         try {
-            $result = $this->servers->execScript($server, self::script(), 150);
+            $result = $this->servers->execScript($server, self::script($server->sudo_password), 150);
         } catch (\Throwable $e) {
             return $this->fail($server, $e->getMessage());
         }
@@ -73,10 +74,49 @@ class ServerTlsScanner
             ->where(fn ($q) => $q->whereNull('ssl_status')->orWhere('ssl_status', '!=', 'issuing'))
             ->delete();
 
-        $server->forceFill(['domains_scanned_at' => $now, 'domains_scan_error' => null])->save();
+        $warning = null;
+        if ($parsed['unreadable'] !== []) {
+            $warning = __(':count NGINX file(s) could not be read by :user (:files). :reason', [
+                'count' => count($parsed['unreadable']),
+                'user' => $server->ssh_user,
+                'files' => implode(', ', array_slice($parsed['unreadable'], 0, 3)).(count($parsed['unreadable']) > 3 ? '…' : ''),
+                'reason' => app(SslSetupService::class)->explain($parsed['sudo_error'] ?? 'sudo_password_needed', ''),
+            ]);
+        }
+        $this->syncCertificates($server, $parsed, $now);
+        $server->forceFill(['domains_scanned_at' => $now, 'domains_scan_error' => $warning ? mb_substr($warning, 0, 490) : null])->save();
         $this->syncProjects($server);
 
         return ['ok' => true, 'count' => count($seen)];
+    }
+
+    /**
+     * Store certbot's certificates and whether any NGINX site references them.
+     * Only when certbot's list was readable — otherwise keep what we knew.
+     */
+    private function syncCertificates(Server $server, array $parsed, Carbon $now): void
+    {
+        $server->forceFill(['certificates_listed' => $parsed['certbot_listed']])->save();
+        if (! $parsed['certbot_listed']) {
+            return;
+        }
+
+        $seen = [];
+        foreach ($parsed['certbot'] as $c) {
+            if (! ServerCertificate::validName($c['name'])) {
+                continue;
+            }
+            $usedBy = collect($parsed['crt_refs'])
+                ->filter(fn ($r) => str_contains($r['path'], '/live/'.$c['name'].'/'))
+                ->pluck('file')->unique()->values()->all();
+
+            $row = ServerCertificate::query()->updateOrCreate(
+                ['server_id' => $server->id, 'name' => $c['name']],
+                ['domains' => $c['domains'], 'expires_at' => $c['expires'], 'in_use' => $usedBy !== [], 'used_by' => $usedBy, 'scanned_at' => $now],
+            );
+            $seen[] = $row->id;
+        }
+        ServerCertificate::query()->where('server_id', $server->id)->whereNotIn('id', $seen ?: [0])->delete();
     }
 
     /** Link rows to projects by hostname and copy real HTTPS state onto those projects. */
@@ -118,6 +158,10 @@ class ServerTlsScanner
         $hosts = [];
         $certs = [];
         $certbot = [];
+        $unreadable = [];
+        $crtRefs = [];
+        $certbotListed = false;
+        preg_match('/SSHSHIP_ERROR=(\w+)/', $out, $sudoErr);
 
         foreach (preg_split('/\R/', $out) ?: [] as $line) {
             $f = explode("\t", $line);
@@ -142,6 +186,15 @@ class ServerTlsScanner
                         'names' => array_values(array_filter(array_map('strtolower', array_map('trim', explode(',', $san))))),
                     ];
                     break;
+                case 'CRT':
+                    $crtRefs[] = ['file' => trim($f[1] ?? ''), 'path' => trim($f[2] ?? '')];
+                    break;
+                case 'CBLIST':
+                    $certbotListed = true;
+                    break;
+                case 'UNREADABLE':
+                    $unreadable[] = trim($f[1] ?? '');
+                    break;
                 case 'CB':
                     [, $name, $domains, $exp] = array_pad($f, 4, '');
                     $certbot[] = [
@@ -153,7 +206,15 @@ class ServerTlsScanner
             }
         }
 
-        return ['hosts' => array_slice($hosts, 0, self::MAX_HOSTS, true), 'certs' => $certs, 'certbot' => $certbot];
+        return [
+            'hosts' => array_slice($hosts, 0, self::MAX_HOSTS, true),
+            'certs' => $certs,
+            'certbot' => $certbot,
+            'unreadable' => array_values(array_filter($unreadable)),
+            'crt_refs' => $crtRefs,
+            'certbot_listed' => $certbotListed,
+            'sudo_error' => $sudoErr[1] ?? null,
+        ];
     }
 
     /** @param  list<string>  $names */
@@ -224,12 +285,10 @@ class ServerTlsScanner
     }
 
     /** Read-only. Nothing from the control plane is interpolated into it. */
-    public static function script(): string
+    public static function script(?string $sudoPassword = null): string
     {
-        return <<<'BASH'
-set -uo pipefail
-SUDO=""
-if [ "$(id -u)" != "0" ] && sudo -n true 2>/dev/null; then SUDO="sudo -n"; fi
+        // Root is optional for a scan: without it we still probe certificates, but report unreadable files.
+        return SudoShell::header($sudoPassword, false)."\n".<<<'BASH'
 echo "__SSHSHIP_TLS_SCAN__"
 
 files=""
@@ -244,12 +303,16 @@ done
 hosts=""
 while IFS= read -r f; do
   [ -z "$f" ] && continue
-  content="$($SUDO cat "$f" 2>/dev/null || cat "$f" 2>/dev/null)"
+  # Both reads failing means the file is root-only and we have no sudo: say so instead of skipping silently.
+  content="$($SUDO cat "$f" 2>/dev/null || cat "$f" 2>/dev/null)" || { printf 'UNREADABLE\t%s\n' "$f"; continue; }
   sn="$(printf '%s\n' "$content" | grep -E '^[[:space:]]*server_name[[:space:]]' | sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;.*$//' | tr -s ' \t' '\n\n' | sed '/^$/d' | sort -u | tr '\n' ',' | sed 's/,$//')"
   l443=0
   printf '%s\n' "$content" | grep -Eq '^[[:space:]]*listen[[:space:]][^;]*443' && l443=1
   crt="$(printf '%s\n' "$content" | grep -E '^[[:space:]]*ssl_certificate[[:space:]]' | head -n1 | sed -E 's/^[[:space:]]*ssl_certificate[[:space:]]+//; s/;.*$//')"
   printf 'SITE\t%s\t%s\t%s\t%s\n' "$f" "$sn" "$l443" "$crt"
+  printf '%s\n' "$content" | grep -E '^[[:space:]]*ssl_certificate[[:space:]]' | sed -E 's/^[[:space:]]*ssl_certificate[[:space:]]+//; s/;.*$//' | while IFS= read -r c; do
+    printf 'CRT\t%s\t%s\n' "$f" "$c"
+  done
   hosts="$hosts,$sn"
 done <<EOF
 $files
@@ -277,6 +340,7 @@ printf '%s' "$hosts" | tr ',' '\n' | sort -u | head -n 80 | while IFS= read -r h
 done
 
 if command -v certbot >/dev/null 2>&1 && { [ "$(id -u)" = "0" ] || [ -n "$SUDO" ]; }; then
+  echo "CBLIST"
   $SUDO certbot certificates 2>/dev/null | awk '
     /Certificate Name:/ { n=$3 }
     /Domains:/ { sub(/.*Domains: */, ""); d=$0 }

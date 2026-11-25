@@ -67,7 +67,7 @@ NGINX;
      * @param  list<string>  $names
      * @param  array{type: 'proxy'|'static', port?: int, root?: string}  $target
      */
-    public function script(array $names, array $target): string
+    public function script(array $names, array $target, ?string $sudoPassword = null): string
     {
         $primary = $names[0];
         $hostArg = escapeshellarg($primary);
@@ -76,12 +76,7 @@ NGINX;
         $grep = preg_quote($primary, '/');
         $mkRoot = $target['type'] === 'static' ? '$SUDO mkdir -p '.escapeshellarg((string) $target['root']) : 'true';
 
-        return <<<BASH
-set -uo pipefail
-SUDO=""
-if [ "\$(id -u)" != "0" ]; then
-  if sudo -n true 2>/dev/null; then SUDO="sudo -n"; else echo "SSHSHIP_ERROR=needs_root"; exit 1; fi
-fi
+        return SudoShell::header($sudoPassword)."\n".<<<BASH
 
 if ! command -v nginx >/dev/null 2>&1; then
   echo "==> Installing nginx"

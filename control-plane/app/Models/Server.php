@@ -27,6 +27,7 @@ class Server extends Model
     protected $hidden = [
         'ssh_private_key',
         'ssh_known_hosts',
+        'sudo_password',
     ];
 
     protected function casts(): array
@@ -34,11 +35,13 @@ class Server extends Model
         return [
             'port'            => 'integer',
             'ssh_private_key' => SecretsEncrypted::class,
+            'sudo_password'   => SecretsEncrypted::class,
             'maintenance_until' => 'datetime',
             'infra_health_ignore' => 'array',
             'metrics_fail_streak' => 'integer',
             'unreachable_notified_at' => 'datetime',
             'domains_scanned_at' => 'datetime',
+            'certificates_listed' => 'boolean',
         ];
     }
 
@@ -112,6 +115,11 @@ class Server extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(ServerGroup::class, 'server_group_id');
+    }
+
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(ServerCertificate::class)->orderBy('name');
     }
 
     public function domains(): HasMany

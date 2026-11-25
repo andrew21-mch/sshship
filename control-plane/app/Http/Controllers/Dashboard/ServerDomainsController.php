@@ -6,10 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Jobs\IssueServerDomainCertJob;
 use App\Models\AuditLog;
 use App\Models\Server;
+use App\Models\ServerCertificate;
 use App\Models\ServerDomain;
 use App\Rules\DomainNames;
 use App\Services\Ssl\DnsResolver;
+use App\Services\ServerService;
 use App\Services\Ssl\ServerTlsScanner;
+use App\Services\Ssl\SslSetupService;
+use App\Services\Ssl\SudoShell;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -77,6 +81,7 @@ class ServerDomainsController extends Controller
             'ssl_status' => 'issuing',
             'ssl_error' => null,
             'ssl_log' => null,
+            'ssl_steps' => IssueServerDomainCertJob::plannedSteps(true),
             'ssl_started_at' => now(),
             'verified_public' => null,
         ])->save();
@@ -93,6 +98,85 @@ class ServerDomainsController extends Controller
         return response()->json(self::payload($domain->fresh()) + [
             'status_url' => route('server-domains.status', $domain),
         ], 202);
+    }
+
+    /**
+     * Save the sudo password for SSH users whose sudo asks for one. It is tested on the server first
+     * and only stored (encrypted) when sudo accepts it. An empty password clears it.
+     */
+    public function sudoPassword(Request $request, Server $server, ServerService $servers): JsonResponse
+    {
+        $this->authorizeServerManage($request, $server);
+        $data = $request->validate(['password' => ['nullable', 'string', 'max:255']]);
+        $password = (string) ($data['password'] ?? '');
+
+        if ($password === '') {
+            $server->forceFill(['sudo_password' => null])->save();
+            AuditLog::record('server.sudo_password_cleared', $server, [], $request->user());
+
+            return response()->json(['ok' => true, 'saved' => false, 'message' => __('Sudo password removed.')]);
+        }
+
+        try {
+            $res = $servers->execScript($server, SudoShell::testScript($password), 30);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'message' => __('Could not reach the server: :error', ['error' => $e->getMessage()])], 422);
+        }
+        $out = (string) ($res['output'] ?? '');
+        if (! str_contains($out, 'SSHSHIP_SUDO_OK')) {
+            preg_match('/SSHSHIP_ERROR=(\w+)/', $out, $m);
+
+            return response()->json([
+                'ok' => false,
+                'message' => app(SslSetupService::class)->explain($m[1] ?? 'sudo_password_wrong', $out),
+            ], 422);
+        }
+
+        $server->forceFill(['sudo_password' => $password])->save();
+        AuditLog::record('server.sudo_password_saved', $server, [], $request->user()); // never the value
+
+        return response()->json(['ok' => true, 'saved' => true, 'message' => __('Sudo works for :user. Password saved (encrypted).', ['user' => $server->ssh_user])]);
+    }
+
+    /** Delete a certbot certificate that no NGINX site uses. */
+    public function destroyCertificate(Request $request, ServerCertificate $serverCertificate, ServerService $servers, SslSetupService $ssl, ServerTlsScanner $scanner): JsonResponse
+    {
+        $cert = $serverCertificate;
+        $server = $cert->server;
+        $this->authorizeServerManage($request, $server);
+
+        if ($cert->in_use) {
+            return response()->json([
+                'ok' => false,
+                'message' => __('This certificate is used by :files. Remove it from those NGINX sites first.', ['files' => implode(', ', (array) $cert->used_by)]),
+            ], 409);
+        }
+        if (! ServerCertificate::validName($cert->name)) {
+            return response()->json(['ok' => false, 'message' => __('Invalid certificate name.')], 422);
+        }
+
+        try {
+            $res = $servers->execScript($server, $ssl->deleteScript($cert->name, $server->sudo_password), 90);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'message' => __('Could not reach the server: :error', ['error' => $e->getMessage()])], 422);
+        }
+        $out = (string) ($res['output'] ?? '');
+        if (! str_contains($out, 'SSHSHIP_DELETED=1')) {
+            preg_match('/SSHSHIP_ERROR=(\w+)/', $out, $m);
+
+            return response()->json([
+                'ok' => false,
+                'code' => $m[1] ?? null,
+                'message' => $ssl->explain($m[1] ?? 'certbot_delete_failed', $out),
+                'output' => trim(preg_replace('/^SSHSHIP_[A-Z_]+(=.*)?$\R?/m', '', $out) ?? $out),
+            ], 422);
+        }
+
+        AuditLog::record('ssl.certificate_deleted', $server, ['name' => $cert->name, 'domains' => $cert->domains], $request->user());
+        $cert->delete();
+        $scanner->scan($server);
+
+        return response()->json(['ok' => true, 'message' => __('Certificate :name deleted.', ['name' => $cert->name])]);
     }
 
     public function enable(Request $request, ServerDomain $serverDomain): JsonResponse
@@ -123,6 +207,8 @@ class ServerDomainsController extends Controller
         $domain->forceFill([
             'ssl_status' => 'issuing',
             'ssl_error' => null,
+            'ssl_log' => null,
+            'ssl_steps' => IssueServerDomainCertJob::plannedSteps(false),
             'ssl_started_at' => now(),
             'verified_public' => null,
         ])->save();
@@ -145,6 +231,13 @@ class ServerDomainsController extends Controller
             'verified_public' => $d->verified_public,
             'error' => $d->ssl_error,
             'log' => $d->ssl_log,
+            'steps' => $d->ssl_steps ?? [],
+            'started_at' => $d->ssl_started_at?->toIso8601String(),
+            'now' => now()->toIso8601String(),
+            'url' => 'https://'.$d->hostname,
+            'ssh_user' => $d->server?->ssh_user,
+            'sudo_password_set' => filled($d->server?->sudo_password),
+            'sudo_url' => $d->server ? route('servers.sudo-password', $d->server) : null,
         ];
     }
 }

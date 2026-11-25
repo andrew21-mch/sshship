@@ -10,7 +10,7 @@ class ServerDomain extends Model
     protected $fillable = [
         'server_id', 'project_id', 'hostname', 'nginx_file', 'listens_https', 'has_certificate',
         'certificate_matches', 'certificate_expires_at', 'certificate_issuer', 'certificate_path',
-        'managed_by_certbot', 'ssl_status', 'ssl_error', 'ssl_log', 'ssl_started_at', 'verified_public', 'scanned_at',
+        'managed_by_certbot', 'ssl_status', 'ssl_error', 'ssl_log', 'ssl_steps', 'ssl_started_at', 'verified_public', 'scanned_at',
     ];
 
     protected $casts = [
@@ -19,6 +19,7 @@ class ServerDomain extends Model
         'certificate_matches' => 'boolean',
         'managed_by_certbot' => 'boolean',
         'verified_public' => 'boolean',
+        'ssl_steps' => 'array',
         'certificate_expires_at' => 'datetime',
         'ssl_started_at' => 'datetime',
         'scanned_at' => 'datetime',
