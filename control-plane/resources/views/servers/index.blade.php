@@ -25,13 +25,13 @@
     <div>
         <h1 class="text-xl font-semibold text-slate-50">Servers</h1>
         <p class="mt-1 text-sm text-slate-400">
-            Connect Linux VPS targets via SSH keys. All private keys are encrypted at rest.
+            Your connected VPS servers. SSH keys are encrypted at rest.
             <a href="{{ route('vps') }}" class="text-emerald-400/90 hover:text-emerald-300">Need a VPS? Compare providers →</a>
         </p>
     </div>
 
     @if(($serverGroups ?? collect())->isNotEmpty() || ($canManageGroups ?? false))
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>a]:shrink-0">
             <a href="{{ route('servers.index') }}"
                class="rounded-lg border px-2.5 py-1 text-[11px] transition-colors {{ empty($groupFilter) ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200' }}">
                 All
@@ -194,7 +194,64 @@
             'secondaryLabel' => empty($groupFilter) ? 'Compare VPS providers →' : null,
         ])
     @else
-        <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+        {{-- Phones: one card per server --}}
+        <ul class="space-y-3 md:hidden">
+            @foreach ($servers as $server)
+                @php
+                    $label = ($providerDetector ?? app(\App\Services\ServerProviderDetector::class))->label($server->provider);
+                @endphp
+                <li class="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                    <a href="{{ route('servers.show', $server) }}" class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-slate-100">{{ $server->name }}</p>
+                            <p class="mt-0.5 truncate font-mono text-xs text-slate-400">{{ $server->ssh_user }}&#64;{{ $server->host }}<span class="text-slate-600">:{{ $server->port }}</span></p>
+                        </div>
+                        <svg class="mt-1 h-4 w-4 shrink-0 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                    </a>
+                    <div class="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                        <span class="rounded-md border border-slate-800 bg-slate-950/50 px-2 py-0.5 text-slate-400">{{ $server->provider ? $label : 'Unknown provider' }}</span>
+                        @if($server->group)
+                            <span class="rounded-md border border-sky-500/20 bg-sky-500/5 px-2 py-0.5 text-sky-300/90">{{ $server->group->name }}</span>
+                        @endif
+                    </div>
+                    @if($canManageGroups ?? false)
+                        <form method="POST" action="{{ route('servers.group', $server) }}" class="mt-3">
+                            @csrf
+                            @method('PUT')
+                            <label class="sr-only" for="group-m-{{ $server->id }}">Group</label>
+                            <select id="group-m-{{ $server->id }}" name="server_group_id" onchange="this.form.submit()"
+                                    class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-slate-500">
+                                <option value="" @selected(! $server->server_group_id)>Ungrouped</option>
+                                @foreach($serverGroups as $group)
+                                    <option value="{{ $group->id }}" @selected((int) $server->server_group_id === (int) $group->id)>{{ $group->name }}</option>
+                                @endforeach
+                            </select>
+                        </form>
+                    @endif
+                    <div class="mt-3 grid grid-cols-3 gap-2">
+                        <button type="button" data-test-ssh="{{ $server->public_id }}"
+                                class="rounded-lg border border-slate-700 px-2 py-2 text-xs text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors">
+                            Test SSH
+                        </button>
+                        <a href="{{ route('servers.edit', $server) }}"
+                           class="rounded-lg border border-slate-700 px-2 py-2 text-center text-xs text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                            Edit
+                        </a>
+                        <form method="POST" action="{{ route('servers.destroy', $server) }}"
+                              onsubmit="return confirm('Delete this server? Projects targeting it will stop working.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="w-full rounded-lg border border-red-500/30 px-2 py-2 text-xs text-red-400 hover:border-red-500/60 hover:text-red-300 transition-colors">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+
+        {{-- Tablet & desktop: table --}}
+        <div class="hidden md:block rounded-xl border border-slate-800 bg-slate-900/60 overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-slate-800 text-xs text-slate-500">

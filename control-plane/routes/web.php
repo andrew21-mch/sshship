@@ -186,6 +186,12 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     Route::post('/support/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('support.reply')->middleware('throttle:30,1');
 
     // Notifications
+    Route::get('/notifications/push',                 [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'show'])->name('push.show');
+    Route::post('/notifications/push/subscribe',      [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'subscribe'])->middleware('throttle:20,1')->name('push.subscribe');
+    Route::post('/notifications/push/unsubscribe',    [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'unsubscribe'])->name('push.unsubscribe');
+    Route::put('/notifications/push/preferences',     [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'preferences'])->name('push.preferences');
+    Route::post('/notifications/push/test',           [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'test'])->middleware('throttle:6,1')->name('push.test');
+    Route::delete('/notifications/push/devices/{subscription}', [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'destroy'])->name('push.devices.destroy');
     Route::get('/notifications/feed',           [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::post('/notifications/{id}/read',     [NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('/notifications/read-all',      [NotificationController::class, 'markAllRead'])->name('notifications.readAll');
@@ -499,6 +505,11 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
 Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handleWebhook']);
 
 // ── Local payment webhooks (CSRF-exempt; status is always re-fetched from the provider API) ──
+// Service worker hands over a rotated push subscription. Knowing the old endpoint (a secret
+// capability URL) is the proof of ownership, so this works even after the session expired.
+Route::post('/notifications/push/resubscribe', [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'resubscribe'])
+    ->middleware('throttle:10,1')->name('push.resubscribe');
+
 Route::middleware('throttle:120,1')->group(function () {
     Route::post('/webhooks/tranzak', [\App\Http\Controllers\PaymentWebhookController::class, 'tranzak'])->name('webhooks.tranzak');
     Route::post('/webhooks/pawapay', [\App\Http\Controllers\PaymentWebhookController::class, 'pawapay'])->name('webhooks.pawapay');

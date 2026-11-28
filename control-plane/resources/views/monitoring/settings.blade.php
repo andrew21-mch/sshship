@@ -28,15 +28,20 @@
         </div>
     @endif
 
-    <div class="rounded-xl border border-sky-500/25 bg-sky-500/5 p-5 space-y-3">
-        <h1 class="text-xl font-semibold text-slate-50">{{ __('Monitoring lives in Observatory') }}</h1>
+    <div class="space-y-1">
+        <h1 class="text-xl font-semibold text-slate-50">{{ __('Where should alerts go?') }}</h1>
         <p class="text-sm text-slate-400">
-            {{ __('Charts, uptime, incidents, dashboards, and SSO are in Observatory. This page is only for alert delivery channels.') }}
+            {{ __('Pick how you hear about problems with your servers. These settings apply to every server; the bell in the top bar always shows alerts too.') }}
         </p>
         @if($observatoryUrl)
-            <a href="{{ $observatoryUrl }}" class="btn-primary inline-flex">{{ __('Open Observatory →') }}</a>
+            <p class="text-xs text-slate-500">
+                {{ __('Charts, uptime and alert rules live in') }}
+                <a href="{{ $observatoryUrl }}" class="text-sky-400 hover:text-sky-300">{{ __('Observatory →') }}</a>
+            </p>
         @endif
     </div>
+
+    @include('monitoring.partials.push-card')
 
     <form method="POST" action="{{ route('monitoring.alert-email') }}"
           class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5 space-y-4">
@@ -46,11 +51,11 @@
 
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h2 class="text-sm font-semibold text-slate-100">{{ __('Alert delivery') }}</h2>
-                <p class="mt-0.5 text-[11px] text-slate-500">{{ __('One setup for all servers — email, Slack, Discord. In-app bell is always on.') }}</p>
+                <h2 class="text-sm font-semibold text-slate-100">{{ __('Email, Slack & Discord') }}</h2>
+                <p class="mt-0.5 text-[11px] text-slate-500">{{ __('Team channels and your inbox. Push notifications above get the same critical alerts.') }}</p>
             </div>
-            <button type="submit" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors shrink-0">
-                {{ __('Save delivery settings') }}
+            <button type="submit" class="btn-primary-sm w-full sm:w-auto shrink-0">
+                {{ __('Save') }}
             </button>
         </div>
 

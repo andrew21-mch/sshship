@@ -4,7 +4,7 @@
       @auth data-user-theme="{{ auth()->user()->uiTheme() }}" @endauth>
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
     @php
         $sectionTitle = trim((string) $__env->yieldContent('title'));
@@ -36,6 +36,13 @@
     <meta name="twitter:image" content="{{ asset('marketing/og-share.png') }}">
 
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
+    <meta name="theme-color" content="#020617">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="sshship">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|space-grotesk:600,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -52,7 +59,8 @@
 @include('partials.global-loader')
 
 <div class="flex h-full">
-    {{-- Sidebar --}}
+    {{-- Sidebar (off-canvas drawer below lg) --}}
+    <div id="app-sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-slate-950/70 backdrop-blur-sm lg:hidden" aria-hidden="true"></div>
     @include('partials.sidebar')
 
     {{-- Main column --}}
@@ -62,7 +70,7 @@
         @include('partials.topbar')
 
         {{-- Page content --}}
-        <main class="relative flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
+        <main class="relative flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-6 lg:px-8 lg:py-8">
             @include('partials.plan-expiry-banner')
 
             @if (session('plan_error'))
@@ -103,6 +111,10 @@
                     <p class="font-medium mb-1">Webhook secret (shown once)</p>
                     <code class="block mt-1 bg-slate-950/60 border border-slate-700 rounded px-2 py-1.5 text-xs text-slate-100 break-all select-all">{{ session('webhook_secret') }}</code>
                 </div>
+            @endif
+
+            @if (request()->routeIs('dashboard', 'servers.index', 'servers.show'))
+                @include('partials.push-banner')
             @endif
 
             @yield('content')

@@ -82,6 +82,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('monitoring/push-devices',                      [PushDeviceController::class, 'store']);
             Route::delete('monitoring/push-devices/{device}',           [PushDeviceController::class, 'destroy']);
             Route::delete('monitoring/push-devices',                    [PushDeviceController::class, 'destroyByToken']);
+            Route::get('monitoring/web-push',                           [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'show']);
+            Route::post('monitoring/web-push/subscribe',                [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'subscribe'])->middleware('throttle:20,1');
+            Route::post('monitoring/web-push/unsubscribe',              [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'unsubscribe']);
+            Route::put('monitoring/web-push/preferences',               [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'preferences']);
+            Route::post('monitoring/web-push/test',                     [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'test'])->middleware('throttle:6,1');
+            Route::delete('monitoring/web-push/devices/{subscription}', [\App\Http\Controllers\Dashboard\PushSubscriptionController::class, 'destroy']);
             Route::get('monitoring/on-call',                            [OnCallController::class, 'show']);
             Route::put('monitoring/on-call',                            [OnCallController::class, 'update']);
             Route::post('monitoring/on-call/escalations/{escalation}/ack', [OnCallController::class, 'acknowledge']);

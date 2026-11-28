@@ -1,6 +1,8 @@
 import '../css/app.css';
 import './bootstrap';
 import { initThemeControls } from './theme';
+import { initPushNotifications } from './push';
+import { initMobileNav } from './mobile-nav';
 
 const TOAST_DEFAULT_DURATION = 4200;
 
@@ -410,6 +412,9 @@ window.addEventListener('pagehide', hideGlobalLoader);
 setTimeout(hideGlobalLoader, 12000);
 
 document.addEventListener('DOMContentLoaded', () => {
+    initMobileNav();
+    initPushNotifications();
+
     const axios = window.axios;
     initThemeControls();
 

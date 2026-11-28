@@ -1,0 +1,6 @@
+data-push-show-url="{{ route('push.show') }}"
+data-push-subscribe-url="{{ route('push.subscribe') }}"
+data-push-unsubscribe-url="{{ route('push.unsubscribe') }}"
+data-push-preferences-url="{{ route('push.preferences') }}"
+data-push-test-url="{{ route('push.test') }}"
+data-push-devices-url="{{ url('/notifications/push/devices') }}"

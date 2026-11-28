@@ -365,3 +365,48 @@ html[data-theme='light'] .shadow-2xl {
 .theme-icon-moon { display: block; }
 html[data-theme='light'] .theme-icon-sun { display: block; }
 html[data-theme='light'] .theme-icon-moon { display: none; }
+
+/* ---------------------------------------------------------------------------
+ * Phones: keep every dashboard page usable on a narrow screen.
+ * ------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+    /* Wide tables scroll sideways inside their card instead of pushing the page. */
+    main :not(.overflow-x-auto):not(.overflow-auto) > table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    main table th,
+    main table td {
+        white-space: nowrap;
+    }
+
+    main pre {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    /* Card headers with a title + buttons: let the buttons drop under the title. */
+    main .flex.items-center.justify-between:not(.flex-nowrap) {
+        flex-wrap: wrap;
+        row-gap: 0.5rem;
+    }
+
+    /* Comfortable tap targets for the small pill buttons used across server pages. */
+    main button.text-\[11px\],
+    main a.text-\[11px\].rounded-lg {
+        min-height: 2rem;
+    }
+}
+
+/* iOS Safari zooms into inputs under 16px; keep the page steady while typing. */
+@supports (-webkit-touch-callout: none) {
+    @media (max-width: 767px) {
+        input:not([type='checkbox']):not([type='radio']),
+        select,
+        textarea {
+            font-size: 16px !important;
+        }
+    }
+}

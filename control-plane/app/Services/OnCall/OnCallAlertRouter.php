@@ -283,6 +283,17 @@ final class OnCallAlertRouter
         );
 
         $dedupe = ($sourceType ?? 'alert').':'.($sourceId ?? 0).':'.($server?->id ?? 0);
+
+        if (in_array('push', $allowedChannels, true)) {
+            $this->channels->pushToSubscribers($assignee, $server, $chatText, $chatContext, [
+                'title' => $title,
+                'body' => $plain,
+                'link' => $link,
+                'severity' => $resolveCritical ? 'recovery' : $severity,
+                'dedupe_key' => $dedupe,
+            ]);
+        }
+
         $meta = [
             'dedupe_key' => $dedupe,
             'link' => $link,

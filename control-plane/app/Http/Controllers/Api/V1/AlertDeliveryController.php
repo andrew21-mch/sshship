@@ -7,6 +7,8 @@ use App\Services\Messaging\TelegramBot;
 use App\Services\Messaging\WhatsAppSender;
 use App\Http\Controllers\Controller;
 use App\Models\PushDevice;
+use App\Models\WebPushSubscription;
+use App\Services\WebPush\VapidKeys;
 use App\Models\User;
 use App\Rules\WebhookUrl;
 use App\Services\CriticalOutbound;
@@ -89,9 +91,8 @@ class AlertDeliveryController extends Controller
             $user->infra_email_enabled = $user->alert_channel_email;
         }
 
-        // Push only sticks if Firebase is actually configured on this deploy.
-        if ($request->exists('alert_channel_push') && $user->alert_channel_push
-            && (! $this->firebase->serverConfigured() || ! $this->firebase->webConfigured())) {
+        // Push only sticks if browser Web Push or Firebase is available on this deploy.
+        if ($request->exists('alert_channel_push') && $user->alert_channel_push && ! $this->pushReady()) {
             $user->alert_channel_push = false;
         }
 
@@ -140,6 +141,7 @@ class AlertDeliveryController extends Controller
     private function payload(User $user): array
     {
         $firebaseReady = $this->firebase->serverConfigured() && $this->firebase->webConfigured();
+        $webPush = app(VapidKeys::class);
 
         return [
             'alert_email' => $user->alert_email,
@@ -160,7 +162,7 @@ class AlertDeliveryController extends Controller
             'telegram_connect_url' => route('monitoring.index', ['settings' => 1]),
             'whatsapp_configured' => app(WhatsAppSender::class)->isConfigured(),
             'sms_provider' => app(SmsGateway::class)->provider(),
-            'alert_channel_push' => (bool) ($user->alert_channel_push ?? false) && $firebaseReady,
+            'alert_channel_push' => (bool) ($user->alert_channel_push ?? false) && $this->pushReady(),
             'has_slack_webhook' => filled($user->alert_slack_webhook),
             'has_discord_webhook' => filled($user->alert_discord_webhook),
             'has_pagerduty_key' => filled($user->alert_pagerduty_routing_key),
@@ -180,6 +182,17 @@ class AlertDeliveryController extends Controller
             'firebase_configured' => $firebaseReady,
             'firebase_web' => $this->firebase->webConfig(),
             'push_device_count' => PushDevice::query()->where('user_id', $user->id)->count(),
+            'web_push_available' => $webPush->available(),
+            'web_push_public_key' => $webPush->available() ? $webPush->publicKey() : null,
+            'web_push_device_count' => WebPushSubscription::query()->where('user_id', $user->id)->count(),
+            'alert_push_min_severity' => $user->alert_push_min_severity ?: 'critical',
+            'alert_push_recoveries' => (bool) ($user->alert_push_recoveries ?? true),
         ];
+    }
+
+    private function pushReady(): bool
+    {
+        return app(VapidKeys::class)->available()
+            || ($this->firebase->serverConfigured() && $this->firebase->webConfigured());
     }
 }
