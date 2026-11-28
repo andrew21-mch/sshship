@@ -30,7 +30,6 @@ final class CriticalOutbound
 
     public function __construct(
         private readonly AlertChannels $channels,
-        private readonly FirebasePush $firebase,
         private readonly SmsGateway $sms,
         private readonly WhatsAppSender $whatsapp,
         private readonly TelegramBot $telegram,
@@ -85,8 +84,15 @@ final class CriticalOutbound
             $this->telegram->sendToUser($user, "{$icon} {$title}\n\n".trim($body).($link ? "\n\n{$link}" : ''));
         }
 
-        if ($allow('push') && $this->firebase->wantsPush($user)) {
-            $this->firebase->send($user, $title, $body, $link, $severity, $dedupe);
+        if ($allow('push')) {
+            // Deduped with the push already sent alongside Slack for the same alert.
+            app(\App\Services\WebPush\PushAlerts::class)->deliverToUser($user, $server, [
+                'title' => $title,
+                'body' => $body,
+                'link' => $link,
+                'severity' => $severity,
+                'dedupe_key' => $dedupe,
+            ]);
         }
     }
 

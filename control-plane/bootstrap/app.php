@@ -29,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Locale cookie holds only "en"/"fr"; keep it readable without decryption.
         $middleware->encryptCookies(except: ['locale']);
         // Payment providers can't send CSRF tokens; each webhook verifies itself (signature / API re-fetch).
-        $middleware->validateCsrfTokens(except: ['stripe/*', 'webhooks/*']);
+        $middleware->validateCsrfTokens(except: ['stripe/*', 'webhooks/*', 'notifications/push/resubscribe']);
         $middleware->alias([
             'plan'  => \App\Http\Middleware\RequirePlanFeature::class,
             'admin' => \App\Http\Middleware\RequireAdmin::class,

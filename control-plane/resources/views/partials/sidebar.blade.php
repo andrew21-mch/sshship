@@ -1,9 +1,16 @@
-<aside class="flex flex-col w-56 shrink-0 bg-slate-900/70 border-r border-slate-800/60 h-full overflow-y-auto relative">
+<aside id="app-sidebar"
+       aria-label="{{ __('Main navigation') }}"
+       class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] -translate-x-full flex-col shrink-0 overflow-y-auto border-r border-slate-800/60 bg-slate-900 transition-transform duration-200 ease-out motion-reduce:transition-none lg:static lg:z-auto lg:w-56 lg:max-w-none lg:translate-x-0 lg:bg-slate-900/70 h-full">
     <div class="pointer-events-none absolute inset-0 blue-sprinkle opacity-40" aria-hidden="true"></div>
     {{-- Logo / Brand --}}
     <div class="relative flex items-center gap-2.5 px-4 py-4 border-b border-slate-800/60">
         <img src="{{ asset('brand/sshship-mark.svg') }}" alt="sshship" class="h-7 w-7 shrink-0">
-        <span class="text-sm font-semibold text-slate-100 tracking-tight">sshship<span class="text-sky-400/80">.cloud</span></span>
+        <span class="flex-1 text-sm font-semibold text-slate-100 tracking-tight">sshship<span class="text-sky-400/80">.cloud</span></span>
+        <button type="button" data-mobile-nav-close
+                class="lg:hidden -mr-1 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                aria-label="{{ __('Close menu') }}">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
     </div>
 
     {{-- Nav links --}}
@@ -83,7 +90,7 @@
             @else
                 <a href="{{ $href }}"
                    @if(!empty($item['external'])) target="_blank" rel="noopener" @endif
-                   class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+                   class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                           {{ $active ? 'bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
                     <svg class="h-4 w-4 shrink-0 {{ $active ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-300' }}"
                          fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
@@ -102,7 +109,7 @@
     <div class="relative px-3 pb-4 border-t border-slate-800/60 pt-3 space-y-0.5">
         {{-- Billing --}}
         <a href="{{ route('billing.index') }}"
-           class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+           class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                   {{ request()->routeIs('billing.*') ? 'bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
             <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('billing.*') ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-300' }}" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"/>
@@ -125,7 +132,7 @@
 
         {{-- Profile --}}
         <a href="{{ route('profile.show') }}"
-           class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+           class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                   {{ request()->routeIs('profile.*') ? 'bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100' }}">
             <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('profile.*') ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-300' }}" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
@@ -136,7 +143,7 @@
         {{-- Admin link (only for admins) --}}
         @if(auth()->user()?->isAdmin())
         <a href="{{ route('admin.dashboard') }}"
-           class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+           class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                   {{ request()->routeIs('admin.dashboard') || request()->routeIs('admin.users*') ? 'bg-amber-500/10 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-amber-300' }}">
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
@@ -144,7 +151,7 @@
             {{ __('Admin panel') }}
         </a>
         <a href="{{ route('admin.support-tickets.index') }}"
-           class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+           class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                   {{ request()->routeIs('admin.support-tickets*') ? 'bg-amber-500/10 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-amber-300' }}">
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H15m-9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H3.375m12.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-1.5m-12.75 0h1.5m-1.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h9.75m-9.75 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H3.375"/>
@@ -152,7 +159,7 @@
             {{ __('Support tickets') }}
         </a>
         <a href="{{ route('admin.system') }}"
-           class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+           class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                   {{ request()->routeIs('admin.system') ? 'bg-amber-500/10 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-amber-300' }}">
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
@@ -160,7 +167,7 @@
             {{ __('Platform health') }}
         </a>
         <a href="{{ route('admin.executor-settings.edit') }}"
-           class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+           class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                   {{ request()->routeIs('admin.executor-settings.*') ? 'bg-amber-500/10 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-amber-300' }}">
             <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12a7.5 7.5 0 0115 0v1.125c0 1.036.84 1.875 1.875 1.875H22.5m-18 0h16.125c1.036 0 1.875.84 1.875 1.875V18a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 18v-2.25m0-3.75V12" />
@@ -169,7 +176,7 @@
         </a>
         @if(\Illuminate\Support\Facades\Route::has('admin.logs'))
             <a href="{{ route('admin.logs') }}"
-               class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors
+               class="group flex items-center gap-3 rounded-lg px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors
                       {{ request()->routeIs('admin.logs') ? 'bg-amber-500/10 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-amber-300' }}">
                 <svg class="h-4 w-4 shrink-0 text-slate-500 group-hover:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 17h6m-6-4h6m-7.5 8h9A2.25 2.25 0 0019.5 18.75V7.5L14.25 2.25H7.5A2.25 2.25 0 005.25 4.5v14.25A2.25 2.25 0 007.5 21z" />

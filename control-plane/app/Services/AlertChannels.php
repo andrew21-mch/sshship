@@ -178,6 +178,33 @@ class AlertChannels
                 $this->postDiscord($url, $text, $context);
             }
         }
+
+        $this->pushToSubscribers($user, $server, $text, $context, $meta);
+    }
+
+    /**
+     * Same alert as Slack/Discord, as a push notification to everyone who subscribed
+     * (the alert's user + teammates on the server's team). Never breaks chat delivery.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    public function pushToSubscribers(User $user, ?Server $server, string $text, ?string $context = null, array $meta = []): void
+    {
+        try {
+            $lines = preg_split('/\R/', trim($text)) ?: [];
+            $title = trim((string) ($meta['title'] ?? '')) ?: trim((string) array_shift($lines));
+            $body = trim((string) ($meta['body'] ?? '')) ?: trim(implode(' ', $lines));
+
+            app(\App\Services\WebPush\PushAlerts::class)->fanOut($user, $server, [
+                'title' => $title,
+                'body' => $body,
+                'link' => $meta['link'] ?? null,
+                'severity' => $meta['severity'] ?? null,
+                'dedupe_key' => $meta['dedupe_key'] ?? $context,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Push alert failed', ['context' => $context, 'error' => $e->getMessage()]);
+        }
     }
 
     /**

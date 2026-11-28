@@ -61,9 +61,10 @@ class FirebasePushOptionalTest extends TestCase
         $this->assertFalse(app(FirebasePush::class)->serverConfigured());
     }
 
-    public function test_enabling_push_channel_without_firebase_is_forced_off(): void
+    public function test_enabling_push_channel_without_any_push_backend_is_forced_off(): void
     {
         config([
+            'webpush.enabled' => false,
             'firebase.project_id' => null,
             'firebase.credentials_json' => null,
             'firebase.web.api_key' => null,
