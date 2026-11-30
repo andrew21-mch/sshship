@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\DeploymentService;
+use App\Services\Previews\PreviewWebhookHandler;
+use App\Services\Previews\PullRequestEvent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -18,6 +20,7 @@ class GitLabWebhookController extends Controller
 {
     public function __construct(
         private readonly DeploymentService $deployments,
+        private readonly PreviewWebhookHandler $previews,
     ) {}
 
     public function handle(Request $request, Project $project): Response
@@ -42,8 +45,12 @@ class GitLabWebhookController extends Controller
             return response('Invalid payload', 400);
         }
 
-        // Accept push events only (object_kind = push | tag_push)
         $kind = $json['object_kind'] ?? '';
+        if ($kind === 'merge_request') {
+            return $this->previews->handle($project, PullRequestEvent::fromGitLab($json));
+        }
+
+        // Otherwise accept push events only (object_kind = push | tag_push)
         if (! in_array($kind, ['push', 'tag_push'], true)) {
             return response('Ignored', 200);
         }

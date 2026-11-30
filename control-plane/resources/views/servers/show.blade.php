@@ -498,7 +498,7 @@
     </div>
     @endif
 
-    @if($limits->can('github_runners'))
+    @if($limits->can('github_runners') && \App\Support\Features::visible('github_runners'))
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
             <h2 class="text-sm font-semibold text-slate-200">GitHub Actions runner</h2>

@@ -16,6 +16,7 @@
         '#build-cmds'    => 'Build commands',
         '#webhooks'      => 'Webhooks',
         '#environments'  => 'Environments',
+        '#previews'      => 'PR previews',
         '#monitoring'    => 'Monitoring',
         '#uptime'        => 'Uptime checks',
         '#status-pages'  => 'Status pages',
@@ -327,8 +328,35 @@
             </div>
         </section>
 
-        <section id="monitoring" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+        <section id="previews" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
             <p class="m-0 font-display text-sm text-slate-500">10</p>
+            <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">
+                Pull request previews
+                <span class="ml-3 align-middle text-[11px] font-sans font-normal uppercase tracking-widest text-slate-500">Starter</span>
+            </h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+                Every pull request (GitHub) or merge request (GitLab) gets its own live copy on your server, at
+                <code class="text-slate-300">pr-42.preview.example.com</code>. The link is posted on the pull request,
+                updated on every push, and the preview is removed when the request is closed or merged.
+            </p>
+            <div class="mt-8 border-t border-slate-800">
+                @foreach([
+                    ['Setup', 'Open the project, choose PR previews, set a preview domain and add a wildcard DNS record (*.preview.example.com) pointing at the server. In the Git webhook, also send Pull request (GitHub) or Merge request (GitLab) events.'],
+                    ['Isolation', 'Each preview gets its own folder next to production, its own port ($PORT), its own NGINX site and certificate, and its own Docker Compose project. The production restart command never runs for a preview.'],
+                    ['Env variables', 'Production variables are not copied unless you opt in. Give previews their own values, such as a separate database. APP_URL, PORT and PREVIEW_URL are set automatically.'],
+                    ['Safety', 'Pull requests from forks and drafts are never deployed. Previews idle for 7 days (configurable) are removed automatically.'],
+                    ['Limits', 'Starter: 1 preview at a time per project. Pro: 5. Business: 20.'],
+                ] as [$field, $desc])
+                <div class="grid gap-1 border-b border-slate-800 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8">
+                    <p class="m-0 text-sm text-slate-50">{{ $field }}</p>
+                    <p class="m-0 text-sm leading-relaxed text-slate-400">{{ $desc }}</p>
+                </div>
+                @endforeach
+            </div>
+        </section>
+
+        <section id="monitoring" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
+            <p class="m-0 font-display text-sm text-slate-500">11</p>
             <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Monitoring</h2>
             <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
                 Starter is for shipping code and basic health: server metrics, threshold alerts, a web SSH terminal, and a log viewer.
@@ -351,7 +379,7 @@
         </section>
 
         <section id="uptime" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
-            <p class="m-0 font-display text-sm text-slate-500">11</p>
+            <p class="m-0 font-display text-sm text-slate-500">12</p>
             <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Uptime checks</h2>
             <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
                 Uptime checks test HTTP endpoints or TCP ports and keep the results.
@@ -373,7 +401,7 @@
         </section>
 
         <section id="status-pages" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
-            <p class="m-0 font-display text-sm text-slate-500">12</p>
+            <p class="m-0 font-display text-sm text-slate-500">13</p>
             <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">
                 Status pages
                 <span class="ml-3 align-middle text-[11px] font-sans font-normal uppercase tracking-widest text-slate-500">Pro</span>
@@ -397,7 +425,7 @@
         </section>
 
         <section id="cli" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
-            <p class="m-0 font-display text-sm text-slate-500">13</p>
+            <p class="m-0 font-display text-sm text-slate-500">14</p>
             <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Command line</h2>
             <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
                 <span class="font-mono text-[0.92em] text-slate-200">ship</span> is the terminal client.
@@ -461,7 +489,7 @@
         </section>
 
         <section id="api" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
-            <p class="m-0 font-display text-sm text-slate-500">14</p>
+            <p class="m-0 font-display text-sm text-slate-500">15</p>
             <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">REST API</h2>
             <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
                 Dashboard operations are available at <span class="font-mono text-[0.92em] text-slate-200">/api/v1</span>.
@@ -507,7 +535,7 @@
         </section>
 
         <section id="plans" class="scroll-mt-24 border-b border-slate-800 py-12 sm:py-16">
-            <p class="m-0 font-display text-sm text-slate-500">15</p>
+            <p class="m-0 font-display text-sm text-slate-500">16</p>
             <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-slate-50 sm:text-4xl">Plan limits</h2>
             <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
                 Every plan includes Git and .zip deployments, NGINX, SSL, and environment variables.

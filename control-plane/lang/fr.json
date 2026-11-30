@@ -595,5 +595,9 @@
     "Zero-downtime deploys": "Déploiements sans interruption",
     "Zimbabwe": "Zimbabwe",
     "· monitor & deploy over SSH": "· surveillez et déployez en SSH",
-    "← Billing": "← Facturation"
+    "← Billing": "← Facturation",
+    "Pull request previews": "Aperçus de pull requests",
+    "Pull request previews (1 at a time)": "Aperçus de pull requests (1 à la fois)",
+    "Pull request previews (5 at a time)": "Aperçus de pull requests (5 à la fois)",
+    "Pull request previews (20 at a time)": "Aperçus de pull requests (20 à la fois)"
 }

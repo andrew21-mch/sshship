@@ -61,6 +61,16 @@ class Project extends Model
         'zero_downtime',
         'keep_releases',
         'team_id',
+        'previews_enabled',
+        'preview_domain',
+        'preview_https',
+        'preview_inherit_env',
+        'preview_env',
+        'preview_build_commands',
+        'preview_start_command',
+        'preview_stop_command',
+        'preview_nginx_template',
+        'preview_ttl_days',
     ];
 
     /** @var list<string> */
@@ -70,6 +80,7 @@ class Project extends Model
         'webhook_secret',
         'notify_slack_url',
         'notify_discord_url',
+        'preview_env',
     ];
 
     protected function casts(): array
@@ -94,6 +105,12 @@ class Project extends Model
             'git_deploy_key'          => SecretsEncrypted::class,
             'git_http_token'          => SecretsEncrypted::class,
             'webhook_secret'          => SecretsEncrypted::class,
+            'previews_enabled'        => 'boolean',
+            'preview_https'           => 'boolean',
+            'preview_inherit_env'     => 'boolean',
+            'preview_env'             => SecretsEncrypted::class,
+            'preview_build_commands'  => 'array',
+            'preview_ttl_days'        => 'integer',
         ];
     }
 
@@ -165,6 +182,49 @@ class Project extends Model
     public function environments(): HasMany
     {
         return $this->hasMany(ProjectEnvironment::class);
+    }
+
+    public function previewEnvironments(): HasMany
+    {
+        return $this->hasMany(PreviewEnvironment::class);
+    }
+
+    /**
+     * Folder-safe name, identical to the executor's slugify() so both sides agree on paths.
+     */
+    public function slug(): string
+    {
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(trim((string) $this->name))), '-');
+
+        return $slug !== '' ? $slug : 'project-'.$this->id;
+    }
+
+    /**
+     * Preview-only env overrides, parsed from KEY=VALUE lines.
+     *
+     * @return array<string, string>
+     */
+    public function previewEnvOverrides(): array
+    {
+        $out = [];
+        foreach (preg_split('/\r\n|\r|\n/', (string) $this->preview_env) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#') || ! str_contains($line, '=')) {
+                continue;
+            }
+            [$k, $v] = explode('=', $line, 2);
+            $k = trim($k);
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $k) !== 1) {
+                continue;
+            }
+            $v = trim($v);
+            if (strlen($v) >= 2 && ($v[0] === '"' || $v[0] === "'") && $v[-1] === $v[0]) {
+                $v = substr($v, 1, -1);
+            }
+            $out[$k] = $v;
+        }
+
+        return $out;
     }
 
     public function databaseBackups(): HasMany

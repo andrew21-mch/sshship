@@ -24,6 +24,7 @@ Schedule::command('db-backups:run')->everyMinute();
 Schedule::command('billing:fx-refresh')->everySixHours();
 Schedule::command('billing:reconcile')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('billing:grace-enforce')->dailyAt('03:10');
+Schedule::command('previews:prune')->hourly()->withoutOverlapping(30);
 Schedule::command('deployments:fail-stale')->everyTenMinutes()->withoutOverlapping(10);
 Schedule::command('billing:renewal-reminders')->hourly()->between('7:00', '19:00')->withoutOverlapping(30);
 Schedule::command('ssl:scan-servers')->dailyAt('04:20');

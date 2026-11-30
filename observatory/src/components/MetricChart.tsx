@@ -8,6 +8,7 @@ import { ChartFullscreenModal } from './ChartFullscreenModal';
 import { DashboardPanel, type PanelAccent } from './DashboardPanel';
 import { LazyECharts } from './LazyECharts';
 import { ChartSkeleton } from './Skeleton';
+import { useIsPhone } from '../hooks/useMediaQuery';
 
 interface Props {
   title: string;
@@ -120,11 +121,16 @@ function axisTooltipFormatter(params: unknown): string {
   return `<div style="font-size:11px;color:#94a3b8;margin-bottom:4px">${axis}</div>${rows.join('<br/>')}`;
 }
 
-function sharedInteraction(enableDataZoom: boolean, enableToolbox: boolean): Partial<EChartsOption> {
+function sharedInteraction(
+  enableDataZoom: boolean,
+  enableToolbox: boolean,
+  compact = false,
+): Partial<EChartsOption> {
   const bottom = enableDataZoom ? 52 : 28;
   return {
     tooltip: {
       trigger: 'axis',
+      confine: true,
       backgroundColor: 'rgba(11,12,14,0.96)',
       borderColor: '#2a2d33',
       borderWidth: 1,
@@ -144,7 +150,7 @@ function sharedInteraction(enableDataZoom: boolean, enableToolbox: boolean): Par
       itemWidth: 14,
       itemHeight: 8,
     },
-    grid: { left: 48, right: 16, top: 36, bottom },
+    grid: compact ? { left: 36, right: 8, top: 44, bottom } : { left: 48, right: 16, top: 36, bottom },
     ...(enableDataZoom
       ? {
           dataZoom: [
@@ -198,6 +204,7 @@ function buildOption(
   enableDataZoom: boolean,
   enableToolbox: boolean,
   annotations: ChartAnnotation[],
+  compact = false,
 ): EChartsOption {
   ensureObservatoryTheme();
   const labels = points.map((p) => formatTs(p.ts));
@@ -208,7 +215,7 @@ function buildOption(
     animationDuration: 500,
     animationDurationUpdate: 350,
     animationEasingUpdate: 'cubicOut',
-    ...sharedInteraction(enableDataZoom, enableToolbox),
+    ...sharedInteraction(enableDataZoom, enableToolbox, compact),
   };
 
   if (series === 'utilization') {
@@ -225,7 +232,7 @@ function buildOption(
         type: 'value',
         min: 0,
         max: 100,
-        axisLabel: { color: '#64748b', formatter: '{value}%' },
+        axisLabel: { color: '#64748b', fontSize: compact ? 10 : 12, formatter: '{value}%' },
         splitLine: { lineStyle: { color: 'rgba(148,163,184,0.06)' } },
       },
       series: [
@@ -274,7 +281,7 @@ function buildOption(
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: '#64748b', formatter: '{value} KB/s' },
+      axisLabel: { color: '#64748b', fontSize: compact ? 10 : 12, formatter: compact ? '{value}' : '{value} KB/s' },
       splitLine: { lineStyle: { color: 'rgba(148,163,184,0.06)' } },
     },
     series: [
@@ -379,7 +386,7 @@ export function MetricChart({
   points,
   series,
   annotations = [],
-  height = 280,
+  height: requestedHeight = 280,
   loading = false,
   enableDataZoom = false,
   enableToolbox = false,
@@ -388,9 +395,12 @@ export function MetricChart({
   accent = series === 'io' ? 'io' : 'cpu',
 }: Props) {
   const [fullscreen, setFullscreen] = useState(false);
+  const isPhone = useIsPhone();
+  // Phones get a shorter chart, no toolbox (it overlaps the legend) and a tighter grid.
+  const height = isPhone ? Math.min(requestedHeight, 220) : requestedHeight;
   const option = useMemo(
-    () => buildOption(points, series, enableDataZoom, enableToolbox, annotations),
-    [points, series, enableDataZoom, enableToolbox, annotations],
+    () => buildOption(points, series, enableDataZoom, enableToolbox && !isPhone, annotations, isPhone),
+    [points, series, enableDataZoom, enableToolbox, annotations, isPhone],
   );
 
   const remountKey = `${series}-${points.length}-${annotations.map((a) => a.id).join(',')}`;
@@ -412,7 +422,9 @@ export function MetricChart({
       </button>
     ) : null;
 
-  const chartHeight = fullscreen ? Math.min(720, typeof window !== 'undefined' ? window.innerHeight - 120 : 600) : height;
+  const chartHeight = fullscreen
+    ? Math.max(240, Math.min(720, typeof window !== 'undefined' ? window.innerHeight - 140 : 600))
+    : height;
   const resolvedSubtitle = `${subtitle ?? ''}${annotationHint}`;
 
   return (
@@ -444,7 +456,7 @@ export function MetricChart({
       </DashboardPanel>
 
       <ChartFullscreenModal open={fullscreen} title={title} onClose={() => setFullscreen(false)}>
-        <DashboardPanel title={title} subtitle={resolvedSubtitle} accent={accent} noPadding className="chart-panel-bg min-h-[480px]">
+        <DashboardPanel title={title} subtitle={resolvedSubtitle} accent={accent} noPadding className="chart-panel-bg">
           <div className="p-2" style={{ height: chartHeight }}>
             <ChartBody option={option} height={chartHeight} chartGroup={chartGroup} remountKey={`fs-${remountKey}`} />
           </div>

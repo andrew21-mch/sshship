@@ -13,10 +13,10 @@ class PlanLimits
     public const PLANS = ['free', 'starter', 'pro', 'business'];
 
     private const LIMITS = [
-        'free'     => ['servers' => 1,    'projects' => 3,    'deploys_per_month' => 50],
-        'starter'  => ['servers' => 5,    'projects' => PHP_INT_MAX, 'deploys_per_month' => PHP_INT_MAX],
-        'pro'      => ['servers' => PHP_INT_MAX, 'projects' => PHP_INT_MAX, 'deploys_per_month' => PHP_INT_MAX],
-        'business' => ['servers' => PHP_INT_MAX, 'projects' => PHP_INT_MAX, 'deploys_per_month' => PHP_INT_MAX],
+        'free'     => ['servers' => 1,    'projects' => 3,    'deploys_per_month' => 50,          'previews' => 0],
+        'starter'  => ['servers' => 5,    'projects' => PHP_INT_MAX, 'deploys_per_month' => PHP_INT_MAX, 'previews' => 1],
+        'pro'      => ['servers' => PHP_INT_MAX, 'projects' => PHP_INT_MAX, 'deploys_per_month' => PHP_INT_MAX, 'previews' => 5],
+        'business' => ['servers' => PHP_INT_MAX, 'projects' => PHP_INT_MAX, 'deploys_per_month' => PHP_INT_MAX, 'previews' => 20],
     ];
 
     private const FEATURES = [
@@ -46,6 +46,8 @@ class PlanLimits
         'zero_downtime'  => [false, true, true, true],
         'api_tokens'     => [false, true, true, true],
         'gitlab_webhook' => [false, true, true, true],
+        // Pull-request preview environments; how many may run at once is maxPreviews().
+        'previews'       => [false, true, true, true],
     ];
 
     private string $plan;
@@ -109,6 +111,8 @@ class PlanLimits
     public function maxServers(): int { return self::LIMITS[$this->plan]['servers']; }
     public function maxProjects(): int { return self::LIMITS[$this->plan]['projects']; }
     public function maxDeploysPerMonth(): int { return self::LIMITS[$this->plan]['deploys_per_month']; }
+    /** Active preview environments allowed per project at the same time. */
+    public function maxPreviews(): int { return self::LIMITS[$this->plan]['previews']; }
 
     public function canAddServer(): bool
     {

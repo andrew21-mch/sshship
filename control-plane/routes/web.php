@@ -259,10 +259,12 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
         Route::get('projects/{project}/migrations/{migration}', [MigrationWebController::class, 'show'])->name('migrations.show');
 
         // Global database migrations (not project-scoped)
-        Route::get('db-migrations', [DatabaseMigrationWebController::class, 'index'])->name('db-migrations.index');
-        Route::get('db-migrations/create', [DatabaseMigrationWebController::class, 'create'])->name('db-migrations.create');
-        Route::post('db-migrations', [DatabaseMigrationWebController::class, 'store'])->name('db-migrations.store');
-        Route::get('db-migrations/{dbMigration}', [DatabaseMigrationWebController::class, 'show'])->name('db-migrations.show');
+        Route::middleware('feature:db_migrations')->group(function () {
+            Route::get('db-migrations', [DatabaseMigrationWebController::class, 'index'])->name('db-migrations.index');
+            Route::get('db-migrations/create', [DatabaseMigrationWebController::class, 'create'])->name('db-migrations.create');
+            Route::post('db-migrations', [DatabaseMigrationWebController::class, 'store'])->name('db-migrations.store');
+            Route::get('db-migrations/{dbMigration}', [DatabaseMigrationWebController::class, 'show'])->name('db-migrations.show');
+        });
         Route::get('servers/{server}/databases.json', [DatabaseMigrationWebController::class, 'listDatabases'])->name('servers.databases');
     });
 
@@ -284,8 +286,16 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
         Route::post(  'projects/{project}/environments/{environment}/deploy', [ProjectEnvironmentController::class, 'deploy'])->name('environments.deploy');
     });
 
+    // Pull-request preview environments (starter+; how many run at once depends on the plan)
+    Route::middleware('plan:previews')->group(function () {
+        Route::get(   'projects/{project}/previews',                     [\App\Http\Controllers\Dashboard\PreviewEnvironmentController::class, 'index'])->name('previews.index');
+        Route::put(   'projects/{project}/previews/settings',            [\App\Http\Controllers\Dashboard\PreviewEnvironmentController::class, 'update'])->name('previews.settings');
+        Route::post(  'projects/{project}/previews/{preview}/redeploy',  [\App\Http\Controllers\Dashboard\PreviewEnvironmentController::class, 'redeploy'])->name('previews.redeploy');
+        Route::delete('projects/{project}/previews/{preview}',           [\App\Http\Controllers\Dashboard\PreviewEnvironmentController::class, 'destroy'])->name('previews.destroy');
+    });
+
     // Object storage (pro+)
-    Route::middleware('plan:object_storage')->group(function () {
+    Route::middleware(['feature:object_storage', 'plan:object_storage'])->group(function () {
         Route::get(   'storage',                                                    [StorageServiceController::class, 'index'])->name('storage.index');
         Route::get(   'storage/create',                                             [StorageServiceController::class, 'create'])->name('storage.create');
         Route::post(  'storage',                                                    [StorageServiceController::class, 'store'])->name('storage.store');
@@ -297,7 +307,7 @@ Route::middleware(['auth', 'verified', \App\Http\Middleware\EnforceWorkspaceTwoF
     });
 
     // GitHub Actions self-hosted runners (pro+)
-    Route::middleware('plan:github_runners')->group(function () {
+    Route::middleware(['feature:github_runners', 'plan:github_runners'])->group(function () {
         Route::get(   'runners',                                      [GithubRunnerController::class, 'index'])->name('runners.index');
         Route::get(   'runners/create',                               [GithubRunnerController::class, 'create'])->name('runners.create');
         Route::post(  'runners',                                      [GithubRunnerController::class, 'store'])->name('runners.store');

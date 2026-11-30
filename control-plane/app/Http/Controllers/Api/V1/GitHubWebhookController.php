@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\DeploymentService;
+use App\Services\Previews\PreviewWebhookHandler;
+use App\Services\Previews\PullRequestEvent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -12,6 +14,7 @@ class GitHubWebhookController extends Controller
 {
     public function __construct(
         private readonly DeploymentService $deployments,
+        private readonly PreviewWebhookHandler $previews,
     ) {}
 
     public function handle(Request $request, Project $project): Response
@@ -35,6 +38,17 @@ class GitHubWebhookController extends Controller
         $json = json_decode($payload, true);
         if (! is_array($json)) {
             return response('Invalid payload', 400);
+        }
+
+        $event = (string) $request->header('X-GitHub-Event', 'push');
+        if ($event === 'ping') {
+            return response('pong', 200);
+        }
+        if ($event === 'pull_request') {
+            return $this->previews->handle($project, PullRequestEvent::fromGitHub($json));
+        }
+        if ($event !== 'push') {
+            return response('Ignored', 200);
         }
 
         $ref = $json['ref'] ?? '';

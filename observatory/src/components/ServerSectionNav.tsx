@@ -35,7 +35,10 @@ export function ServerSectionNav() {
   }, []);
 
   return (
-    <nav className="section-nav flex flex-wrap gap-1" aria-label="Server sections">
+    <nav
+      className="section-nav observatory-scroll -mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible"
+      aria-label="Server sections"
+    >
       {SECTIONS.map(({ id, label }) => {
         const isActive = active === id;
         return (
@@ -48,6 +51,7 @@ export function ServerSectionNav() {
                 ? 'section-nav-item section-nav-item-active'
                 : 'section-nav-item'
             }
+            style={{ flexShrink: 0 }}
             onClick={() => {
               const el = document.getElementById(id);
               if (!el) return;

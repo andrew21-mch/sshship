@@ -6,24 +6,35 @@ use App\DataTransferObjects\DeployPayload;
 use App\Jobs\ExecuteDeploymentJob;
 use App\Models\AuditLog;
 use App\Models\Deployment;
+use App\Models\PreviewEnvironment;
 use App\Models\Project;
+use App\Models\ProjectEnvironment;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\Executor\ExecutorClient;
+use App\Services\Previews\PreviewService;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class DeploymentService
 {
-    public function queueDeploy(User $user, Project $project, string $trigger = 'dashboard', bool $createDeployPathIfMissing = true): Deployment
-    {
+    public function queueDeploy(
+        User $user,
+        Project $project,
+        string $trigger = 'dashboard',
+        bool $createDeployPathIfMissing = true,
+        ?ProjectEnvironment $environment = null,
+    ): Deployment {
         // Workspace developers/admins may deploy, not only the project creator.
         if (! TeamAccess::for($user)->canDeployProject($project)) {
             throw new RuntimeException('Forbidden.');
         }
+        if ($environment && $environment->project_id !== $project->id) {
+            throw new RuntimeException('Environment does not belong to this project.');
+        }
 
-        return $this->queueDeployInternal($project, null, $trigger, $user, $createDeployPathIfMissing);
+        return $this->queueDeployInternal($project, null, $trigger, $user, $createDeployPathIfMissing, $environment);
     }
 
     public function queueRollback(User $user, Project $project, Deployment $target): Deployment
@@ -36,6 +47,10 @@ class DeploymentService
         }
         if (! $target->deployed_sha) {
             throw new RuntimeException('This deployment has no recorded SHA. Cannot roll back.');
+        }
+        if ($target->preview_environment_id) {
+            // A preview ran unmerged pull-request code; it must never become production.
+            throw new RuntimeException('Preview deployments cannot be used as a rollback target.');
         }
 
         return $this->queueDeployInternal($project, $target, 'rollback', $user, true);
@@ -52,6 +67,7 @@ class DeploymentService
         string $trigger = 'unknown',
         ?User $actor = null,
         bool $createDeployPathIfMissing = true,
+        ?ProjectEnvironment $environment = null,
     ): Deployment {
         if ($project->deployment_type === Project::TYPE_GIT
             || $project->deployment_type === Project::TYPE_DOCKER) {
@@ -66,12 +82,15 @@ class DeploymentService
             }
         }
 
-        $servers = $project->deployServers();
+        // An environment with its own server deploys only there; otherwise the project's servers.
+        $servers = $environment?->server_id
+            ? Server::query()->whereKey($environment->server_id)->get()
+            : $project->deployServers();
         if ($servers->isEmpty()) {
             throw new RuntimeException('No server is attached to this project.');
         }
 
-        if ($project->load_balance_enabled) {
+        if ($project->load_balance_enabled && ! $environment?->server_id) {
             $limits = PlanLimits::forProject($project);
             if ($limits->cannot('multi_server')) {
                 throw new RuntimeException($limits->upgradeMessage('multi_server').' Turn off load balancing in project settings or upgrade to deploy.');
@@ -102,6 +121,8 @@ class DeploymentService
                 'status'             => Deployment::STATUS_QUEUED,
                 'is_rollback'        => $rollbackTarget !== null,
                 'rolled_back_to_id'  => $rollbackTarget?->id,
+                // Stored so the queued job still knows which branch/path to use (it reloads the project).
+                'project_environment_id' => $environment?->id,
             ]);
 
             ExecuteDeploymentJob::dispatch($deployment->id, $createDeployPathIfMissing);
@@ -111,6 +132,7 @@ class DeploymentService
                 'server_id'   => $server->id,
                 'trigger'     => $trigger,
                 'is_rollback' => $rollbackTarget !== null,
+                'environment' => $environment?->name,
             ], $actor);
 
             $primary ??= $deployment;
@@ -144,6 +166,9 @@ class DeploymentService
     public function buildPayload(Deployment $deployment, bool $createDeployPathIfMissing = true): DeployPayload
     {
         $deployment->loadMissing('project.server');
+        if ($deployment->preview_environment_id) {
+            return $this->buildPreviewPayload($deployment);
+        }
         $project = $deployment->project;
         // Use per-deployment server if set (multi-server), else fall back to project server
         $server  = $deployment->server_id
@@ -195,6 +220,16 @@ class DeploymentService
             }
         }
 
+        $branch = $project->branch;
+        $deployPath = $project->deploy_path;
+        if ($deployment->project_environment_id) {
+            $env = ProjectEnvironment::query()->find($deployment->project_environment_id);
+            if ($env) {
+                $branch = $env->branch ?: $branch;
+                $deployPath = $env->deploy_path ?: $deployPath;
+            }
+        }
+
         return new DeployPayload(
             deploymentId:   (string) $deployment->id,
             host:           $server->host,
@@ -202,12 +237,12 @@ class DeploymentService
             sshUser:        $server->ssh_user,
             sshPrivateKey:  $server->ssh_private_key,
             type:           $project->deployment_type,
-            deployPath:     $project->deploy_path,
+            deployPath:     $deployPath,
             commands:       $project->build_commands ?? [],
             projectName:    $project->name,
             envVars:        $envVars,
             repo:           $project->repo_url,
-            branch:         $project->branch,
+            branch:         $branch,
             gitDeployKey:   $project->git_deploy_key,
             gitHttpToken:   $project->git_http_token,
             fileUrl:        $fileUrl,
@@ -223,6 +258,48 @@ class DeploymentService
             sshKnownHosts:  $sshKnownHosts,
             createDeployPathIfMissing: $createDeployPathIfMissing,
             nginxAcmeWebroot: $nginxAcmeWebroot,
+        );
+    }
+
+    /**
+     * A pull-request preview: its own branch, folder, port, env and vhost. Never zero-downtime,
+     * never load-balanced, and never the production restart command.
+     */
+    private function buildPreviewPayload(Deployment $deployment): DeployPayload
+    {
+        $preview = PreviewEnvironment::query()->with('project')->findOrFail($deployment->preview_environment_id);
+        $project = $preview->project;
+        $server = Server::query()->findOrFail($deployment->server_id ?? $preview->server_id);
+        $previews = app(PreviewService::class);
+
+        $sshKnownHosts = is_string($server->ssh_known_hosts) && trim($server->ssh_known_hosts) !== ''
+            ? trim($server->ssh_known_hosts)
+            : null;
+
+        return new DeployPayload(
+            deploymentId:   (string) $deployment->id,
+            host:           $server->host,
+            port:           $server->port,
+            sshUser:        $server->ssh_user,
+            sshPrivateKey:  $server->ssh_private_key,
+            type:           $project->deployment_type,
+            deployPath:     $previews->previewsRoot($project),
+            commands:       $previews->buildCommands($preview),
+            projectName:    $preview->slug(),
+            envVars:        $previews->envVars($preview),
+            repo:           $project->repo_url,
+            branch:         $preview->branch,
+            gitDeployKey:   $project->git_deploy_key,
+            gitHttpToken:   $project->git_http_token,
+            nginxEnabled:   $preview->hostname !== null,
+            nginxDomain:    $preview->hostname,
+            nginxConfig:    $previews->nginxConfig($preview),
+            sslEnabled:     (bool) $project->preview_https,
+            sslEmail:       $project->ssl_email,
+            restartCommand: $previews->startCommand($preview),
+            zeroDowntime:   false,
+            sshKnownHosts:  $sshKnownHosts,
+            createDeployPathIfMissing: true,
         );
     }
 }

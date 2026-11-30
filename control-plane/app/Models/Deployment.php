@@ -26,6 +26,8 @@ class Deployment extends Model
         'deployed_sha',
         'is_rollback',
         'rolled_back_to_id',
+        'preview_environment_id',
+        'project_environment_id',
     ];
 
     protected function casts(): array
@@ -57,6 +59,21 @@ class Deployment extends Model
             ->where('id', '!=', $this->id)
             ->with('server:id,name,host')
             ->get();
+    }
+
+    public function previewEnvironment(): BelongsTo
+    {
+        return $this->belongsTo(PreviewEnvironment::class);
+    }
+
+    public function projectEnvironment(): BelongsTo
+    {
+        return $this->belongsTo(ProjectEnvironment::class);
+    }
+
+    public function isPreview(): bool
+    {
+        return $this->preview_environment_id !== null;
     }
 
     public function rolledBackTo(): BelongsTo
