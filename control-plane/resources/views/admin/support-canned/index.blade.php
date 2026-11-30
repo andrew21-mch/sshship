@@ -10,8 +10,8 @@
         </div>
         <form method="GET" action="{{ route('admin.support-canned.index') }}" class="flex gap-2 w-full sm:w-auto">
             <input name="q" value="{{ $q ?? '' }}" placeholder="Search…"
-                   class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
-            <button class="btn-primary">
+                   class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition">
+            <button class="btn-primary shrink-0">
                 Search
             </button>
         </form>

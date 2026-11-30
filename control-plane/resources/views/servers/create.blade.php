@@ -26,21 +26,21 @@
         <ol class="space-y-3 text-sm text-slate-400">
             <li class="flex gap-3">
                 <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-xs font-semibold text-sky-300">1</span>
-                <div>
+                <div class="min-w-0">
                     <p class="text-slate-300 font-medium">Create a key pair on your laptop</p>
                     <pre class="mt-1.5 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-[11px] text-slate-300">ssh-keygen -t ed25519 -f ~/.ssh/sshship_deploy -N ""</pre>
                 </div>
             </li>
             <li class="flex gap-3">
                 <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-xs font-semibold text-sky-300">2</span>
-                <div>
+                <div class="min-w-0">
                     <p class="text-slate-300 font-medium">Install the public key on the VPS</p>
                     <p class="mt-1 text-xs leading-relaxed">Copy <code class="text-slate-400">~/.ssh/sshship_deploy.pub</code> into the server user’s <code class="text-slate-400">~/.ssh/authorized_keys</code> (often <code class="text-slate-400">root</code>, <code class="text-slate-400">ubuntu</code>, or <code class="text-slate-400">debian</code>).</p>
                 </div>
             </li>
             <li class="flex gap-3">
                 <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-xs font-semibold text-sky-300">3</span>
-                <div>
+                <div class="min-w-0">
                     <p class="text-slate-300 font-medium">Paste the private key below, then Test SSH</p>
                     <p class="mt-1 text-xs leading-relaxed">After you save, we’ll take you to the server page so you can verify the connection. Stuck? See the <a href="{{ route('docs') }}#ssh-key" class="text-sky-400 hover:text-sky-300">SSH key docs</a>.</p>
                 </div>

@@ -10,7 +10,7 @@
         <a href="{{ route('dashboard') }}" class="lg:hidden shrink-0" aria-label="sshship">
             <img src="{{ asset('brand/sshship-mark.svg') }}" alt="" class="h-6 w-6">
         </a>
-        <div class="flex min-w-0 items-center gap-1 truncate [&>*]:truncate">
+        <div class="app-crumbs flex min-w-0 items-center gap-1 truncate [&>*]:truncate">
             @yield('breadcrumb')
             @if (!View::hasSection('breadcrumb'))
                 <span class="capitalize">{{ str_replace(['.', '-', '_'], [' · ', ' ', ' '], request()->route()->getName() ?? 'Dashboard') }}</span>

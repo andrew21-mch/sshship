@@ -30,10 +30,10 @@
                     <th class="px-4 py-3 text-left">#</th>
                     <th class="px-4 py-3 text-left">Project</th>
                     <th class="px-4 py-3 text-left">Status</th>
-                    <th class="px-4 py-3 text-left">Commit</th>
-                    <th class="px-4 py-3 text-left">Duration</th>
+                    <th class="hidden px-4 py-3 text-left sm:table-cell">Commit</th>
+                    <th class="hidden px-4 py-3 text-left md:table-cell">Duration</th>
                     <th class="px-4 py-3 text-left">Started</th>
-                    <th class="px-4 py-3 text-left"></th>
+                    <th class="hidden px-4 py-3 text-left sm:table-cell"><span class="sr-only">Open</span></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/60">
@@ -53,7 +53,7 @@
                         };
                     @endphp
                     <tr class="hover:bg-slate-800/30 transition-colors">
-                        <td class="px-4 py-3 text-slate-400 font-mono text-xs">#{{ $d->id }}{{ $d->is_rollback ? ' ↩' : '' }}</td>
+                        <td class="px-4 py-3 text-slate-400 font-mono text-xs"><a href="{{ route('deployments.show', [$d->project_id, $d->id]) }}" class="hover:text-slate-200">#{{ $d->id }}{{ $d->is_rollback ? ' ↩' : '' }}</a></td>
                         <td class="px-4 py-3">
                             <a href="{{ route('projects.show', $d->project_id) }}" class="text-slate-200 hover:text-sky-300 transition-colors font-medium">
                                 {{ $d->project?->name ?? '—' }}
@@ -64,12 +64,12 @@
                                 {{ $statusLabel }}
                             </span>
                         </td>
-                        <td class="px-4 py-3 font-mono text-xs text-slate-400">
+                        <td class="hidden px-4 py-3 font-mono text-xs text-slate-400 sm:table-cell">
                             {{ $d->deployed_sha ? substr($d->deployed_sha, 0, 7) : '—' }}
                         </td>
-                        <td class="px-4 py-3 text-xs text-slate-400">{{ $d->duration() ?? '—' }}</td>
-                        <td class="px-4 py-3 text-xs text-slate-500">{{ $d->created_at->diffForHumans() }}</td>
-                        <td class="px-4 py-3 text-right">
+                        <td class="hidden px-4 py-3 text-xs text-slate-400 md:table-cell">{{ $d->duration() ?? '—' }}</td>
+                        <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{{ $d->created_at->diffForHumans(short: true) }}</td>
+                        <td class="hidden px-4 py-3 text-right sm:table-cell">
                             <a href="{{ route('deployments.show', [$d->project_id, $d->id]) }}"
                                class="text-xs text-slate-400 hover:text-slate-200 transition-colors">View →</a>
                         </td>

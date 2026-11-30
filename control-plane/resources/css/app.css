@@ -17,6 +17,39 @@
     }
     body {
         height: 100%;
+        -webkit-tap-highlight-color: transparent;
+    }
+    /* Grid items default to min-width:auto, so one long value (a repo URL, a command) stretches
+       the whole column past the phone screen. Let them shrink; utilities can still override. */
+    main .grid > * {
+        min-width: 0;
+    }
+    a, button, [role='button'], label, summary {
+        touch-action: manipulation;
+    }
+}
+
+/* iOS Safari zooms the page when a focused field's text is under 16px. Unlayered so it beats
+   text-xs / text-sm utilities on phones only. */
+@media (max-width: 639.98px) {
+    main input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+    main select,
+    main textarea {
+        font-size: 16px;
+    }
+
+    /* Breadcrumbs: keep "parent › current" on phones (last link, separator, current page). */
+    .app-crumbs > :nth-last-child(n + 4) {
+        display: none;
+    }
+}
+
+/* Safety net for any table wider than a phone: its card wrapper usually has overflow-hidden for the
+   rounded corners, which clips columns with no way to reach them. Scroll instead. */
+@media (max-width: 1023.98px) {
+    main div:has(> table) {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
     }
 }
 

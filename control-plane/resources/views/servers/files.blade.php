@@ -64,13 +64,13 @@
         </div>
 
         <div class="grid lg:grid-cols-2 flex-1 min-h-0 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
-            <div class="flex flex-col min-h-0 p-4 lg:min-h-0">
-                <p class="shrink-0 text-xs font-medium text-slate-500 uppercase tracking-wider mb-2">Folders &amp; files <span class="text-slate-600 font-normal normal-case">(double-click to open)</span></p>
+            <div class="flex min-w-0 flex-col min-h-0 p-4 lg:min-h-0">
+                <p class="shrink-0 text-xs font-medium text-slate-500 uppercase tracking-wider mb-2">Folders &amp; files <span id="open-hint" class="text-slate-600 font-normal normal-case">(double-click to open)</span></p>
                 <ul id="dir-list" class="text-sm font-mono space-y-1 flex-1 min-h-0 overflow-y-auto">
                     <li class="text-slate-500">Loading…</li>
                 </ul>
             </div>
-            <div class="flex flex-col min-h-0 p-4 lg:min-h-0">
+            <div class="flex min-w-0 flex-col min-h-0 p-4 lg:min-h-0">
                 <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 mb-2">
                     <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Editor</p>
                     <div class="flex flex-wrap gap-2">
@@ -102,6 +102,9 @@
 
 <script>
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+// Touch screens can't double-click reliably: one tap opens there.
+const OPEN_EVENT = window.matchMedia('(pointer: coarse)').matches ? 'onclick' : 'ondblclick';
+const OPEN_HINT = OPEN_EVENT === 'onclick' ? 'tap to open' : 'double-click to open';
 let currentFile = null;
 /** @type {{ name: string, type: string, size: number } | null} */
 let pendingInlineRename = null; // reopen rename after list refresh when switching from another row
@@ -231,8 +234,8 @@ async function loadList(silent) {
         const up = parentPath(pathInput.value);
         if (pathInput.value !== '/' && pathInput.value !== '') {
             const li = document.createElement('li');
-            li.innerHTML = '<button type="button" title="Double-click to go up" class="text-left w-full py-1 px-2 rounded hover:bg-slate-800 text-slate-400">..</button>';
-            li.querySelector('button').ondblclick = () => {
+            li.innerHTML = '<button type="button" title="Go up" class="text-left w-full py-2 sm:py-1 px-2 rounded hover:bg-slate-800 text-slate-400">..</button>';
+            li.querySelector('button')[OPEN_EVENT] = () => {
                 pathInput.value = up;
                 loadList();
             };
@@ -273,12 +276,12 @@ function buildEntryRow(e, dirPath) {
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'flex-1 min-w-0 text-left py-1 px-2 rounded ' +
+    btn.className = 'flex-1 min-w-0 truncate text-left py-2 sm:py-1 px-2 rounded ' +
         (e.type === 'd' ? 'text-sky-300' : e.type === 'l' ? 'text-amber-300' : 'text-slate-200');
     const icon = e.type === 'd' ? '📁 ' : e.type === 'l' ? '↪ ' : '📄 ';
     btn.textContent = icon + e.name + (e.type === 'f' && e.size ? '  (' + e.size + ' B)' : '');
-    btn.title = e.type === 'd' ? 'Double-click to open folder' : 'Double-click to open';
-    btn.ondblclick = () => {
+    btn.title = OPEN_HINT;
+    btn[OPEN_EVENT] = () => {
         if (li.hasAttribute('data-inline-rename')) {
             return;
         }
@@ -300,7 +303,7 @@ function buildEntryRow(e, dirPath) {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = label;
-        b.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded ' + cls;
+        b.className = 'text-[11px] sm:text-[10px] font-medium px-2 py-1.5 sm:px-1.5 sm:py-0.5 rounded ' + cls;
         b.onclick = (ev) => { ev.stopPropagation(); onClick(); };
         return b;
     };
@@ -625,6 +628,7 @@ document.getElementById('path-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); loadList(); }
 });
 
+document.getElementById('open-hint').textContent = '(' + OPEN_HINT + ')';
 loadList();
 </script>
 @endsection
