@@ -40,23 +40,23 @@
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-slate-800 text-xs text-slate-500">
-                        <th class="px-5 py-3 text-left font-medium">Name</th>
-                        <th class="px-5 py-3 text-left font-medium">Type</th>
+                        <th class="px-4 py-3 text-left font-medium sm:px-5">Name</th>
+                        <th class="hidden px-5 py-3 text-left font-medium sm:table-cell">Type</th>
                         <th class="px-5 py-3 text-left font-medium">Server</th>
-                        <th class="px-5 py-3 text-left font-medium">Deploy path</th>
+                        <th class="hidden px-5 py-3 text-left font-medium md:table-cell">Deploy path</th>
                         <th class="px-5 py-3 text-right font-medium">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800/60">
                 @foreach ($projects as $project)
                     <tr class="hover:bg-slate-800/30 transition-colors">
-                        <td class="px-5 py-3">
+                        <td class="px-4 py-3 sm:px-5">
                             <a href="{{ route('projects.show', $project) }}"
                                class="font-medium text-slate-100 text-xs hover:text-emerald-300 transition-colors">
                                 {{ $project->name }}
                             </a>
                         </td>
-                        <td class="px-5 py-3">
+                        <td class="hidden px-5 py-3 sm:table-cell">
                             <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium
                                 {{ $project->deployment_type === 'git' ? 'border-sky-500/30 bg-sky-500/10 text-sky-300' : 'border-violet-500/30 bg-violet-500/10 text-violet-300' }}">
                                 {{ strtoupper($project->deployment_type) }}
@@ -65,7 +65,7 @@
                         <td class="px-5 py-3 text-xs text-slate-400">
                             {{ $project->server->name ?? 'Server #'.$project->server_id }}
                         </td>
-                        <td class="px-5 py-3">
+                        <td class="hidden px-5 py-3 md:table-cell">
                             <code class="text-[11px] text-slate-400 font-mono">{{ $project->deploy_path }}</code>
                         </td>
                         <td class="px-5 py-3">
@@ -75,7 +75,7 @@
                                     View
                                 </a>
                                 <a href="{{ route('projects.edit', $project) }}"
-                                   class="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
+                                   class="hidden sm:inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors">
                                     Edit
                                 </a>
                                 <form method="POST" action="{{ route('projects.destroy', $project) }}"

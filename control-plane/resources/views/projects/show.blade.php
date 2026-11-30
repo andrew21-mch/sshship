@@ -84,7 +84,7 @@
     <div class="grid lg:grid-cols-3 gap-6">
 
         {{-- Left: config panels --}}
-        <div class="lg:col-span-2 space-y-5">
+        <div class="min-w-0 lg:col-span-2 space-y-5">
 
             {{-- Source --}}
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
@@ -362,9 +362,9 @@
 
             {{-- Environment Variables --}}
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden" id="env-vars-panel">
-                <div class="border-b border-slate-800 px-5 py-3 flex items-center justify-between">
+                <div class="border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2 sm:px-5">
                     <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Environment variables</h2>
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <button type="button" onclick="importEnvFromServer(this)"
                                 class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700 transition-colors">
                             Load from server `.env`
@@ -375,22 +375,22 @@
 
                 <div id="env-list" class="divide-y divide-slate-800/60">
                     @forelse ($project->envVars()->orderBy('key')->get() as $var)
-                        <div class="env-row flex items-center gap-3 px-5 py-2.5" data-id="{{ $var->id }}">
-                            <code class="w-40 flex-shrink-0 text-xs text-sky-300 font-mono truncate">{{ $var->key }}</code>
-                            <div class="flex-1 relative">
+                        <div class="env-row flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 py-2.5 sm:flex-nowrap sm:gap-3 sm:px-5" data-id="{{ $var->id }}">
+                            <code class="w-full sm:w-40 flex-shrink-0 text-xs text-sky-300 font-mono truncate">{{ $var->key }}</code>
+                            <div class="flex-1 min-w-0 relative">
                                 <input type="password" value="{{ $var->value }}" data-id="{{ $var->id }}"
                                        class="env-val-input w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200 outline-none focus:border-emerald-500 transition">
                             </div>
                             <button type="button" onclick="toggleEnvReveal(this)" title="Show/hide"
-                                    class="text-slate-600 hover:text-slate-300 transition-colors flex-shrink-0">
+                                    class="-m-1 p-1.5 text-slate-600 hover:text-slate-300 transition-colors flex-shrink-0">
                                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </button>
                             <button type="button" onclick="saveEnvVar({{ $var->id }}, this)" title="Save"
-                                    class="text-slate-600 hover:text-emerald-400 transition-colors flex-shrink-0">
+                                    class="-m-1 p-1.5 text-slate-600 hover:text-emerald-400 transition-colors flex-shrink-0">
                                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
                             </button>
                             <button type="button" onclick="deleteEnvVar({{ $var->id }}, this)" title="Delete"
-                                    class="text-slate-600 hover:text-red-400 transition-colors flex-shrink-0">
+                                    class="-m-1 p-1.5 text-slate-600 hover:text-red-400 transition-colors flex-shrink-0">
                                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                             </button>
                         </div>
@@ -400,12 +400,12 @@
                 </div>
 
                 <div class="border-t border-slate-800 px-5 py-3">
-                    <form id="add-env-form" class="flex items-center gap-2">
+                    <form id="add-env-form" class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                         @csrf
                         <input id="new-env-key" type="text" placeholder="KEY" maxlength="255"
-                               class="w-36 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600 uppercase outline-none focus:border-emerald-500 transition">
+                               class="w-full sm:w-36 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600 uppercase outline-none focus:border-emerald-500 transition">
                         <input id="new-env-val" type="text" placeholder="value"
-                               class="flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
+                               class="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
                         <button type="submit"
                                 class="flex-shrink-0 rounded bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition-colors">
                             Add
@@ -547,7 +547,7 @@ jobs:
         </div>
 
         {{-- Right sidebar --}}
-        <div class="space-y-5">
+        <div class="min-w-0 space-y-5">
 
             {{-- Health check --}}
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
@@ -776,19 +776,19 @@ jobs:
             document.getElementById('env-empty')?.remove();
             const list = document.getElementById('env-list');
             list.insertAdjacentHTML('beforeend', `
-                <div class="env-row flex items-center gap-3 px-5 py-2.5" data-id="${res.data.id}">
-                    <code class="w-40 flex-shrink-0 text-xs text-sky-300 font-mono truncate">${key}</code>
-                    <div class="flex-1 relative">
+                <div class="env-row flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 py-2.5 sm:flex-nowrap sm:gap-3 sm:px-5" data-id="${res.data.id}">
+                    <code class="w-full sm:w-40 flex-shrink-0 text-xs text-sky-300 font-mono truncate">${key}</code>
+                    <div class="flex-1 min-w-0 relative">
                         <input type="password" value="${value}" data-id="${res.data.id}"
                                class="env-val-input w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200 outline-none focus:border-emerald-500 transition">
                     </div>
-                    <button type="button" onclick="toggleEnvReveal(this)" class="text-slate-600 hover:text-slate-300 transition-colors flex-shrink-0">
+                    <button type="button" onclick="toggleEnvReveal(this)" class="-m-1 p-1.5 text-slate-600 hover:text-slate-300 transition-colors flex-shrink-0">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     </button>
-                    <button type="button" onclick="saveEnvVar(${res.data.id}, this)" class="text-slate-600 hover:text-emerald-400 transition-colors flex-shrink-0">
+                    <button type="button" onclick="saveEnvVar(${res.data.id}, this)" class="-m-1 p-1.5 text-slate-600 hover:text-emerald-400 transition-colors flex-shrink-0">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
                     </button>
-                    <button type="button" onclick="deleteEnvVar(${res.data.id}, this)" class="text-slate-600 hover:text-red-400 transition-colors flex-shrink-0">
+                    <button type="button" onclick="deleteEnvVar(${res.data.id}, this)" class="-m-1 p-1.5 text-slate-600 hover:text-red-400 transition-colors flex-shrink-0">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>`);
