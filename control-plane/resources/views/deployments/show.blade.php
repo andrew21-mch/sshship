@@ -59,7 +59,7 @@
             </span>
 
             {{-- Rollback button (only for git deploys that have a SHA) --}}
-            @if ($deployment->status === \App\Models\Deployment::STATUS_SUCCESS && $deployment->deployed_sha && $project->deployment_type === 'git')
+            @if ($deployment->status === \App\Models\Deployment::STATUS_SUCCESS && $deployment->deployed_sha && $project->deployment_type === 'git' && ! $deployment->preview_environment_id)
                 <button type="button"
                         id="rollback-btn"
                         data-deployment-id="{{ $deployment->id }}"

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\AuditLog;
 use App\Models\Deployment;
 use App\Models\InAppNotification;
+use App\Models\PreviewEnvironment;
 use App\Models\Project;
 use App\Services\DeploymentService;
 use App\Services\Executor\ExecutorClient;
@@ -40,8 +41,14 @@ class ExecuteDeploymentJob implements ShouldQueue
             return [];
         }
 
+        // Previews lock on the preview itself: they never block (or wait for) production deploys,
+        // and share the lock with DestroyPreviewJob so teardown never races a running deploy.
+        $key = $deployment->preview_environment_id
+            ? 'preview:'.$deployment->preview_environment_id
+            : 'deploy:'.$deployment->project_id.':'.($deployment->server_id ?? 0);
+
         return [
-            (new WithoutOverlapping('deploy:'.$deployment->project_id.':'.($deployment->server_id ?? 0)))
+            (new WithoutOverlapping($key))
                 ->releaseAfter(15)
                 ->expireAfter($this->timeout + 60),
         ];
@@ -82,6 +89,25 @@ class ExecuteDeploymentJob implements ShouldQueue
         $deployment = Deployment::query()->with('project')->find($this->deploymentId);
         if (! $deployment) {
             return;
+        }
+
+        $preview = $deployment->preview_environment_id
+            ? PreviewEnvironment::query()->find($deployment->preview_environment_id)
+            : null;
+        if ($preview) {
+            // Closed while waiting in the queue, or superseded by a newer push: don't deploy.
+            if (! $preview->isActive() || $preview->status === PreviewEnvironment::STATUS_DESTROYING
+                || ($preview->last_deployment_id && $preview->last_deployment_id !== $deployment->id)) {
+                $deployment->update([
+                    'status'        => Deployment::STATUS_FAILED,
+                    'completed_at'  => now(),
+                    'error_message' => 'Skipped: the preview was closed or a newer commit was pushed.',
+                ]);
+
+                return;
+            }
+            $preview->forceFill(['status' => PreviewEnvironment::STATUS_DEPLOYING])->save();
+            PostPreviewCommentJob::dispatch($preview->id);
         }
 
         // Check deployment quota (Free plan: 50/month)
@@ -133,6 +159,15 @@ class ExecuteDeploymentJob implements ShouldQueue
 
             // Scrub env var values and common secret patterns from stored logs
             $envValues = LogSanitizer::envVarValues($deployment->project?->envVars ?? []);
+            if ($preview && $deployment->project) {
+                $envValues = array_values(array_unique(array_merge(
+                    $envValues,
+                    array_values(array_filter(
+                        $deployment->project->previewEnvOverrides(),
+                        fn ($v) => is_string($v) && strlen($v) >= 6,
+                    )),
+                )));
+            }
             $logs = LogSanitizer::sanitize($rawLog, $envValues);
 
             $deployment->update([
@@ -164,6 +199,12 @@ class ExecuteDeploymentJob implements ShouldQueue
                 } catch (\Throwable $e) {
                     // Non-fatal integration
                 }
+            }
+
+            if ($preview) {
+                $this->finishPreview($preview, $deployment);
+
+                return;
             }
 
             if ($status === 'success') {
@@ -207,7 +248,11 @@ class ExecuteDeploymentJob implements ShouldQueue
 
             $deployment->refresh();
             AuditLog::record('deploy.failed', $deployment, ['error' => $e->getMessage()]);
-            $notifications->notifyDeployment($deployment);
+            if ($preview) {
+                $this->finishPreview($preview, $deployment);
+            } else {
+                $notifications->notifyDeployment($deployment);
+            }
 
             if (Openclaw::enabled()) {
                 try {
@@ -225,6 +270,21 @@ class ExecuteDeploymentJob implements ShouldQueue
 
             throw $e;
         }
+    }
+
+    /** Previews report on the pull request and the Previews page instead of Slack/email. */
+    private function finishPreview(PreviewEnvironment $preview, Deployment $deployment): void
+    {
+        $preview->refresh();
+        if ($preview->status === PreviewEnvironment::STATUS_DEPLOYING) {
+            $ok = $deployment->status === Deployment::STATUS_SUCCESS;
+            $preview->forceFill([
+                'status'           => $ok ? PreviewEnvironment::STATUS_READY : PreviewEnvironment::STATUS_FAILED,
+                'error_message'    => $ok ? null : $deployment->error_message,
+                'last_activity_at' => now(),
+            ])->save();
+        }
+        PostPreviewCommentJob::dispatch($preview->id);
     }
 
     private function runHealthCheck(Project $project): void

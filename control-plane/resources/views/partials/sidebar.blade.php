@@ -44,6 +44,16 @@
                 ]]);
             }
 
+            // Features hidden from the product (SSHSHIP_HIDDEN_FEATURES) get no menu entry.
+            $hiddenRoutes = [
+                'storage.index'       => 'object_storage',
+                'runners.index'       => 'github_runners',
+                'db-migrations.index' => 'db_migrations',
+            ];
+            $items = array_values(array_filter($items, static fn ($i) => ! (
+                isset($hiddenRoutes[$i['route'] ?? '']) && \App\Support\Features::hidden($hiddenRoutes[$i['route']])
+            )));
+
             // Drop Observatory nav when URL is not configured; fall back to Blade settings.
             if (! config('stackpilot.observatory_url')) {
                 $items = array_values(array_filter($items, static fn ($i) => ($i['route'] ?? '') !== 'observatory.handoff'));

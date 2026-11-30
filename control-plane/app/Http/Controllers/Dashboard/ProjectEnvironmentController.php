@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\ProjectEnvironment;
 use App\Services\DeploymentService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ProjectEnvironmentController extends Controller
 {
@@ -29,7 +30,7 @@ class ProjectEnvironmentController extends Controller
         $data = $request->validate([
             'name'        => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_-]+$/'],
             'branch'      => ['nullable', 'string', 'max:100'],
-            'server_id'   => ['nullable', 'exists:servers,id'],
+            'server_id'   => ['nullable', 'integer', Rule::in($this->accessibleServerIds($request))],
             'deploy_path' => ['nullable', 'string', 'max:255'],
             'is_default'  => ['boolean'],
         ]);
@@ -50,7 +51,7 @@ class ProjectEnvironmentController extends Controller
 
         $data = $request->validate([
             'branch'      => ['nullable', 'string', 'max:100'],
-            'server_id'   => ['nullable', 'exists:servers,id'],
+            'server_id'   => ['nullable', 'integer', Rule::in($this->accessibleServerIds($request))],
             'deploy_path' => ['nullable', 'string', 'max:255'],
             'is_default'  => ['boolean'],
         ]);
@@ -79,17 +80,12 @@ class ProjectEnvironmentController extends Controller
         $this->authorizeProjectDeploy($request, $project);
         abort_if($environment->project_id !== $project->id, 404);
 
-        // Temporarily override project fields with environment values
-        if ($environment->branch)      $project->branch      = $environment->branch;
-        if ($environment->deploy_path) $project->deploy_path = $environment->deploy_path;
-        if ($environment->server_id)   $project->server_id   = $environment->server_id;
-
         $createPath = $request->has('create_deploy_path')
             ? $request->boolean('create_deploy_path')
             : true;
 
         try {
-            $deployment = $deployments->queueDeploy($request->user(), $project, 'environment', $createPath);
+            $deployment = $deployments->queueDeploy($request->user(), $project, 'environment', $createPath, $environment);
         } catch (\RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }
@@ -98,5 +94,11 @@ class ProjectEnvironmentController extends Controller
             'id'       => $deployment->id,
             'view_url' => route('deployments.show', [$project->id, $deployment->id]),
         ], 201);
+    }
+
+    /** Only servers in the caller's workspace may host an environment. @return list<int> */
+    private function accessibleServerIds(Request $request): array
+    {
+        return $this->teamAccess($request)->serversQuery()->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 }

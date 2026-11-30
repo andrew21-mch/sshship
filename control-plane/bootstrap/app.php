@@ -32,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['stripe/*', 'webhooks/*', 'notifications/push/resubscribe']);
         $middleware->alias([
             'plan'  => \App\Http\Middleware\RequirePlanFeature::class,
+            'feature' => \App\Http\Middleware\RequireVisibleFeature::class,
             'admin' => \App\Http\Middleware\RequireAdmin::class,
             'openclaw' => \App\Http\Middleware\OpenclawTokenAuth::class,
             // Sanctum token abilities (API access control)

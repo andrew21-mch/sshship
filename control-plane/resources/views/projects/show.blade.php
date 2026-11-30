@@ -150,6 +150,39 @@
                     </a>
                 @endif
 
+                {{-- Pull request previews (starter+) --}}
+                @if (in_array($project->deployment_type, [\App\Models\Project::TYPE_GIT, \App\Models\Project::TYPE_DOCKER], true))
+                    @if($limits->can('previews'))
+                        @php $runningPreviews = $project->previewEnvironments()->active()->count(); @endphp
+                        <a href="{{ route('previews.index', $project) }}"
+                           class="rounded-xl border border-sky-500/25 bg-sky-500/5 p-4 flex items-center justify-between hover:border-sky-500/40 transition-colors group">
+                            <div>
+                                <h2 class="text-xs font-semibold text-sky-300 uppercase tracking-wider">PR previews</h2>
+                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                    @if ($project->previews_enabled)
+                                        {{ $runningPreviews }} running
+                                    @else
+                                        Off — a live link for every pull request
+                                    @endif
+                                </p>
+                            </div>
+                            <svg class="h-4 w-4 text-sky-500/60 group-hover:text-sky-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                        </a>
+                    @else
+                        <a href="{{ route('pricing') }}"
+                           class="rounded-xl border border-dashed border-slate-700 bg-slate-900/30 p-4 flex items-center justify-between hover:border-slate-600 transition-colors group opacity-60">
+                            <div>
+                                <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                    <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75"/><rect x="3" y="10.5" width="18" height="11.25" rx="2.25"/></svg>
+                                    PR previews
+                                </h2>
+                                <p class="text-[11px] text-slate-600 mt-0.5">Starter plan</p>
+                            </div>
+                            <svg class="h-4 w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                        </a>
+                    @endif
+                @endif
+
                 {{-- Environments (pro+) --}}
                 @if($limits->can('environments'))
                     <a href="{{ route('environments.index', $project) }}"
@@ -438,9 +471,9 @@
                 @endif
             </div>
 
-            {{-- Webhook --}}
-            @if ($project->deployment_type === \App\Models\Project::TYPE_GIT)
-                <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+            {{-- Webhook (Git and Docker projects both deploy from Git pushes) --}}
+            @if (in_array($project->deployment_type, [\App\Models\Project::TYPE_GIT, \App\Models\Project::TYPE_DOCKER], true))
+                <div id="webhook" class="scroll-mt-24 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
                     <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Git webhooks</h2>
                     @if (!$project->webhook_secret)
                         <p class="text-sm text-slate-500">No webhook secret configured.</p>
@@ -560,7 +593,7 @@ jobs:
                 <div class="border-b border-slate-800 px-4 py-3">
                     <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Recent deployments</h2>
                 </div>
-                @php $deployments = $project->deployments()->latest('id')->take(8)->get(); @endphp
+                @php $deployments = $project->deployments()->with('previewEnvironment:id,pr_number')->latest('id')->take(8)->get(); @endphp
                 @if ($deployments->isEmpty())
                     <div class="px-4 py-8 text-center">
                         <p class="text-xs text-slate-500">No deployments yet.</p>
@@ -574,6 +607,7 @@ jobs:
                                 <a href="{{ route('deployments.show', [$project->id, $d->id]) }}" class="flex items-center gap-2 text-xs text-slate-300 hover:text-slate-100 transition-colors min-w-0">
                                     <span>#{{ $d->id }}</span>
                                     @if ($d->is_rollback)<span class="text-amber-400 text-[10px]">↩</span>@endif
+                                    @if ($d->previewEnvironment)<span class="rounded border border-sky-500/30 px-1 text-[10px] text-sky-300">PR #{{ $d->previewEnvironment->pr_number }}</span>@endif
                                     @if ($d->deployed_sha)
                                         <code class="text-[10px] text-slate-500 font-mono">{{ substr($d->deployed_sha, 0, 7) }}</code>
                                     @endif
@@ -581,7 +615,7 @@ jobs:
                                 </a>
                                 <div class="flex items-center gap-2 shrink-0">
                                     <span class="text-[11px] font-medium {{ $sc }}">{{ $d->status }}</span>
-                                    @if ($d->status === \App\Models\Deployment::STATUS_SUCCESS && $d->deployed_sha && $project->deployment_type === 'git')
+                                    @if ($d->status === \App\Models\Deployment::STATUS_SUCCESS && $d->deployed_sha && $project->deployment_type === 'git' && ! $d->preview_environment_id)
                                         @if($limits->can('rollback'))
                                             <button type="button"
                                                     onclick="rollbackTo({{ $d->id }})"

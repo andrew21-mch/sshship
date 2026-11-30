@@ -21,6 +21,8 @@ class GithubRunnerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Runners are hidden from the product by default; these tests cover the feature itself.
+        config(['stackpilot.hidden_features' => []]);
         $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 

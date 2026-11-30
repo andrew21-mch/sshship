@@ -125,6 +125,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hidden features
+    |--------------------------------------------------------------------------
+    |
+    | Side features kept in the codebase but out of the product: no menu entry, no links,
+    | and their pages return 404. Existing data is untouched. Comma-separated; set to "none"
+    | to show everything. Known keys: object_storage, github_runners, db_migrations.
+    |
+    */
+    'hidden_features' => (static function (): array {
+        $raw = strtolower(trim((string) env('SSHSHIP_HIDDEN_FEATURES', 'object_storage,github_runners,db_migrations')));
+        if ($raw === '' || $raw === 'none') {
+            return [];
+        }
+
+        return array_values(array_filter(array_map('trim', explode(',', $raw))));
+    })(),
+
+    /*
+    |--------------------------------------------------------------------------
     | Observatory (standalone React metrics UI)
     |--------------------------------------------------------------------------
     |

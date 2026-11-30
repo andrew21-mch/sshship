@@ -102,6 +102,7 @@
                         'Server metrics & alerts',
                         'Web SSH terminal',
                         'Deployment rollback',
+                        'Pull request previews (1 at a time)',
                         'Slack / Discord alerts',
                     ] as $f)
                     <li class="flex items-center gap-2">
@@ -141,6 +142,7 @@
                         'Unlimited servers',
                         'Unlimited projects',
                         'Everything in Starter',
+                        'Pull request previews (5 at a time)',
                         'Docker & systemd monitoring (UI, streams, log alerts)',
                         'Status pages',
                         'Remote file browser',
@@ -189,6 +191,7 @@
                         'Unlimited users',
                         'Unlimited servers',
                         'Everything in Pro',
+                        'Pull request previews (20 at a time)',
                         'Audit log export',
                         'Custom retention policies',
                         'SLA uptime guarantee',
@@ -260,6 +263,7 @@
                         ['Docker & systemd monitoring', false, false, true,   true],
                         ['Status pages',           false,    false,     true,   true],
                         ['Deployment rollback',    false,    true,      true,   true],
+                        ['Pull request previews',  false,    '1',       '5',    '20'],
                         ['Teams & roles',          false,    false,     true,   true],
                         ['Multi-server deploy',    false,    false,     true,   true],
                         ['NGINX load balancing',   false,    false,     true,   true],
