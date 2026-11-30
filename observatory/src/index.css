@@ -17,6 +17,15 @@
   body {
     height: 100%;
     background-color: var(--color-canvas);
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* iOS zooms into inputs below 16px; keep form fields readable without zoom on phones. */
+  @media (max-width: 639.98px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 }
 
@@ -107,6 +116,24 @@
 
   html[data-density='compact'] main.dashboard-canvas {
     @apply px-3 py-4 lg:px-5 lg:py-5;
+  }
+
+  /** Thin horizontal/vertical scrollbars for tables, toolbars and log panes. */
+  .observatory-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #2a2d33 transparent;
+    -webkit-overflow-scrolling: touch;
+  }
+  .observatory-scroll::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+  .observatory-scroll::-webkit-scrollbar-thumb {
+    background: #2a2d33;
+    border-radius: 9999px;
+  }
+  .observatory-scroll::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   .font-display {

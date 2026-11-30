@@ -26,6 +26,7 @@ import { TimeRangeBar } from '../components/TimeRangeBar';
 import { VariablesBar } from '../components/VariablesBar';
 import { useAuth } from '../context/AuthContext';
 import { usePageToolbar } from '../context/ToolbarContext';
+import { useIsPhone } from '../hooks/useMediaQuery';
 import { useRefreshInterval, type RefreshChoice } from '../hooks/useRefreshInterval';
 import { downloadMetricsCsv } from '../lib/export';
 import { rememberLastServer } from '../lib/lastServer';
@@ -74,6 +75,7 @@ function parseRange(raw: string | null): MetricRange | null {
 export function ServerMetricsPage() {
   const { serverId: serverParam } = useParams();
   const serverRef = (serverParam ?? '').trim();
+  const isPhone = useIsPhone();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialRange = parseRange(searchParams.get('range')) ?? '1h';
   const [range, setRange] = useState<MetricRange>(initialRange);
@@ -258,7 +260,7 @@ export function ServerMetricsPage() {
         </p>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-display m-0 text-2xl font-semibold tracking-tight text-slate-50">
+            <h1 className="font-display m-0 break-words text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl">
               {server?.name ?? 'Server'}
             </h1>
             {server ? (
@@ -299,12 +301,12 @@ export function ServerMetricsPage() {
         </div>
       </header>
 
-      <div className="sticky top-0 z-20 space-y-3 rounded-xl border border-[#2a2d33] bg-[#111214]/95 px-4 py-3 shadow-lg shadow-black/20 backdrop-blur-md">
+      <div className="z-20 space-y-3 rounded-xl border border-[#2a2d33] bg-[#111214]/95 px-3 py-3 shadow-lg shadow-black/20 backdrop-blur-md sm:px-4 md:sticky md:top-0">
         <ServerSectionNav />
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2a2d33]/80 pt-3">
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <p className="m-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Timeline</p>
-            <TimeRangeBar value={range} onChange={onRangeChange} />
+            <TimeRangeBar value={range} onChange={onRangeChange} compact={isPhone} />
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {liveRange ? (
@@ -343,7 +345,7 @@ export function ServerMetricsPage() {
           {windowLabel ? (
             <>
               <span className="text-slate-700">·</span>
-              <span className="font-mono text-[11px] text-slate-400">{windowLabel}</span>
+              <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">{windowLabel}</span>
             </>
           ) : null}
           {rangeFetching ? <span className="text-sky-400/80">Updating…</span> : null}
