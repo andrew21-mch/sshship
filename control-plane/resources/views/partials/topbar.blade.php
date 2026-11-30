@@ -1,4 +1,4 @@
-<header class="relative flex min-h-14 flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-800/80 bg-slate-900/40 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 lg:h-14 lg:flex-nowrap lg:px-8 lg:py-0 backdrop-blur-sm">
+<header class="relative z-30 flex min-h-14 flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-800/80 bg-slate-900/40 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 lg:h-14 lg:flex-nowrap lg:px-8 lg:py-0 backdrop-blur-sm">
     <div class="pointer-events-none absolute inset-0 blue-sprinkle opacity-50" aria-hidden="true"></div>
     {{-- Menu (mobile) + breadcrumb / page name --}}
     <div class="relative order-1 flex min-w-0 flex-1 items-center gap-2 text-sm text-slate-400">
