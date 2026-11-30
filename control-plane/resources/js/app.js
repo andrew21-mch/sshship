@@ -118,6 +118,10 @@ function closeNotifPanel() {
     getNotificationUi()?.panel?.classList.add('hidden');
 }
 
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeNotifPanel();
+});
+
 function toggleNotifPanel() {
     const ui = getNotificationUi();
     if (!ui?.panel) return;
@@ -219,7 +223,9 @@ async function markRead(id, link = '') {
         return;
     }
 
-    closeNotifPanel();
+    // No link: keep the panel open and just show the item as read.
+    document.querySelector(`[data-notif-mark-read="${CSS.escape(String(id))}"]`)?.classList.add('opacity-60');
+    pollNotifications();
 }
 
 async function markAllRead() {
