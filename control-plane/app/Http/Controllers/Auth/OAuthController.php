@@ -175,7 +175,12 @@ class OAuthController extends Controller
         }
 
         if ($provider === 'github') {
-            return ($raw['verified'] ?? false) === true || ($raw['email_verified'] ?? false) === true;
+            // GitHub's /user payload has no verified flag. With the user:email scope, Socialite
+            // replaces the email with the one from /user/emails, returning only the primary
+            // *verified* address (null otherwise), so a non-empty email here is a verified one.
+            $email = $social->getEmail();
+
+            return is_string($email) && $email !== '';
         }
 
         return false;
