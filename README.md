@@ -28,7 +28,7 @@ This is an **engineering-grade** repo, but you *can* run the whole stack on a si
 ```bash
 sudo mkdir -p /var/www/sshship
 sudo chown -R "$USER":"$USER" /var/www/sshship
-git clone https://github.com/andrew21-mch/sshship.cloud.git /var/www/sshship
+git clone https://github.com/andrew21-mch/sshship.git /var/www/sshship
 ```
 
 3) Run the installer (**first time only** — pass domain + DB password):
