@@ -56,6 +56,30 @@ class ServerPublicIdRoutingTest extends TestCase
         $this->assertStringContainsString('/servers/'.$loaded->public_id.'/terminal', $url);
     }
 
+    public function test_partial_select_does_not_rotate_public_id(): void
+    {
+        $user = User::factory()->create();
+        $server = Server::query()->create([
+            'user_id' => $user->id,
+            'team_id' => null,
+            'name' => 'Stable',
+            'host' => '192.0.2.25',
+            'port' => 22,
+            'ssh_user' => 'root',
+            'ssh_private_key' => 'dummy-private-key',
+        ]);
+        $original = $server->public_id;
+
+        Server::query()->select(['id'])->get();
+        Server::query()->select('id', 'name')->first();
+
+        $this->assertSame($original, DB::table('servers')->where('id', $server->id)->value('public_id'));
+
+        $this->actingAs($user)
+            ->get('/servers/'.$original)
+            ->assertOk();
+    }
+
     public function test_legacy_numeric_web_server_links_still_resolve(): void
     {
         $user = User::factory()->create();
