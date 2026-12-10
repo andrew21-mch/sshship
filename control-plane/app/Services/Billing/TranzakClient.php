@@ -17,7 +17,7 @@ class TranzakClient
 
     public static function fromConfig(): self
     {
-        $base = rtrim((string) config('stackpilot.billing.tranzak_base_url', ''), '/');
+        $base = rtrim((string) config('sshship.billing.tranzak_base_url', ''), '/');
         if ($base === '' || str_contains($base, 'docs.developer.tranzak.me')) {
             // Old placeholder value pointed at the docs site; use the production API.
             $base = 'https://dsapi.tranzak.me';
@@ -25,8 +25,8 @@ class TranzakClient
 
         return new self(
             $base,
-            (string) config('stackpilot.billing.tranzak_app_id', ''),
-            (string) config('stackpilot.billing.tranzak_api_key', ''),
+            (string) config('sshship.billing.tranzak_app_id', ''),
+            (string) config('sshship.billing.tranzak_api_key', ''),
         );
     }
 

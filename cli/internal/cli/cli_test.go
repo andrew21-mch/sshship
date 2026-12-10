@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stackpilot/ship/internal/api"
+	"github.com/sshship/ship/internal/api"
 )
 
 func TestMatchServerAndProject(t *testing.T) {

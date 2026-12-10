@@ -1,4 +1,4 @@
-module github.com/stackpilot/executor
+module github.com/sshship/executor
 
 go 1.22
 

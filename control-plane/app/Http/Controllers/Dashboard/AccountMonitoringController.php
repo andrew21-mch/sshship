@@ -23,7 +23,7 @@ class AccountMonitoringController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
-        $obs = rtrim((string) config('stackpilot.observatory_url'), '/');
+        $obs = rtrim((string) config('sshship.observatory_url'), '/');
         // Observatory is the primary monitoring UI — keep Blade only for alert delivery settings.
         if ($obs !== '' && ! $request->boolean('settings')) {
             return redirect()->route('observatory.handoff', [

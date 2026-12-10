@@ -41,7 +41,7 @@
             </div>
         @endauth
 
-        @php $pub = config('stackpilot.support.public_email'); @endphp
+        @php $pub = config('sshship.support.public_email'); @endphp
         @if (is_string($pub) && $pub !== '' && filter_var($pub, FILTER_VALIDATE_EMAIL))
             <div class="pt-6 border-t border-slate-800">
                 <h2 class="text-sm font-semibold text-slate-200">Email</h2>

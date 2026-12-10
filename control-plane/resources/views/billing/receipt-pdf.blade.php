@@ -26,7 +26,7 @@
 <div class="wrap">
     <div class="top">
         <div>
-            <div class="muted">{{ config('stackpilot.brand_host') }}</div>
+            <div class="muted">{{ config('sshship.brand_host') }}</div>
             <h1 class="h1">Payment receipt</h1>
             <div class="muted">Workspace: {{ $team->name }}</div>
         </div>

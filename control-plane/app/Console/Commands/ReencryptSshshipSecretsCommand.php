@@ -8,14 +8,14 @@ use App\Models\ProjectEnvVar;
 use App\Models\Server;
 use Illuminate\Console\Command;
 
-class ReencryptStackPilotSecretsCommand extends Command
+class ReencryptSshshipSecretsCommand extends Command
 {
     protected $signature = 'sshship:reencrypt-secrets
                             {--dry-run : Show counts only, do not write}';
 
     protected $aliases = ['stackpilot:reencrypt-secrets'];
 
-    protected $description = 'Re-save secret columns with the current encryption (sp2 + STACKPILOT_SECRETS_KEY when set)';
+    protected $description = 'Re-save secret columns with the current encryption (sp2 + SSHSHIP_SECRETS_KEY when set)';
 
     public function handle(): int
     {

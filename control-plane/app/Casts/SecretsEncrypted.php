@@ -10,8 +10,8 @@ use RuntimeException;
 
 /**
  * Secret storage priority for **new** writes:
- * 1) AWS KMS envelope (sp3:) when STACKPILOT_SECRETS_KMS_KEY_ID is set
- * 2) Libsodium + STACKPILOT_SECRETS_KEY (sp2:)
+ * 1) AWS KMS envelope (sp3:) when SSHSHIP_SECRETS_KMS_KEY_ID is set
+ * 2) Libsodium + SSHSHIP_SECRETS_KEY (sp2:)
  * 3) Laravel Crypt (APP_KEY)
  *
  * Reads support all legacy formats for migration.
@@ -72,7 +72,7 @@ final class SecretsEncrypted implements CastsAttributes
 
     private static function secretsKeyBinary(): ?string
     {
-        $b64 = config('stackpilot.secrets.key');
+        $b64 = config('sshship.secrets.key');
         if (! is_string($b64) || $b64 === '') {
             return null;
         }
@@ -80,7 +80,7 @@ final class SecretsEncrypted implements CastsAttributes
         $raw = base64_decode($b64, true);
         if ($raw === false || strlen($raw) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
             throw new RuntimeException(
-                'stackpilot.secrets.key (STACKPILOT_SECRETS_KEY) must be base64-encoded exactly '.
+                'sshship.secrets.key (SSHSHIP_SECRETS_KEY) must be base64-encoded exactly '.
                 SODIUM_CRYPTO_SECRETBOX_KEYBYTES.' bytes. Generate with: php artisan sshship:generate-secrets-key'
             );
         }
@@ -101,7 +101,7 @@ final class SecretsEncrypted implements CastsAttributes
         $key = self::secretsKeyBinary();
         if ($key === null) {
             throw new RuntimeException(
-                'STACKPILOT_SECRETS_KEY must be set to decrypt sp2: secrets. Restore the key or run migrations from backup.'
+                'SSHSHIP_SECRETS_KEY must be set to decrypt sp2: secrets. Restore the key or run migrations from backup.'
             );
         }
 
@@ -114,7 +114,7 @@ final class SecretsEncrypted implements CastsAttributes
         $cipher = substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $plain = sodium_crypto_secretbox_open($cipher, $nonce, $key);
         if ($plain === false) {
-            throw new RuntimeException('sp2 decryption failed (wrong STACKPILOT_SECRETS_KEY or corrupt data).');
+            throw new RuntimeException('sp2 decryption failed (wrong SSHSHIP_SECRETS_KEY or corrupt data).');
         }
 
         return $plain;

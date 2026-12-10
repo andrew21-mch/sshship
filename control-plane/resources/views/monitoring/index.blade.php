@@ -8,7 +8,7 @@
 @endsection
 
 @section('topbar-actions')
-    @if(config('stackpilot.observatory_url'))
+    @if(config('sshship.observatory_url'))
         <a href="{{ route('observatory.handoff') }}" class="btn-secondary-sm" title="Open Observatory without signing in again">
             Open Observatory
         </a>

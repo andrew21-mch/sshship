@@ -15,7 +15,7 @@ class ServerMetricRetentionTest extends TestCase
 
     public function test_prune_respects_configured_retention_hours(): void
     {
-        config(['stackpilot.metrics.raw_retention_hours' => 24]);
+        config(['sshship.metrics.raw_retention_hours' => 24]);
 
         $user = User::factory()->create();
         $server = Server::create([

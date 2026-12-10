@@ -19,7 +19,7 @@ final class KmsEnvelopeCipher
 
     public static function isEnabled(): bool
     {
-        $id = config('stackpilot.secrets.kms_key_id');
+        $id = config('sshship.secrets.kms_key_id');
 
         return is_string($id) && trim($id) !== '';
     }
@@ -30,7 +30,7 @@ final class KmsEnvelopeCipher
 
         try {
             $gen = $client->generateDataKey([
-                'KeyId'       => config('stackpilot.secrets.kms_key_id'),
+                'KeyId'       => config('sshship.secrets.kms_key_id'),
                 'KeySpec'     => 'AES_256',
                 'GrantTokens' => self::grantTokens(),
             ]);
@@ -116,7 +116,7 @@ final class KmsEnvelopeCipher
         try {
             $client = self::client();
             $client->describeKey([
-                'KeyId' => config('stackpilot.secrets.kms_key_id'),
+                'KeyId' => config('sshship.secrets.kms_key_id'),
             ]);
 
             return ['ok' => true, 'detail' => 'KMS key reachable'];
@@ -131,7 +131,7 @@ final class KmsEnvelopeCipher
             return self::$client;
         }
 
-        $region = config('stackpilot.secrets.kms_region');
+        $region = config('sshship.secrets.kms_region');
         if (! is_string($region) || $region === '') {
             $region = 'us-east-1';
         }
@@ -149,7 +149,7 @@ final class KmsEnvelopeCipher
      */
     private static function grantTokens(): array
     {
-        $raw = config('stackpilot.secrets.kms_grant_tokens');
+        $raw = config('sshship.secrets.kms_grant_tokens');
         if (! is_string($raw) || trim($raw) === '') {
             return [];
         }

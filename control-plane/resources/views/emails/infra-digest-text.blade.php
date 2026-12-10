@@ -1,7 +1,7 @@
 @php $name = isset($recipientName) ? trim((string) $recipientName) : ''; @endphp
 Hello {{ $name !== '' ? $name : 'there' }},
 
-Alerts summary — {{ config('stackpilot.brand_host') }}
+Alerts summary — {{ config('sshship.brand_host') }}
 Generated: {{ $generatedAt }}
 
 @foreach($items as $item)

@@ -12,10 +12,10 @@ class RunDatabaseBackupsTest extends TestCase
     public function test_builds_direct_postgres_backup_script_with_hardening_flags(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
-            'db_name' => 'stackpilot',
-            'db_user' => 'stackpilot',
+            'db_name' => 'sshship',
+            'db_user' => 'sshship',
             'db_password' => 'secret',
             'db_host' => '127.0.0.1',
             'db_port' => '5432',
@@ -26,16 +26,16 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
         $this->assertStringContainsString("-h '127.0.0.1'", $script);
         $this->assertStringContainsString("-p '5432'", $script);
-        $this->assertStringContainsString("-U 'stackpilot'", $script);
+        $this->assertStringContainsString("-U 'sshship'", $script);
         $this->assertStringContainsString("| gzip -9 >", $script);
     }
 
     public function test_builds_docker_container_postgres_backup_script(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
-            'db_name' => 'stackpilot',
+            'db_name' => 'sshship',
             'db_user' => 'myapp',
             'db_password' => 'secret',
             'execution_mode' => 'docker_container',
@@ -47,7 +47,7 @@ class RunDatabaseBackupsTest extends TestCase
         $this->assertStringContainsString('PGPASSWORD=', $script);
         $this->assertStringContainsString('secret', $script);
         $this->assertStringContainsString('myapp', $script);
-        $this->assertStringContainsString('stackpilot', $script);
+        $this->assertStringContainsString('sshship', $script);
         $this->assertStringContainsString('pg_dump --clean --if-exists --no-owner --no-privileges', $script);
         $this->assertStringNotContainsString('-e DB_USER', $script);
         $this->assertStringNotContainsString('-U "$DB_USER"', $script);
@@ -57,9 +57,9 @@ class RunDatabaseBackupsTest extends TestCase
     public function test_builds_docker_container_postgres_backup_with_container_env_fallback(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
-            'db_name' => 'stackpilot',
+            'db_name' => 'sshship',
             'db_user' => null,
             'db_password' => null,
             'execution_mode' => 'docker_container',
@@ -76,9 +76,9 @@ class RunDatabaseBackupsTest extends TestCase
     public function test_builds_docker_compose_postgres_backup_script(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
-            'db_name' => 'stackpilot',
+            'db_name' => 'sshship',
             'db_user' => 'postgres',
             'db_password' => 'secret',
             'execution_mode' => 'docker_compose',
@@ -97,9 +97,9 @@ class RunDatabaseBackupsTest extends TestCase
     public function test_builds_docker_postgres_script_with_container_env_user_fallback(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
-            'db_name' => 'stackpilot',
+            'db_name' => 'sshship',
             'db_user' => null,
             'db_password' => null,
             'execution_mode' => 'docker_container',
@@ -117,7 +117,7 @@ class RunDatabaseBackupsTest extends TestCase
     public function test_builds_docker_postgres_script_with_explicit_env_keys_from_host_env_file(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
             'db_name' => '',
             'db_user' => null,
@@ -145,10 +145,10 @@ class RunDatabaseBackupsTest extends TestCase
     public function test_backup_script_prunes_to_keep_count(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
-            'db_name' => 'stackpilot',
-            'db_user' => 'stackpilot',
+            'db_name' => 'sshship',
+            'db_user' => 'sshship',
             'db_password' => 'secret',
             'db_host' => '127.0.0.1',
             'db_port' => '5432',
@@ -158,7 +158,7 @@ class RunDatabaseBackupsTest extends TestCase
         ]));
 
         $this->assertStringContainsString('KEEP=5', $script);
-        $this->assertStringContainsString('stackpilot_*.gz', $script);
+        $this->assertStringContainsString('sshship_*.gz', $script);
         $this->assertStringContainsString('PRUNED=', $script);
         $this->assertStringNotContainsString('mtime +30', $script);
     }
@@ -166,10 +166,10 @@ class RunDatabaseBackupsTest extends TestCase
     public function test_backup_script_skips_prune_when_keep_count_is_zero(): void
     {
         $script = $this->buildScriptFor(new DatabaseBackup([
-            'storage_path' => '/var/backups/stackpilot',
+            'storage_path' => '/var/backups/sshship',
             'db_type' => 'postgres',
-            'db_name' => 'stackpilot',
-            'db_user' => 'stackpilot',
+            'db_name' => 'sshship',
+            'db_user' => 'sshship',
             'db_password' => 'secret',
             'db_host' => '127.0.0.1',
             'db_port' => '5432',

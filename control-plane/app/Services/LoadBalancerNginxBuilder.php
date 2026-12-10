@@ -26,7 +26,7 @@ class LoadBalancerNginxBuilder
      */
     public static function acmeWebroot(): string
     {
-        $root = trim((string) config('stackpilot.load_balancer.acme_webroot', '/var/www/stackpilot-acme'));
+        $root = trim((string) config('sshship.load_balancer.acme_webroot', '/var/www/stackpilot-acme'));
         if ($root === '' || ! str_starts_with($root, '/')) {
             return '/var/www/stackpilot-acme';
         }

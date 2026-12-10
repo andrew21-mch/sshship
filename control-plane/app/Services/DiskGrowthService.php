@@ -455,36 +455,36 @@ class DiskGrowthService
 
     private function lookbackDays(): int
     {
-        return max(3, min(90, (int) config('stackpilot.metrics.disk_growth.lookback_days', 14)));
+        return max(3, min(90, (int) config('sshship.metrics.disk_growth.lookback_days', 14)));
     }
 
     private function minSamples(): int
     {
-        return max(2, min(14, (int) config('stackpilot.metrics.disk_growth.min_samples', 3)));
+        return max(2, min(14, (int) config('sshship.metrics.disk_growth.min_samples', 3)));
     }
 
     private function minSpanDays(): int
     {
-        return max(1, min(14, (int) config('stackpilot.metrics.disk_growth.min_span_days', 2)));
+        return max(1, min(14, (int) config('sshship.metrics.disk_growth.min_span_days', 2)));
     }
 
     private function alertEtaDays(): int
     {
-        return max(1, min(90, (int) config('stackpilot.metrics.disk_growth.alert_eta_days', 14)));
+        return max(1, min(90, (int) config('sshship.metrics.disk_growth.alert_eta_days', 14)));
     }
 
     private function alertMinRateGbPerDay(): float
     {
-        return max(0.01, (float) config('stackpilot.metrics.disk_growth.alert_min_rate_gb_per_day', 0.1));
+        return max(0.01, (float) config('sshship.metrics.disk_growth.alert_min_rate_gb_per_day', 0.1));
     }
 
     private function alertCooldownHours(): int
     {
-        return max(6, min(168, (int) config('stackpilot.metrics.disk_growth.alert_cooldown_hours', 24)));
+        return max(6, min(168, (int) config('sshship.metrics.disk_growth.alert_cooldown_hours', 24)));
     }
 
     private function snapshotRetentionDays(): int
     {
-        return max(30, min(800, (int) config('stackpilot.metrics.disk_growth.snapshot_retention_days', 400)));
+        return max(30, min(800, (int) config('sshship.metrics.disk_growth.snapshot_retention_days', 400)));
     }
 }

@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/stackpilot/ship/internal/api"
-	"github.com/stackpilot/ship/internal/config"
+	"github.com/sshship/ship/internal/api"
+	"github.com/sshship/ship/internal/config"
 	"golang.org/x/term"
 )
 

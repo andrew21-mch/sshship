@@ -32,7 +32,7 @@ class AuditLogWebController extends Controller
     {
         $user = $request->user();
 
-        $filename = 'stackpilot-audit-'.now()->format('Y-m-d-His').'.csv';
+        $filename = 'sshship-audit-'.now()->format('Y-m-d-His').'.csv';
 
         return response()->streamDownload(function () use ($user): void {
             $out = fopen('php://output', 'w');

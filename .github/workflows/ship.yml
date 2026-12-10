@@ -51,7 +51,7 @@ jobs:
             archive="ship_${version}_${GOOS}_${GOARCH}.tar.gz"
           fi
           CGO_ENABLED=0 go build -trimpath \
-            -ldflags "-s -w -X github.com/stackpilot/ship/internal/cli.Version=${version}" \
+            -ldflags "-s -w -X github.com/sshship/ship/internal/cli.Version=${version}" \
             -o "dist/${bin}" .
           if [ "$GOOS" = "windows" ]; then
             (cd dist && zip "../${archive}" "$bin")

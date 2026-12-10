@@ -129,9 +129,9 @@ class MigrationWebController extends Controller
         // Allow remote DB hosts only when explicitly enabled.
         if (in_array($engine, ['mysql', 'postgres'], true)) {
             $host = trim((string) ($data['db_host'] ?? ''));
-            if ($host !== '' && ! $this->isLocalDbHost($host) && ! config('stackpilot.migrations.allow_remote_db', false)) {
+            if ($host !== '' && ! $this->isLocalDbHost($host) && ! config('sshship.migrations.allow_remote_db', false)) {
                 return back()->withErrors([
-                    'db_host' => 'Remote DB hosts are disabled on this instance. Use 127.0.0.1/localhost or enable stackpilot.migrations.allow_remote_db.',
+                    'db_host' => 'Remote DB hosts are disabled on this instance. Use 127.0.0.1/localhost or enable sshship.migrations.allow_remote_db.',
                 ])->withInput();
             }
         }

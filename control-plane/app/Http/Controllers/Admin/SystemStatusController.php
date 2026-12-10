@@ -78,7 +78,7 @@ class SystemStatusController extends Controller
             if ($code === 'stripe') {
                 continue;
             }
-            $extra = $code === 'tranzak' && $gw->isConfigured() && (string) config('stackpilot.billing.tranzak_webhook_auth_key') === ''
+            $extra = $code === 'tranzak' && $gw->isConfigured() && (string) config('sshship.billing.tranzak_webhook_auth_key') === ''
                 ? ' — TRANZAK_WEBHOOK_AUTH_KEY missing: webhooks are rejected, payments confirm via 5-min reconcile only'
                 : '';
             $checks['gateway_'.$code] = [
@@ -97,7 +97,7 @@ class SystemStatusController extends Controller
         $checks['telegram'] = ['ok' => $tg, 'label' => 'Telegram bot', 'detail' => $tg ? 'Configured — run php artisan telegram:set-webhook once' : 'Optional — set TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME, TELEGRAM_WEBHOOK_SECRET'];
         $fxAge = \App\Models\FxRate::query()->where('base', 'USD')->max('fetched_at');
         $checks['fx'] = [
-            'ok'     => $fxAge !== null && \Illuminate\Support\Carbon::parse($fxAge)->gt(now()->subHours((int) config('stackpilot.billing.fx_max_age_hours', 72))),
+            'ok'     => $fxAge !== null && \Illuminate\Support\Carbon::parse($fxAge)->gt(now()->subHours((int) config('sshship.billing.fx_max_age_hours', 72))),
             'label'  => 'FX rates',
             'detail' => $fxAge ? 'Last refreshed '.\Illuminate\Support\Carbon::parse($fxAge)->diffForHumans() : 'Never fetched — run php artisan billing:fx-refresh',
         ];
@@ -107,8 +107,8 @@ class SystemStatusController extends Controller
             'ok'     => $kms['ok'],
             'label'  => 'AWS KMS (secrets)',
             'detail' => KmsEnvelopeCipher::isEnabled()
-                ? $kms['detail'].' — '.(string) config('stackpilot.secrets.kms_key_id')
-                : 'Optional — set STACKPILOT_SECRETS_KMS_KEY_ID for envelope encryption (sp3)',
+                ? $kms['detail'].' — '.(string) config('sshship.secrets.kms_key_id')
+                : 'Optional — set SSHSHIP_SECRETS_KMS_KEY_ID for envelope encryption (sp3)',
         ];
 
         return view('admin.system-status', [

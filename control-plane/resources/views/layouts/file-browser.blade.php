@@ -22,7 +22,7 @@
     @vite('resources/js/app.js')
 </head>
 <body class="h-dvh min-h-0 bg-slate-950 text-slate-50 antialiased flex flex-col overflow-hidden">
-@include('partials.stackpilot-toast')
+@include('partials.sshship-toast')
     <header class="shrink-0 z-10 border-b border-slate-800 bg-slate-900/95 backdrop-blur-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
             <a href="{{ isset($server) ? route('servers.show', $server) : route('servers.index') }}"

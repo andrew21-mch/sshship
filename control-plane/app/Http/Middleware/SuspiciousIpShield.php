@@ -16,11 +16,11 @@ use Throwable;
  */
 class SuspiciousIpShield
 {
-    private const CACHE_BAN = 'stackpilot:ip-ban:';
+    private const CACHE_BAN = 'sshship:ip-ban:';
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! config('stackpilot.security.ip_shield_enabled', true)) {
+        if (! config('sshship.security.ip_shield_enabled', true)) {
             return $next($request);
         }
 
@@ -44,7 +44,7 @@ class SuspiciousIpShield
 
         $response = $next($request);
 
-        if (! config('stackpilot.security.ip_shield_enabled', true)) {
+        if (! config('sshship.security.ip_shield_enabled', true)) {
             return $response;
         }
 
@@ -55,7 +55,7 @@ class SuspiciousIpShield
 
     private function shouldExclude(Request $request): bool
     {
-        foreach (config('stackpilot.security.excluded_patterns', []) as $pattern) {
+        foreach (config('sshship.security.excluded_patterns', []) as $pattern) {
             if ($pattern !== '' && $request->is($pattern)) {
                 return true;
             }
@@ -112,11 +112,11 @@ class SuspiciousIpShield
 
     private function bumpStrike(string $ip): void
     {
-        $window = max(60, (int) config('stackpilot.security.strike_window_seconds', 300));
-        $max = max(5, (int) config('stackpilot.security.strike_max', 25));
-        $banMinutes = max(1, (int) config('stackpilot.security.ban_minutes', 30));
+        $window = max(60, (int) config('sshship.security.strike_window_seconds', 300));
+        $max = max(5, (int) config('sshship.security.strike_max', 25));
+        $banMinutes = max(1, (int) config('sshship.security.ban_minutes', 30));
 
-        $key = 'stackpilot:ip-strikes:'.$ip;
+        $key = 'sshship:ip-strikes:'.$ip;
         RateLimiter::hit($key, $window);
 
         if (RateLimiter::tooManyAttempts($key, $max)) {
@@ -127,10 +127,10 @@ class SuspiciousIpShield
 
     private function bumpNotFoundFlood(string $ip): void
     {
-        $perMinute = max(10, (int) config('stackpilot.security.not_found_per_minute_max', 80));
-        $banMinutes = max(5, (int) config('stackpilot.security.not_found_ban_minutes', 60));
+        $perMinute = max(10, (int) config('sshship.security.not_found_per_minute_max', 80));
+        $banMinutes = max(5, (int) config('sshship.security.not_found_ban_minutes', 60));
 
-        $key = 'stackpilot:ip-404:'.$ip;
+        $key = 'sshship:ip-404:'.$ip;
         RateLimiter::hit($key, 60);
 
         if (RateLimiter::tooManyAttempts($key, $perMinute)) {

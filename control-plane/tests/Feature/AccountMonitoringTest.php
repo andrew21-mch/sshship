@@ -23,7 +23,7 @@ class AccountMonitoringTest extends TestCase
 
     public function test_monitoring_index_redirects_to_observatory_when_configured(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
 
         $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
         $this->makeServer($user, 'Alpha');
@@ -35,7 +35,7 @@ class AccountMonitoringTest extends TestCase
 
     public function test_monitoring_settings_shows_alert_delivery(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
 
         $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
         $this->makeServer($user, 'Alpha');
@@ -51,7 +51,7 @@ class AccountMonitoringTest extends TestCase
 
     public function test_monitoring_index_without_observatory_shows_settings(): void
     {
-        config(['stackpilot.observatory_url' => '']);
+        config(['sshship.observatory_url' => '']);
 
         $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
         $this->makeServer($user, 'Alpha');
@@ -146,7 +146,7 @@ class AccountMonitoringTest extends TestCase
 
     public function test_monitoring_page_shows_alert_delivery_setup(): void
     {
-        config(['stackpilot.observatory_url' => '']);
+        config(['sshship.observatory_url' => '']);
 
         $user = User::factory()->create(['plan' => 'starter', 'email' => 'owner@example.com']);
         $this->makeServer($user, 'Alpha');

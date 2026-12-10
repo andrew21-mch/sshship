@@ -495,9 +495,9 @@ else
 fi
 chmod 600 "$EXECUTOR_ENV_FILE"
 
-install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-queue.service" /etc/systemd/system/sshship-queue.service
-install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-scheduler.service" /etc/systemd/system/sshship-scheduler.service
-install -m 0644 "$APP_DIR/deploy/systemd/stackpilot-executor.service" /etc/systemd/system/sshship-executor.service
+install -m 0644 "$APP_DIR/deploy/systemd/sshship-queue.service" /etc/systemd/system/sshship-queue.service
+install -m 0644 "$APP_DIR/deploy/systemd/sshship-scheduler.service" /etc/systemd/system/sshship-scheduler.service
+install -m 0644 "$APP_DIR/deploy/systemd/sshship-executor.service" /etc/systemd/system/sshship-executor.service
 
 sed -i "s#/var/www/sshship#$APP_DIR#g" /etc/systemd/system/sshship-queue.service /etc/systemd/system/sshship-scheduler.service /etc/systemd/system/sshship-executor.service
 

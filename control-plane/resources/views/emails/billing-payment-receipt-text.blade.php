@@ -8,7 +8,7 @@
 @endphp
 Hello {{ $name !== '' ? $name : 'there' }},
 
-Payment receipt — {{ config('stackpilot.brand_host') }}
+Payment receipt — {{ config('sshship.brand_host') }}
 
 Workspace: {{ $team->name }}
 Status: {{ $status }}

@@ -55,7 +55,7 @@
             )));
 
             // Drop Observatory nav when URL is not configured; fall back to Blade settings.
-            if (! config('stackpilot.observatory_url')) {
+            if (! config('sshship.observatory_url')) {
                 $items = array_values(array_filter($items, static fn ($i) => ($i['route'] ?? '') !== 'observatory.handoff'));
             }
         @endphp

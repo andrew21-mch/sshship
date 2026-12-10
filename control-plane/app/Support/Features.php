@@ -2,12 +2,12 @@
 
 namespace App\Support;
 
-/** Product-level feature visibility (see config stackpilot.hidden_features). */
+/** Product-level feature visibility (see config sshship.hidden_features). */
 final class Features
 {
     public static function hidden(string $feature): bool
     {
-        return in_array($feature, (array) config('stackpilot.hidden_features', []), true);
+        return in_array($feature, (array) config('sshship.hidden_features', []), true);
     }
 
     public static function visible(string $feature): bool

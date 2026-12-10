@@ -42,6 +42,13 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // config/stackpilot.php was renamed to config/sshship.php. While a deploy is
+        // between syncing code and rebuilding the config cache, the cache still holds
+        // the old key: map it so secrets and settings keep resolving.
+        if (config('sshship') === null && is_array(config('stackpilot'))) {
+            config(['sshship' => config('stackpilot')]);
+        }
+
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
         Cashier::useCustomerModel(Team::class);
 

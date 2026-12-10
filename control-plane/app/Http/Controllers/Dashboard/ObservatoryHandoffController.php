@@ -45,7 +45,7 @@ class ObservatoryHandoffController extends Controller
      */
     private function issueUrl(User $user, mixed $next, ?array $abilities = null): ?string
     {
-        $base = rtrim((string) config('stackpilot.observatory_url'), '/');
+        $base = rtrim((string) config('sshship.observatory_url'), '/');
         if ($base === '') {
             return null;
         }

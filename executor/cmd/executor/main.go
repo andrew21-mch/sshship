@@ -22,11 +22,11 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/stackpilot/executor/internal/config"
-	"github.com/stackpilot/executor/internal/deploy"
-	"github.com/stackpilot/executor/internal/joblog"
-	"github.com/stackpilot/executor/internal/migrate"
-	"github.com/stackpilot/executor/internal/sshclient"
+	"github.com/sshship/executor/internal/config"
+	"github.com/sshship/executor/internal/deploy"
+	"github.com/sshship/executor/internal/joblog"
+	"github.com/sshship/executor/internal/migrate"
+	"github.com/sshship/executor/internal/sshclient"
 	"golang.org/x/crypto/ssh"
 )
 

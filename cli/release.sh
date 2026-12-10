@@ -23,7 +23,7 @@ for spec in $targets; do
   fi
   echo "Building ${os}/${arch}"
   CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=false \
-    -ldflags "-s -w -X github.com/stackpilot/ship/internal/cli.Version=${version}" \
+    -ldflags "-s -w -X github.com/sshship/ship/internal/cli.Version=${version}" \
     -o "$build/$bin" .
   archive="ship_${version}_${os}_${arch}.tar.gz"
   tar -C "$build" -czf "$out/$archive" "$bin"

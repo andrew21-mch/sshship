@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stackpilot/ship/internal/api"
+	"github.com/sshship/ship/internal/api"
 )
 
 var errDeployFailed = errors.New("deployment failed")

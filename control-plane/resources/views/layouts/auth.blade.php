@@ -33,7 +33,7 @@
     @vite('resources/js/app.js')
 </head>
 <body class="h-full bg-slate-950 text-slate-50 antialiased">
-@include('partials.stackpilot-toast')
+@include('partials.sshship-toast')
 @include('partials.global-loader')
 
 <div class="grid min-h-full lg:grid-cols-2">

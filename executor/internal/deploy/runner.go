@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stackpilot/executor/internal/joblog"
-	"github.com/stackpilot/executor/internal/sshclient"
+	"github.com/sshship/executor/internal/joblog"
+	"github.com/sshship/executor/internal/sshclient"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -333,7 +333,7 @@ if [ "$CREATE" = "1" ]; then
   echo "==> created deploy directory: $TARGET"
   exit 0
 fi
-echo "ERROR: deploy path does not exist (create it on the server or confirm create in StackPilot)"
+echo "ERROR: deploy path does not exist (create it on the server or confirm create in sshship)"
 exit 1
 `, cf, wd)
 
@@ -634,8 +634,8 @@ func runGit(ctx context.Context, client *ssh.Client, p *Payload, workDir string,
 	}
 
 	script := fmt.Sprintf(`set -euo pipefail
-KEY_PATH="/tmp/stackpilot-git-$$.key"
-ASKPASS_PATH="/tmp/stackpilot-askpass-$$.sh"
+KEY_PATH="/tmp/sshship-git-$$.key"
+ASKPASS_PATH="/tmp/sshship-askpass-$$.sh"
 cleanup() { rm -f "$KEY_PATH" "$ASKPASS_PATH"; }
 trap cleanup EXIT
 printf '%%s' %s | base64 -d | tr -d '\r' > "$KEY_PATH"
@@ -734,7 +734,7 @@ func runUpload(ctx context.Context, client *ssh.Client, p *Payload, workDir stri
 	fu := bashSingleQuoted(p.FileURL)
 	script := fmt.Sprintf(`set -euo pipefail
 mkdir -p %s
-TMP="/tmp/stackpilot-upload-$$.zip"
+TMP="/tmp/sshship-upload-$$.zip"
 curl -fsSL %s -o "$TMP"
 unzip -o "$TMP" -d %s
 rm -f "$TMP"

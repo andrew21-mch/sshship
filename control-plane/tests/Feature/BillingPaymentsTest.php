@@ -30,12 +30,12 @@ class BillingPaymentsTest extends TestCase
         Mail::fake();
 
         config([
-            'stackpilot.billing.tranzak_base_url' => 'https://tranzak.test',
-            'stackpilot.billing.tranzak_app_id' => 'app',
-            'stackpilot.billing.tranzak_api_key' => 'key',
-            'stackpilot.billing.tranzak_webhook_auth_key' => 'hook-secret',
-            'stackpilot.billing.pawapay_base_url' => 'https://pawapay.test',
-            'stackpilot.billing.pawapay_api_token' => 'pp-token',
+            'sshship.billing.tranzak_base_url' => 'https://tranzak.test',
+            'sshship.billing.tranzak_app_id' => 'app',
+            'sshship.billing.tranzak_api_key' => 'key',
+            'sshship.billing.tranzak_webhook_auth_key' => 'hook-secret',
+            'sshship.billing.pawapay_base_url' => 'https://pawapay.test',
+            'sshship.billing.pawapay_api_token' => 'pp-token',
             'cashier.secret' => null,
         ]);
 
@@ -106,7 +106,7 @@ class BillingPaymentsTest extends TestCase
     {
         $this->post('/webhooks/tranzak', ['eventType' => 'REQUEST.COMPLETED'])->assertStatus(401);
 
-        config(['stackpilot.billing.tranzak_webhook_auth_key' => '']);
+        config(['sshship.billing.tranzak_webhook_auth_key' => '']);
         $this->post('/webhooks/tranzak', ['authKey' => '', 'eventType' => 'REQUEST.COMPLETED'])->assertStatus(401);
     }
 
@@ -262,7 +262,7 @@ class BillingPaymentsTest extends TestCase
 
     public function test_unconfigured_gateway_is_not_offered(): void
     {
-        config(['stackpilot.billing.dlocal_login' => '']);
+        config(['sshship.billing.dlocal_login' => '']);
 
         $this->actingAs($this->owner)
             ->get(route('billing.checkout', [$this->team, 'starter', 'monthly', 'country' => 'NG']))

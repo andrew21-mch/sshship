@@ -4,13 +4,13 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 
-class GenerateStackPilotSecretsKeyCommand extends Command
+class GenerateSshshipSecretsKeyCommand extends Command
 {
     protected $signature = 'sshship:generate-secrets-key';
 
     protected $aliases = ['stackpilot:generate-secrets-key'];
 
-    protected $description = 'Print a new base64 STACKPILOT_SECRETS_KEY (32 bytes) for libsodium secret encryption';
+    protected $description = 'Print a new base64 SSHSHIP_SECRETS_KEY (32 bytes) for libsodium secret encryption';
 
     public function handle(): int
     {
@@ -24,9 +24,9 @@ class GenerateStackPilotSecretsKeyCommand extends Command
         $this->line($key);
         $this->newLine();
         $this->components->info('Add to .env (production: use a secret manager, not the repo):');
-        $this->line('STACKPILOT_SECRETS_KEY='.$key);
+        $this->line('SSHSHIP_SECRETS_KEY='.$key);
         $this->newLine();
-        $this->components->warn('Production: prefer STACKPILOT_SECRETS_KMS_KEY_ID (envelope encryption).');
+        $this->components->warn('Production: prefer SSHSHIP_SECRETS_KMS_KEY_ID (envelope encryption).');
         $this->components->warn('After adding a local key on a live DB with existing data, run: php artisan sshship:reencrypt-secrets');
 
         return self::SUCCESS;

@@ -238,7 +238,7 @@ class AuthController extends Controller
             'links' => [
                 'dashboard' => config('app.url'),
                 'api_tokens' => rtrim((string) config('app.url'), '/').'/tokens',
-                'observatory' => rtrim((string) config('stackpilot.observatory_url'), '/') ?: null,
+                'observatory' => rtrim((string) config('sshship.observatory_url'), '/') ?: null,
                 'two_factor' => rtrim((string) config('app.url'), '/').'/two-factor',
             ],
         ]);

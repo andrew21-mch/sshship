@@ -56,7 +56,7 @@ php artisan sshship:admin you@example.com --password='your-password' --name='You
 | `app/Jobs/ExecuteDeploymentJob.php` | Queue worker → executor deploy |
 | `app/DataTransferObjects/DeployPayload.php` | Validated executor payload |
 | `config/executor.php` | Executor URL, secret, timeouts |
-| `config/stackpilot.php` | Product settings, secrets encryption, support email |
+| `config/sshship.php` | Product settings, secrets encryption, support email |
 
 ## API
 
