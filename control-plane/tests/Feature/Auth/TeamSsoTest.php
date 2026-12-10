@@ -26,7 +26,7 @@ class TeamSsoTest extends TestCase
 
     public function test_sso_prompt_redirects_to_observatory_when_configured(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
 
         $this->get(route('sso.prompt'))
             ->assertRedirect('https://observatory.example.test/login?sso=1');
@@ -34,7 +34,7 @@ class TeamSsoTest extends TestCase
 
     public function test_business_owner_sso_settings_redirect_to_observatory(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
         [$owner, $team] = $this->businessWorkspace();
 
         $this->actingAs($owner)
@@ -191,7 +191,7 @@ class TeamSsoTest extends TestCase
 
     public function test_ambiguous_email_domain_requires_workspace_slug(): void
     {
-        config(['stackpilot.observatory_url' => '']);
+        config(['sshship.observatory_url' => '']);
 
         [, $teamA] = $this->businessWorkspace('a@shared.com', 'team-a', 'team-a');
         [, $teamB] = $this->businessWorkspace('b@shared.com', 'team-b', 'team-b');
@@ -218,7 +218,7 @@ class TeamSsoTest extends TestCase
 
     public function test_sso_callback_rejects_expired_state(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
 
         $this->get(route('sso.callback', ['state' => 'missing', 'code' => 'abc']))
             ->assertRedirect();
@@ -230,7 +230,7 @@ class TeamSsoTest extends TestCase
 
     public function test_sso_callback_completes_login_with_oidc_http_fakes(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
         [, $team] = $this->businessWorkspace();
         $connection = $this->enableSso($team);
 

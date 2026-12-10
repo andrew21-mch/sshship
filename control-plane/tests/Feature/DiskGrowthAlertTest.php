@@ -22,11 +22,11 @@ class DiskGrowthAlertTest extends TestCase
         Cache::flush();
 
         config([
-            'stackpilot.metrics.disk_growth.alert_eta_days' => 14,
-            'stackpilot.metrics.disk_growth.min_samples' => 3,
-            'stackpilot.metrics.disk_growth.min_span_days' => 2,
-            'stackpilot.metrics.disk_growth.alert_min_rate_gb_per_day' => 0.1,
-            'stackpilot.metrics.disk_growth.alert_cooldown_hours' => 24,
+            'sshship.metrics.disk_growth.alert_eta_days' => 14,
+            'sshship.metrics.disk_growth.min_samples' => 3,
+            'sshship.metrics.disk_growth.min_span_days' => 2,
+            'sshship.metrics.disk_growth.alert_min_rate_gb_per_day' => 0.1,
+            'sshship.metrics.disk_growth.alert_cooldown_hours' => 24,
         ]);
 
         $user = User::factory()->create([

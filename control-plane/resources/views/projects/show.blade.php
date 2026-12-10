@@ -509,7 +509,7 @@
                             Manage tokens →
                         </a>
                     </div>
-                    <p class="text-[11px] text-slate-500">Add this workflow to <code>.github/workflows/deploy.yml</code> and set <code>STACKPILOT_TOKEN</code> as a repository secret:</p>
+                    <p class="text-[11px] text-slate-500">Add this workflow to <code>.github/workflows/deploy.yml</code> and set <code>SSHSHIP_TOKEN</code> as a repository secret:</p>
                     @php
                         $deployUrl = url('/api/v1/projects/'.$project->id.'/deployments');
                         $viewBase  = url('/projects/'.$project->id.'/deployments/');
@@ -532,7 +532,7 @@ jobs:
 
           RESPONSE=$(curl -sf -X POST \
             "{{ $deployUrl }}" \
-            -H "Authorization: Bearer $@{{ secrets.STACKPILOT_TOKEN }}" \
+            -H "Authorization: Bearer $@{{ secrets.SSHSHIP_TOKEN }}" \
             -H "Accept: application/json")
           echo "Deployment queued: $RESPONSE"
           ID=$(echo "$RESPONSE" | jq -r '.id')

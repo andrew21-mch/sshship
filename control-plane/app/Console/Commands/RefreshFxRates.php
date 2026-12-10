@@ -13,7 +13,7 @@ class RefreshFxRates extends Command
 
     public function handle(): int
     {
-        $url = (string) config('stackpilot.billing.fx_usd_url', '');
+        $url = (string) config('sshship.billing.fx_usd_url', '');
         if ($url === '') {
             $this->error('FX_USD_URL is not configured.');
             return self::FAILURE;

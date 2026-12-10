@@ -1,6 +1,6 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "stackpilot/control-plane",
+    "name": "sshship/control-plane",
     "type": "project",
     "description": "sshship Laravel control plane — deploy orchestration, billing, and dashboard.",
     "keywords": ["sshship", "deployment", "laravel"],

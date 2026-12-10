@@ -242,7 +242,7 @@
             </div>
             <p class="leading-relaxed text-slate-400">
                 Questions about these Terms can be sent to
-                <a href="mailto:hello@sshship.cloud" class="text-emerald-400 font-medium hover:text-emerald-300">hello@sshship.cloud</a>.
+                <a href="mailto:{{ config('sshship.support.public_email') }}" class="text-emerald-400 font-medium hover:text-emerald-300">{{ config('sshship.support.public_email') }}</a>.
             </p>
         </section>
     </article>

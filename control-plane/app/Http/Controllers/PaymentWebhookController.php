@@ -26,7 +26,7 @@ class PaymentWebhookController extends Controller
 
     public function tranzak(Request $request)
     {
-        $expected = (string) config('stackpilot.billing.tranzak_webhook_auth_key', '');
+        $expected = (string) config('sshship.billing.tranzak_webhook_auth_key', '');
         $authKey = (string) $request->input('authKey', '');
         if ($expected === '' || ! hash_equals($expected, $authKey)) {
             Log::warning('tranzak webhook rejected: authKey missing or mismatched', ['ip' => $request->ip()]);

@@ -351,7 +351,7 @@ class PreviewEnvironmentsTest extends TestCase
 
     public function test_hidden_features_are_out_of_the_menu_and_return_404(): void
     {
-        config(['stackpilot.hidden_features' => ['object_storage', 'github_runners', 'db_migrations']]);
+        config(['sshship.hidden_features' => ['object_storage', 'github_runners', 'db_migrations']]);
         $user = User::factory()->create(['plan' => 'pro']);
 
         $this->actingAs($user)->get('/storage')->assertNotFound();
@@ -363,7 +363,7 @@ class PreviewEnvironmentsTest extends TestCase
 
     public function test_hidden_features_come_back_when_enabled(): void
     {
-        config(['stackpilot.hidden_features' => []]);
+        config(['sshship.hidden_features' => []]);
         $user = User::factory()->create(['plan' => 'pro']);
 
         $this->actingAs($user)->get('/storage')->assertOk();

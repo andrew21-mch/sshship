@@ -145,7 +145,7 @@
                 </div>
                 <div id="docker-container-fields" class="hidden space-y-1.5 md:col-span-2">
                     <label class="text-xs font-medium text-slate-300">Docker container name</label>
-                    <input name="docker_container" type="text" placeholder="stackpilot-postgres"
+                    <input name="docker_container" type="text" placeholder="sshship-postgres"
                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 placeholder-slate-600 outline-none focus:border-emerald-500 transition">
                     <p class="text-[11px] text-slate-500">sshship will run the dump with <code class="text-slate-400">docker exec &lt;container&gt;</code> on the target server.</p>
                 </div>
@@ -275,7 +275,7 @@
                 <div class="grid md:grid-cols-2 gap-4">
                     <div class="space-y-1.5">
                         <label class="text-xs font-medium text-slate-300">Backup directory on server</label>
-                        <input name="storage_path" type="text" value="/var/backups/stackpilot"
+                        <input name="storage_path" type="text" value="/var/backups/sshship"
                                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-50 outline-none focus:border-emerald-500 transition">
                     </div>
                     <div class="space-y-1.5">

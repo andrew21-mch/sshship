@@ -26,7 +26,7 @@ class SsoAuthController extends Controller
 
     public function prompt()
     {
-        $obs = rtrim((string) config('stackpilot.observatory_url'), '/');
+        $obs = rtrim((string) config('sshship.observatory_url'), '/');
         if ($obs !== '') {
             return redirect()->away($obs.'/login?sso=1');
         }
@@ -38,7 +38,7 @@ class SsoAuthController extends Controller
 
     public function start(Request $request): RedirectResponse
     {
-        $obs = rtrim((string) config('stackpilot.observatory_url'), '/');
+        $obs = rtrim((string) config('sshship.observatory_url'), '/');
         if ($obs !== '') {
             $qs = http_build_query(array_filter([
                 'sso' => '1',
@@ -156,7 +156,7 @@ class SsoAuthController extends Controller
         TeamSsoConnection $connection,
         string $next,
     ): RedirectResponse {
-        $base = rtrim((string) config('stackpilot.observatory_url'), '/');
+        $base = rtrim((string) config('sshship.observatory_url'), '/');
         if ($base === '') {
             return $this->finishWebSso($request, $user, $connection);
         }
@@ -258,7 +258,7 @@ class SsoAuthController extends Controller
 
     private function ssoFailRedirect(): string
     {
-        $obs = rtrim((string) config('stackpilot.observatory_url'), '/');
+        $obs = rtrim((string) config('sshship.observatory_url'), '/');
         if ($obs !== '') {
             return $obs.'/login?sso=1&';
         }

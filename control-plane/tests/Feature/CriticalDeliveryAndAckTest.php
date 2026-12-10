@@ -28,7 +28,7 @@ class CriticalDeliveryAndAckTest extends TestCase
             'alert_channel_pagerduty' => true,
             'alert_pagerduty_routing_key' => 'r0utingkey1234567890',
             'alert_channel_webhook' => true,
-            'alert_outbound_webhook' => 'https://hooks.example.com/stackpilot',
+            'alert_outbound_webhook' => 'https://hooks.example.com/sshship',
             'alert_critical_min_severity' => 'warning',
         ])->assertOk()
             ->assertJsonPath('delivery.alert_channel_pagerduty', true)
@@ -47,7 +47,7 @@ class CriticalDeliveryAndAckTest extends TestCase
             'alert_channel_pagerduty' => true,
             'alert_pagerduty_routing_key' => 'r0utingkey1234567890',
             'alert_channel_webhook' => true,
-            'alert_outbound_webhook' => 'https://hooks.example.com/stackpilot',
+            'alert_outbound_webhook' => 'https://hooks.example.com/sshship',
             'alert_critical_min_severity' => 'critical',
         ]);
 

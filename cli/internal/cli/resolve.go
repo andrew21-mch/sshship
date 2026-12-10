@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/stackpilot/ship/internal/api"
+	"github.com/sshship/ship/internal/api"
 )
 
 func matchServer(servers []api.Server, query string) (api.Server, error) {

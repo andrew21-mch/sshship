@@ -1,6 +1,29 @@
 <?php
 
+// Read SSHSHIP_<NAME>, falling back to the legacy STACKPILOT_<NAME> so existing
+// installs keep working without editing .env.
+$env = static fn (string $name, mixed $default = null): mixed => env('SSHSHIP_'.$name) ?? env('STACKPILOT_'.$name) ?? $default;
+
+// Public host of this install (e.g. sshship.cloud), used for brand labels and
+// default contact addresses so self-hosted installs never show the hosted
+// product's domain. Override with SSHSHIP_BRAND_HOST.
+$brandHost = (static function () use ($env): string {
+    $host = trim((string) $env('BRAND_HOST', ''));
+    if ($host === '') {
+        $host = (string) (parse_url((string) env('APP_URL', ''), PHP_URL_HOST) ?: '');
+    }
+    $host = preg_replace('/^www\./i', '', $host) ?: $host;
+
+    return $host !== '' ? strtolower($host) : 'localhost';
+})();
+
 return [
+
+    /*
+    | Brand host: shown in email/receipt headers and used for default contact
+    | addresses (hello@<brand_host>).
+    */
+    'brand_host' => $brandHost,
 
     /*
     |--------------------------------------------------------------------------
@@ -16,16 +39,16 @@ return [
     |
     */
     'secrets' => [
-        'key' => env('STACKPILOT_SECRETS_KEY'),
+        'key' => $env('SECRETS_KEY'),
         /*
         | AWS KMS CMK id or ARN for envelope encryption (recommended in production).
         | When set, new secret writes use KMS-wrapped data keys (sp3:). IAM must allow
         | kms:GenerateDataKey, kms:Decrypt, kms:DescribeKey on this key.
         | Uses default AWS credential chain (env, instance role, etc.).
         */
-        'kms_key_id' => env('STACKPILOT_SECRETS_KMS_KEY_ID'),
-        'kms_region' => env('STACKPILOT_SECRETS_KMS_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
-        'kms_grant_tokens' => env('STACKPILOT_SECRETS_KMS_GRANT_TOKENS'),
+        'kms_key_id' => $env('SECRETS_KMS_KEY_ID'),
+        'kms_region' => $env('SECRETS_KMS_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
+        'kms_grant_tokens' => $env('SECRETS_KMS_GRANT_TOKENS'),
     ],
 
     /*
@@ -38,14 +61,14 @@ return [
     |
     */
     'security' => [
-        'ip_shield_enabled' => filter_var(env('STACKPILOT_IP_SHIELD', true), FILTER_VALIDATE_BOOL),
+        'ip_shield_enabled' => filter_var($env('IP_SHIELD', true), FILTER_VALIDATE_BOOL),
         /** Strikes within strike_window_seconds before a ban */
-        'strike_max' => (int) env('STACKPILOT_IP_STRIKE_MAX', 25),
-        'strike_window_seconds' => (int) env('STACKPILOT_IP_STRIKE_WINDOW', 300),
-        'ban_minutes' => (int) env('STACKPILOT_IP_BAN_MINUTES', 30),
+        'strike_max' => (int) $env('IP_STRIKE_MAX', 25),
+        'strike_window_seconds' => (int) $env('IP_STRIKE_WINDOW', 300),
+        'ban_minutes' => (int) $env('IP_BAN_MINUTES', 30),
         /** Many 404s in one minute ⇒ longer ban (path scanning) */
-        'not_found_per_minute_max' => (int) env('STACKPILOT_IP_404_PER_MINUTE', 80),
-        'not_found_ban_minutes' => (int) env('STACKPILOT_IP_404_BAN_MINUTES', 60),
+        'not_found_per_minute_max' => (int) $env('IP_404_PER_MINUTE', 80),
+        'not_found_ban_minutes' => (int) $env('IP_404_BAN_MINUTES', 60),
         /** Skip recording strikes (health, webhooks, executor → control-plane internal API) */
         'excluded_patterns' => [
             'up',
@@ -75,7 +98,7 @@ return [
     |
     */
     'load_balancer' => [
-        'acme_webroot' => env('STACKPILOT_LB_ACME_WEBROOT', '/var/www/stackpilot-acme'),
+        'acme_webroot' => $env('LB_ACME_WEBROOT', '/var/www/stackpilot-acme'),
     ],
 
     /*
@@ -84,14 +107,14 @@ return [
     |--------------------------------------------------------------------------
     |
     | notify_email: receives an email when a user opens a new ticket (optional).
-    | public_email: shown on the public Contact page (defaults to hello@sshship.cloud).
-    | Self-hosters: set STACKPILOT_SUPPORT_PUBLIC_EMAIL / STACKPILOT_SUPPORT_NOTIFY_EMAIL in .env.
+    | public_email: shown on the Contact, Privacy and Terms pages (defaults to hello@<brand_host>).
+    | Self-hosters: set SSHSHIP_SUPPORT_PUBLIC_EMAIL / SSHSHIP_SUPPORT_NOTIFY_EMAIL in .env.
     |
     */
     'support' => [
-        'public_email' => env('STACKPILOT_SUPPORT_PUBLIC_EMAIL', 'hello@sshship.cloud'),
-        'notify_email' => env('STACKPILOT_SUPPORT_NOTIFY_EMAIL')
-            ?: env('STACKPILOT_SUPPORT_PUBLIC_EMAIL', 'hello@sshship.cloud'),
+        'public_email' => $env('SUPPORT_PUBLIC_EMAIL') ?: 'hello@'.$brandHost,
+        'notify_email' => $env('SUPPORT_NOTIFY_EMAIL')
+            ?: ($env('SUPPORT_PUBLIC_EMAIL') ?: 'hello@'.$brandHost),
     ],
 
     /*
@@ -106,20 +129,20 @@ return [
     |
     */
     'metrics' => [
-        'raw_retention_hours' => (int) env('STACKPILOT_METRICS_RAW_RETENTION_HOURS', 24),
-        'prune_batch_size' => (int) env('STACKPILOT_METRICS_PRUNE_BATCH_SIZE', 5000),
+        'raw_retention_hours' => (int) $env('METRICS_RAW_RETENTION_HOURS', 24),
+        'prune_batch_size' => (int) $env('METRICS_PRUNE_BATCH_SIZE', 5000),
         /*
         | Daily per-mount snapshots (survives raw metric prune) for growth forecasts.
         | Alert when a mount is projected to fill within alert_eta_days at the fitted rate.
         */
         'disk_growth' => [
-            'lookback_days' => (int) env('STACKPILOT_DISK_GROWTH_LOOKBACK_DAYS', 14),
-            'min_samples' => (int) env('STACKPILOT_DISK_GROWTH_MIN_SAMPLES', 3),
-            'min_span_days' => (int) env('STACKPILOT_DISK_GROWTH_MIN_SPAN_DAYS', 2),
-            'alert_eta_days' => (int) env('STACKPILOT_DISK_GROWTH_ALERT_ETA_DAYS', 14),
-            'alert_min_rate_gb_per_day' => (float) env('STACKPILOT_DISK_GROWTH_ALERT_MIN_RATE', 0.1),
-            'alert_cooldown_hours' => (int) env('STACKPILOT_DISK_GROWTH_ALERT_COOLDOWN_HOURS', 24),
-            'snapshot_retention_days' => (int) env('STACKPILOT_DISK_GROWTH_RETENTION_DAYS', 400),
+            'lookback_days' => (int) $env('DISK_GROWTH_LOOKBACK_DAYS', 14),
+            'min_samples' => (int) $env('DISK_GROWTH_MIN_SAMPLES', 3),
+            'min_span_days' => (int) $env('DISK_GROWTH_MIN_SPAN_DAYS', 2),
+            'alert_eta_days' => (int) $env('DISK_GROWTH_ALERT_ETA_DAYS', 14),
+            'alert_min_rate_gb_per_day' => (float) $env('DISK_GROWTH_ALERT_MIN_RATE', 0.1),
+            'alert_cooldown_hours' => (int) $env('DISK_GROWTH_ALERT_COOLDOWN_HOURS', 24),
+            'snapshot_retention_days' => (int) $env('DISK_GROWTH_RETENTION_DAYS', 400),
         ],
     ],
 

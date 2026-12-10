@@ -216,7 +216,7 @@
             </div>
             <p class="leading-relaxed text-slate-400">
                 For privacy questions or requests, contact
-                <a href="mailto:hello@sshship.cloud" class="text-emerald-400 font-medium hover:text-emerald-300">hello@sshship.cloud</a>.
+                <a href="mailto:{{ config('sshship.support.public_email') }}" class="text-emerald-400 font-medium hover:text-emerald-300">{{ config('sshship.support.public_email') }}</a>.
             </p>
         </section>
     </article>

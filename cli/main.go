@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/stackpilot/ship/internal/cli"
+	"github.com/sshship/ship/internal/cli"
 )
 
 func main() {

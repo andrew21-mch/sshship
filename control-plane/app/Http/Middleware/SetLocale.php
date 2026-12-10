@@ -28,7 +28,7 @@ class SetLocale
     /** @return list<string> */
     public static function supported(): array
     {
-        return (array) config('stackpilot.locales', ['en', 'fr']);
+        return (array) config('sshship.locales', ['en', 'fr']);
     }
 
     public static function resolve(Request $request): string

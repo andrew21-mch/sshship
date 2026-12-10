@@ -14,14 +14,14 @@ class ObservatoryHandoffTest extends TestCase
 
     public function test_handoff_redirect_requires_auth(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
 
         $this->get('/observatory/handoff')->assertRedirect();
     }
 
     public function test_handoff_redirect_issues_code_and_api_redeems_once(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
 
         $user = User::factory()->create(['plan' => 'starter', 'email_verified_at' => now()]);
 
@@ -56,7 +56,7 @@ class ObservatoryHandoffTest extends TestCase
 
     public function test_api_open_returns_a_one_time_link_with_token_abilities(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
         $user = User::factory()->create(['plan' => 'starter', 'email_verified_at' => now()]);
         Sanctum::actingAs($user, ['read']);
 
@@ -78,7 +78,7 @@ class ObservatoryHandoffTest extends TestCase
 
     public function test_handoff_blocks_open_redirect_next(): void
     {
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
         $user = User::factory()->create(['email_verified_at' => now()]);
 
         $response = $this->actingAs($user)->get('/observatory/handoff?next=https://evil.example');

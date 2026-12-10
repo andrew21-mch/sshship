@@ -6,7 +6,7 @@
 
     $appName = (string) config('app.name', 'sshship');
     $appUrl = (string) config('app.url', url('/'));
-    $brandLabel = 'sshship.cloud';
+    $brandLabel = config('sshship.brand_host');
     $logoUrl = rtrim($appUrl, '/') . '/brand/sshship-mark.svg';
 @endphp
 <!DOCTYPE html>

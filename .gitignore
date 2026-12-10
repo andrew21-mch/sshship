@@ -42,7 +42,7 @@ control-plane/public/build/
 control-plane/public/hot
 
 # Go
-executor/stackpilot-executor
+executor/sshship-executor
 executor/sshship-executor
 executor/*.exe
 executor/*.out

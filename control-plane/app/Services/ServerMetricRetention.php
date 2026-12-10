@@ -9,14 +9,14 @@ class ServerMetricRetention
 {
     public function rawRetentionHours(): int
     {
-        $hours = (int) config('stackpilot.metrics.raw_retention_hours', 24);
+        $hours = (int) config('sshship.metrics.raw_retention_hours', 24);
 
         return max(1, min(24 * 90, $hours));
     }
 
     public function pruneBatchSize(): int
     {
-        $size = (int) config('stackpilot.metrics.prune_batch_size', 5000);
+        $size = (int) config('sshship.metrics.prune_batch_size', 5000);
 
         return max(500, min(50000, $size));
     }

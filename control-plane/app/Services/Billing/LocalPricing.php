@@ -9,7 +9,7 @@ use App\Support\Markets;
 /**
  * Turns a USD plan price into a stable local-currency charge.
  *
- * 1. A fixed price from config('stackpilot.billing.local_prices') wins (e.g. 3,000 XAF),
+ * 1. A fixed price from config('sshship.billing.local_prices') wins (e.g. 3,000 XAF),
  *    so customers see the same number every month.
  * 2. Otherwise USD × FX rate, rounded up to a "clean" step (3,000 not 2,937).
  *    FX older than fx_max_age_hours is refused rather than charging a stale amount.
@@ -24,7 +24,7 @@ class LocalPricing
         $currency = strtoupper($currency);
         $interval = (string) $price->interval;
 
-        $fixed = config("stackpilot.billing.local_prices.{$currency}.{$planCode}.{$interval}");
+        $fixed = config("sshship.billing.local_prices.{$currency}.{$planCode}.{$interval}");
         if (is_numeric($fixed) && (float) $fixed > 0) {
             return ['amount' => (float) $fixed, 'currency' => $currency, 'source' => 'fixed'];
         }
@@ -53,7 +53,7 @@ class LocalPricing
         if (! $fx || (float) $fx->rate <= 0) {
             return null;
         }
-        $maxAge = (int) config('stackpilot.billing.fx_max_age_hours', 72);
+        $maxAge = (int) config('sshship.billing.fx_max_age_hours', 72);
         if ($maxAge > 0 && (! $fx->fetched_at || $fx->fetched_at->lt(now()->subHours($maxAge)))) {
             return null;
         }

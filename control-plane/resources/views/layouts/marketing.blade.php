@@ -73,7 +73,7 @@
     @vite('resources/js/app.js')
 </head>
 <body class="h-full min-w-0 overflow-x-hidden bg-slate-950 text-slate-50 antialiased">
-@include('partials.stackpilot-toast')
+@include('partials.sshship-toast')
 @include('partials.global-loader')
 
     {{-- Marketing navbar — flat, no frost --}}

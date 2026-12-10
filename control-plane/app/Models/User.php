@@ -103,7 +103,7 @@ class User extends Authenticatable implements MustVerifyEmail, HasLocalePreferen
     {
         $l = (string) ($this->locale ?? '');
 
-        return in_array($l, (array) config('stackpilot.locales', ['en']), true) ? $l : (string) config('app.locale', 'en');
+        return in_array($l, (array) config('sshship.locales', ['en']), true) ? $l : (string) config('app.locale', 'en');
     }
 
     public function isAdmin(): bool

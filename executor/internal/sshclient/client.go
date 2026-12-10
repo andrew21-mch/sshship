@@ -41,7 +41,7 @@ func hostKeyCallback(knownHosts string) (ssh.HostKeyCallback, error) {
 	}
 	// OpenSSH known_hosts format (e.g. output of ssh-keyscan -p PORT HOST).
 	// golang.org/x/crypto/knownhosts.New reads from file paths only.
-	f, err := os.CreateTemp("", "stackpilot-known_hosts-")
+	f, err := os.CreateTemp("", "sshship-known_hosts-")
 	if err != nil {
 		return nil, fmt.Errorf("known_hosts temp file: %w", err)
 	}

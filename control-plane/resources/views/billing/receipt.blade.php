@@ -34,7 +34,7 @@
     @endif
     <div class="row" style="align-items:center; margin-bottom: 14px;">
         <div>
-            <p class="muted" style="margin:0; font-size:12px;">sshship.cloud</p>
+            <p class="muted" style="margin:0; font-size:12px;">{{ config('sshship.brand_host') }}</p>
             <h1 class="h1" style="margin-top:6px;">Payment receipt</h1>
         </div>
         <div style="text-align:right;">

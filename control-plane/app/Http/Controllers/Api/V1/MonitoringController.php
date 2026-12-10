@@ -185,12 +185,12 @@ class MonitoringController extends Controller
         $atRisk = collect($items)
             ->filter(fn ($r) => ($r['trend'] ?? '') === 'growing'
                 && $r['days_until_full'] !== null
-                && $r['days_until_full'] <= (int) config('stackpilot.metrics.disk_growth.alert_eta_days', 14))
+                && $r['days_until_full'] <= (int) config('sshship.metrics.disk_growth.alert_eta_days', 14))
             ->count();
 
         return response()->json([
-            'lookback_days' => (int) config('stackpilot.metrics.disk_growth.lookback_days', 14),
-            'alert_eta_days' => (int) config('stackpilot.metrics.disk_growth.alert_eta_days', 14),
+            'lookback_days' => (int) config('sshship.metrics.disk_growth.lookback_days', 14),
+            'alert_eta_days' => (int) config('sshship.metrics.disk_growth.alert_eta_days', 14),
             'servers_scanned' => $servers->count(),
             'at_risk' => $atRisk,
             'items' => array_values($items),

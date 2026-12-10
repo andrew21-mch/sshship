@@ -31,8 +31,8 @@ class TranzakGateway implements PaymentGateway
 
     public function isConfigured(): bool
     {
-        return (string) config('stackpilot.billing.tranzak_app_id') !== ''
-            && (string) config('stackpilot.billing.tranzak_api_key') !== '';
+        return (string) config('sshship.billing.tranzak_app_id') !== ''
+            && (string) config('sshship.billing.tranzak_api_key') !== '';
     }
 
     public function countries(): array

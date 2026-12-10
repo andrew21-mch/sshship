@@ -44,9 +44,9 @@ class BillingHelpersTest extends TestCase
     public function test_dlocal_notification_signature(): void
     {
         config([
-            'stackpilot.billing.dlocal_login' => 'login',
-            'stackpilot.billing.dlocal_trans_key' => 'trans',
-            'stackpilot.billing.dlocal_secret_key' => 'secret',
+            'sshship.billing.dlocal_login' => 'login',
+            'sshship.billing.dlocal_trans_key' => 'trans',
+            'sshship.billing.dlocal_secret_key' => 'secret',
         ]);
         $date = '2026-11-24T10:00:00.000Z';
         $body = '{"id":"D-1","status":"PAID"}';

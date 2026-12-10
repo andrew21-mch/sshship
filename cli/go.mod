@@ -1,4 +1,4 @@
-module github.com/stackpilot/ship
+module github.com/sshship/ship
 
 go 1.24.0
 

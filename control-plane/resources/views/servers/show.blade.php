@@ -62,7 +62,7 @@
 
 @section('content')
 @php
-    $obsUrl = rtrim((string) config('stackpilot.observatory_url'), '/');
+    $obsUrl = rtrim((string) config('sshship.observatory_url'), '/');
     $obsConfigured = $obsUrl !== '';
     $obsServerBase = '/servers/'.$server->public_id;
 @endphp
@@ -287,7 +287,7 @@
             <h2 class="text-sm font-semibold text-slate-200">Disk growth forecast</h2>
             <p class="text-[11px] text-slate-500 mt-0.5">
                 Daily mount snapshots with linear growth fit. Alerts when a volume may fill within
-                {{ (int) config('stackpilot.metrics.disk_growth.alert_eta_days', 14) }} days.
+                {{ (int) config('sshship.metrics.disk_growth.alert_eta_days', 14) }} days.
             </p>
         </div>
         <div class="overflow-x-auto">

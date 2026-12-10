@@ -49,14 +49,14 @@ class PawaPayGateway implements PaymentGateway
 
     public function isConfigured(): bool
     {
-        return (string) config('stackpilot.billing.pawapay_api_token') !== '';
+        return (string) config('sshship.billing.pawapay_api_token') !== '';
     }
 
     public function countries(): array
     {
-        $list = (array) config('stackpilot.billing.pawapay_countries', []);
+        $list = (array) config('sshship.billing.pawapay_countries', []);
 
-        return $list !== [] ? array_map('strtoupper', $list) : (array) config('stackpilot.billing.pawapay_default_countries', []);
+        return $list !== [] ? array_map('strtoupper', $list) : (array) config('sshship.billing.pawapay_default_countries', []);
     }
 
     public function currencyFor(string $country): string
@@ -66,8 +66,8 @@ class PawaPayGateway implements PaymentGateway
 
     private function http(): PendingRequest
     {
-        return Http::baseUrl(rtrim((string) config('stackpilot.billing.pawapay_base_url'), '/'))
-            ->withToken((string) config('stackpilot.billing.pawapay_api_token'))
+        return Http::baseUrl(rtrim((string) config('sshship.billing.pawapay_base_url'), '/'))
+            ->withToken((string) config('sshship.billing.pawapay_api_token'))
             ->acceptJson()
             ->asJson()
             ->timeout(20);

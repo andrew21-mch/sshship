@@ -87,7 +87,7 @@ class ServerGroupTest extends TestCase
     public function test_monitoring_filters_by_group(): void
     {
         // Group filtering for metrics now lives in Observatory; Blade monitoring redirects.
-        config(['stackpilot.observatory_url' => 'https://observatory.example.test']);
+        config(['sshship.observatory_url' => 'https://observatory.example.test']);
 
         $user = User::factory()->create(['plan' => 'starter']);
         $group = ServerGroup::query()->create([

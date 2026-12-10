@@ -27,7 +27,7 @@ class TeamSsoWebController extends Controller
     {
         $this->authorizeTeamOwnerOrAdmin($request, $team);
 
-        $obs = rtrim((string) config('stackpilot.observatory_url'), '/');
+        $obs = rtrim((string) config('sshship.observatory_url'), '/');
         if ($obs !== '') {
             return redirect()->away($obs.'/settings/sso?team='.$team->id);
         }

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stackpilot/ship/internal/api"
-	"github.com/stackpilot/ship/internal/config"
+	"github.com/sshship/ship/internal/api"
+	"github.com/sshship/ship/internal/config"
 )
 
 func cmdLogin(ctx context.Context, hostFlag, tokenFlag string, stdin io.Reader, stdout, stderr io.Writer) int {

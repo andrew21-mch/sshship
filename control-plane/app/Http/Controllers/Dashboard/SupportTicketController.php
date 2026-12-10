@@ -140,7 +140,7 @@ class SupportTicketController extends Controller
 
     private function notifySupportTeamNewTicket(SupportTicket $ticket, string $userEmail, int $attachmentCount): void
     {
-        $to = config('stackpilot.support.notify_email');
+        $to = config('sshship.support.notify_email');
         if (! is_string($to) || $to === '' || ! filter_var($to, FILTER_VALIDATE_EMAIL)) {
             return;
         }

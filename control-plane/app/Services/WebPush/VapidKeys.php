@@ -59,7 +59,7 @@ final class VapidKeys
 
         $url = rtrim((string) config('app.url', ''), '/');
 
-        return str_starts_with($url, 'https://') ? $url : 'mailto:alerts@sshship.cloud';
+        return str_starts_with($url, 'https://') ? $url : 'mailto:alerts@'.config('sshship.brand_host', 'localhost');
     }
 
     /**

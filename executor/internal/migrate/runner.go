@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stackpilot/executor/internal/sshclient"
+	"github.com/sshship/executor/internal/sshclient"
 	"golang.org/x/crypto/ssh"
 )
 

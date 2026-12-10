@@ -49,9 +49,9 @@ class DLocalGateway implements PaymentGateway
 
     public function countries(): array
     {
-        $list = (array) config('stackpilot.billing.dlocal_countries', []);
+        $list = (array) config('sshship.billing.dlocal_countries', []);
 
-        return $list !== [] ? array_map('strtoupper', $list) : (array) config('stackpilot.billing.dlocal_default_countries', []);
+        return $list !== [] ? array_map('strtoupper', $list) : (array) config('sshship.billing.dlocal_default_countries', []);
     }
 
     public function currencyFor(string $country): string
@@ -166,7 +166,7 @@ class DLocalGateway implements PaymentGateway
             $headers['X-Idempotency-Key'] = substr($idempotencyKey, 0, 42);
         }
 
-        $req = Http::baseUrl(rtrim((string) config('stackpilot.billing.dlocal_base_url'), '/'))
+        $req = Http::baseUrl(rtrim((string) config('sshship.billing.dlocal_base_url'), '/'))
             ->withHeaders($headers)
             ->acceptJson()
             ->timeout(25);
@@ -184,16 +184,16 @@ class DLocalGateway implements PaymentGateway
 
     private function login(): string
     {
-        return (string) config('stackpilot.billing.dlocal_login', '');
+        return (string) config('sshship.billing.dlocal_login', '');
     }
 
     private function transKey(): string
     {
-        return (string) config('stackpilot.billing.dlocal_trans_key', '');
+        return (string) config('sshship.billing.dlocal_trans_key', '');
     }
 
     private function secret(): string
     {
-        return (string) config('stackpilot.billing.dlocal_secret_key', '');
+        return (string) config('sshship.billing.dlocal_secret_key', '');
     }
 }
