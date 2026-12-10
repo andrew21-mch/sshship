@@ -1,6 +1,25 @@
 <?php
 
+// Public host of this install (e.g. sshship.cloud), used for brand labels and
+// default contact addresses so self-hosted installs never show the hosted
+// product's domain. Override with STACKPILOT_BRAND_HOST.
+$brandHost = (static function (): string {
+    $host = trim((string) env('STACKPILOT_BRAND_HOST', ''));
+    if ($host === '') {
+        $host = (string) (parse_url((string) env('APP_URL', ''), PHP_URL_HOST) ?: '');
+    }
+    $host = preg_replace('/^www\./i', '', $host) ?: $host;
+
+    return $host !== '' ? strtolower($host) : 'localhost';
+})();
+
 return [
+
+    /*
+    | Brand host: shown in email/receipt headers and used for default contact
+    | addresses (hello@<brand_host>).
+    */
+    'brand_host' => $brandHost,
 
     /*
     |--------------------------------------------------------------------------
@@ -84,14 +103,14 @@ return [
     |--------------------------------------------------------------------------
     |
     | notify_email: receives an email when a user opens a new ticket (optional).
-    | public_email: shown on the public Contact page (defaults to hello@sshship.cloud).
+    | public_email: shown on the Contact, Privacy and Terms pages (defaults to hello@<brand_host>).
     | Self-hosters: set STACKPILOT_SUPPORT_PUBLIC_EMAIL / STACKPILOT_SUPPORT_NOTIFY_EMAIL in .env.
     |
     */
     'support' => [
-        'public_email' => env('STACKPILOT_SUPPORT_PUBLIC_EMAIL', 'hello@sshship.cloud'),
+        'public_email' => env('STACKPILOT_SUPPORT_PUBLIC_EMAIL') ?: 'hello@'.$brandHost,
         'notify_email' => env('STACKPILOT_SUPPORT_NOTIFY_EMAIL')
-            ?: env('STACKPILOT_SUPPORT_PUBLIC_EMAIL', 'hello@sshship.cloud'),
+            ?: (env('STACKPILOT_SUPPORT_PUBLIC_EMAIL') ?: 'hello@'.$brandHost),
     ],
 
     /*
