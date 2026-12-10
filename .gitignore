@@ -20,12 +20,18 @@ pnpm-debug.log*
 
 # Laravel / PHP
 control-plane/vendor/
-control-plane/bootstrap/cache/
+# Runtime folders: contents ignored, folders kept (Laravel needs them to exist)
+control-plane/bootstrap/cache/*
+!control-plane/bootstrap/cache/.gitignore
 control-plane/storage/*.key
-control-plane/storage/framework/cache/
-control-plane/storage/framework/sessions/
-control-plane/storage/framework/views/
-control-plane/storage/logs/
+control-plane/storage/framework/cache/*
+!control-plane/storage/framework/cache/.gitignore
+control-plane/storage/framework/sessions/*
+!control-plane/storage/framework/sessions/.gitignore
+control-plane/storage/framework/views/*
+!control-plane/storage/framework/views/.gitignore
+control-plane/storage/logs/*
+!control-plane/storage/logs/.gitignore
 control-plane/public/storage
 
 # SQLite (local dev)
