@@ -52,12 +52,27 @@ class Server extends Model
         });
 
         static::retrieved(function (self $server): void {
-            if ($server->hasPublicId()) {
+            // Only backfill when the column was actually selected and is empty.
+            // Partial selects (e.g. select('id')) don't load public_id at all;
+            // treating that as "missing" used to mint and persist a new ULID,
+            // rotating the server's public URL and 404ing every old link.
+            if (! array_key_exists('public_id', $server->getAttributes()) || $server->hasPublicId()) {
                 return;
             }
 
             $server->ensurePublicId();
-            $server->saveQuietly();
+
+            // Guard on whereNull so a stale model can never overwrite an existing id.
+            $updated = static::query()
+                ->whereKey($server->getKey())
+                ->where(fn ($q) => $q->whereNull('public_id')->orWhere('public_id', ''))
+                ->update(['public_id' => $server->public_id]);
+
+            if ($updated === 0) {
+                $server->public_id = static::query()->whereKey($server->getKey())->value('public_id');
+            }
+
+            $server->syncOriginalAttribute('public_id');
         });
     }
 
