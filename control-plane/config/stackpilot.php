@@ -2,9 +2,9 @@
 
 // Public host of this install (e.g. sshship.cloud), used for brand labels and
 // default contact addresses so self-hosted installs never show the hosted
-// product's domain. Override with STACKPILOT_BRAND_HOST.
+// product's domain. Override with SSHSHIP_BRAND_HOST.
 $brandHost = (static function (): string {
-    $host = trim((string) env('STACKPILOT_BRAND_HOST', ''));
+    $host = trim((string) env('SSHSHIP_BRAND_HOST', ''));
     if ($host === '') {
         $host = (string) (parse_url((string) env('APP_URL', ''), PHP_URL_HOST) ?: '');
     }
