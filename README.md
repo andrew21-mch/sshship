@@ -1,334 +1,271 @@
+<div align="center">
+
 # sshship
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+**Deploy and monitor apps on your own servers, over SSH.**
 
-Open-source deployment and server monitoring platform: Laravel **control plane** + Go **executor**. Customers connect their own VPS over SSH; workloads stay on their servers.
+Bring any Linux VPS. sshship deploys from Git, a `.zip` or Docker Compose, then watches CPU, memory, disk, uptime and logs, and alerts you when something breaks. Your workloads stay on your servers.
 
-- **Hosted product:** [sshship.cloud](https://sshship.cloud)
-- **License:** [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later)
-- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) · **Security:** [SECURITY.md](SECURITY.md)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](control-plane/composer.json)
+[![Laravel 12](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)](control-plane/composer.json)
+[![Go 1.24](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)](executor/go.mod)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-This repository implements a **strictly separated** architecture for the hosted sshship.cloud product and for self-hosted installs.
+[Hosted version](https://sshship.cloud) · [Quick start](#quick-start) · [Self-hosting](#self-hosting) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
-## One-VPS production install (Postgres + Redis)
+</div>
 
-This is an **engineering-grade** repo, but you *can* run the whole stack on a single VPS for early production.
+---
 
-### Requirements
+## Contents
 
-- Ubuntu/Debian VPS
-- A domain pointed at the VPS (recommended)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Repository layout](#repository-layout)
+- [Quick start](#quick-start)
+- [Running tests](#running-tests)
+- [Configuration](#configuration)
+- [Self-hosting](#self-hosting)
+- [The `ship` CLI](#the-ship-cli)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
-### Install
+## Features
 
-1) SSH into the VPS, as root (or a sudo user).
+- 🚀 **Deploys:** Git (push-to-deploy via GitHub/GitLab webhooks), `.zip` upload or Docker Compose; zero-downtime symlink releases, rollbacks and pull request preview environments
+- 📈 **Monitoring:** CPU, memory, disk and disk-growth forecasts, uptime checks, systemd service watches and log-pattern alerts
+- 🔔 **Alerts:** email, Slack, Telegram, SMS, WhatsApp, push, PagerDuty, Opsgenie and webhooks, with on-call routing
+- 🖥️ **Server tools:** web SSH terminal, file browser, cron jobs, database backups, env vars, one-click HTTPS with Let's Encrypt
+- 👥 **Teams:** workspaces, roles, invitations, SSO, 2FA, audit log
+- ⌨️ **CLI and API:** the `ship` command and a REST API for scripting and CI
 
-2) Clone the repo to `/var/www/sshship`:
+## How it works
+
+```mermaid
+flowchart LR
+  user([You / ship CLI]) --> cp
+
+  subgraph cp [Control plane · Laravel]
+    api[Dashboard + REST API] --> queue[(Queue)]
+  end
+
+  queue -->|HTTP + shared secret| ex
+
+  subgraph ex [Executor · Go]
+    ssh[SSH sessions]
+  end
+
+  ssh -->|git clone · unzip · docker compose| vps[(Your servers)]
+  obs[Observatory · React] -->|metrics API| api
+```
+
+| Component | Stack | Role |
+| --- | --- | --- |
+| **Control plane** | Laravel 12, PHP 8.2+ | Dashboard, API, auth, billing, encrypted secrets, queues |
+| **Executor** | Go | Holds SSH sessions to your servers and runs deploys, metrics and terminal sessions |
+| **Observatory** | React + Vite | Standalone metrics and monitoring UI |
+| **`ship` CLI** | Go | Terminal client for the API |
+
+The control plane never SSHes into servers itself: it sends jobs to the executor over HTTP, and the executor does the work. Details in [docs/architecture.md](docs/architecture.md).
+
+## Repository layout
+
+```text
+.
+├── control-plane/   Laravel app: dashboard, API, billing, queues
+├── executor/        Go service: SSH, deploy pipeline, metrics, web terminal
+├── cli/             `ship` command-line client (Go)
+├── observatory/     React metrics UI
+├── deploy/          One-VPS installer, update script, systemd, nginx, Docker helpers
+├── openclaw/        Optional webhook receiver for deployment events
+└── docs/            Architecture and reference docs
+```
+
+## Quick start
+
+Run the whole stack locally in about five minutes.
+
+### Prerequisites
+
+| Tool | Version |
+| --- | --- |
+| PHP | 8.2+ (with `sqlite`, `sodium`, `curl`, `mbstring` extensions) |
+| Composer | 2.x |
+| Node.js | 20+ |
+| Go | 1.24+ |
+
+SQLite is the default database, so you don't need Postgres or Redis to get started.
+
+### 1. Clone
 
 ```bash
-sudo mkdir -p /var/www/sshship
-sudo chown -R "$USER":"$USER" /var/www/sshship
+git clone https://github.com/andrew21-mch/sshship.git
+cd sshship
+```
+
+### 2. Start the control plane
+
+```bash
+cd control-plane
+composer setup     # install deps, create .env, generate APP_KEY, migrate, build assets
+composer dev       # web server + queue worker + log tail + Vite, all in one terminal
+```
+
+Open **http://localhost:8000**.
+
+### 3. Start the executor
+
+Pick any random string as the shared secret and put the same value in both places:
+
+```bash
+# control-plane/.env
+EXECUTOR_URL=http://127.0.0.1:9090
+EXECUTOR_SHARED_SECRET=change-me-to-something-random
+```
+
+```bash
+# in a second terminal
+cd executor
+EXECUTOR_SHARED_SECRET=change-me-to-something-random \
+EXECUTOR_ADDR=127.0.0.1:9090 \
+go run ./cmd/executor
+```
+
+### 4. Create an admin account
+
+```bash
+cd control-plane
+php artisan sshship:admin you@example.com --password='a-strong-password'
+```
+
+Sign in, add a server with an SSH key, create a project and deploy. The admin-only **Platform health** page at `/admin/system` checks the database, queue, executor and mail.
+
+### Optional: Observatory
+
+```bash
+cd observatory
+npm install
+npm run dev        # http://localhost:5173, proxies /api to http://127.0.0.1:8000
+```
+
+> [!TIP]
+> Emails go to the log by default (`MAIL_MAILER=log`). Run `php artisan pail` or check `storage/logs/laravel.log` to find verification links.
+
+## Running tests
+
+| Component | Command |
+| --- | --- |
+| Control plane | `cd control-plane && composer test` |
+| Control plane code style | `cd control-plane && ./vendor/bin/pint` |
+| Executor | `cd executor && go test ./...` |
+| CLI | `cd cli && go test ./...` |
+| Observatory | `cd observatory && npm run lint && npm run build` |
+
+Control plane tests run on in-memory SQLite and need no services. Please run the tests for the parts you touched before opening a pull request.
+
+## Configuration
+
+Everything is configured through `control-plane/.env`; [`.env.example`](control-plane/.env.example) documents every option. The ones you'll reach for first:
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_URL` | Public URL; also sets the brand host shown in emails and the default contact address |
+| `EXECUTOR_URL`, `EXECUTOR_SHARED_SECRET` | Where the executor runs and the secret both sides share |
+| `SSHSHIP_SECRETS_KEY` | Dedicated key for encrypting stored secrets (`php artisan sshship:generate-secrets-key`) |
+| `SSHSHIP_SECRETS_KMS_KEY_ID` | Use AWS KMS envelope encryption instead |
+| `SSHSHIP_SUPPORT_PUBLIC_EMAIL` | Contact address shown on public pages (defaults to `hello@<your domain>`) |
+| `SSHSHIP_HIDDEN_FEATURES` | Comma-separated features to hide from the UI |
+| `GITHUB_CLIENT_ID`, `GOOGLE_CLIENT_ID`, … | OAuth sign-in |
+| `STRIPE_*` | Billing (optional) |
+
+> [!NOTE]
+> Older installs may use `STACKPILOT_*` names. They're still read as a fallback for every `SSHSHIP_*` setting, so existing `.env` files keep working.
+
+## Self-hosting
+
+The installer sets up everything on one Ubuntu/Debian VPS: Nginx, PHP-FPM, Postgres, Redis, the executor and systemd services.
+
+### First install
+
+```bash
 git clone https://github.com/andrew21-mch/sshship.git /var/www/sshship
-```
-
-3) Run the installer (**first time only** — pass domain + DB password):
-
-```bash
 cd /var/www/sshship
-sudo bash deploy/install-one-vps.sh --domain sshship.cloud --db-password 'your-strong-db-password'
+sudo bash deploy/install-one-vps.sh --domain your-domain.com --db-password 'a-strong-db-password'
 ```
 
-The script provisions:
+This provisions Nginx + PHP-FPM, Postgres and Redis, builds the app and the executor (listening on `127.0.0.1:9090`), installs the `sshship-queue`, `sshship-scheduler` and `sshship-executor` services, and saves settings to `/etc/sshship/deploy.conf`. Add `--with-observatory` to also build Observatory.
 
-- Nginx + PHP-FPM
-- Postgres (DB/user/password autogenerated)
-- Redis
-- Builds Laravel + frontend assets
-- Builds the Go executor and runs it on `127.0.0.1:9090`
-- Installs systemd services: `sshship-executor`, `sshship-queue`, `sshship-scheduler`
-- Saves settings to `/etc/sshship/deploy.conf` for later redeploys
-
-### Update an existing install (normal deploys)
-
-Two directories (this is the intended production layout):
-
-- **repo dir** — git checkout (script pulls once here, then rsyncs)  
-- **app dir** — live runtime, usually `/var/www/sshship` (not a git pull target)
-
-```bash
-cd /path/to/your-git-checkout
-sudo bash deploy/update-production.sh --repo-dir "$PWD" --app-dir /var/www/sshship
-# already pulled? add --no-pull
-```
-
-That pulls `REPO_DIR` once (unless `--no-pull`), rsyncs into the app dir (keeps `.env` + `storage`), rebuilds Laravel + executor, publishes the `ship` CLI downloads under `/cli/`, migrates, and restarts services. It does **not** ask for a domain and does **not** wipe the database.
-
-Same two-dir flow with the full installer (heavier; also refreshes nginx/Docker services — pull the checkout yourself first):
-
-```bash
-cd /path/to/your-git-checkout
-git pull origin main
-sudo bash deploy/install-one-vps.sh --repo-dir "$PWD" --app-dir /var/www/sshship
-```
-
-Domain is loaded from `/etc/sshship/deploy.conf` on redeploy — only required on first install.
-### After install
-
-- **Create an admin user**:
+Then create your admin account:
 
 ```bash
 cd /var/www/sshship/control-plane
-php artisan sshship:admin you@example.com --password='your-password' --name='Your Name'
+php artisan sshship:admin you@example.com --password='a-strong-password'
 ```
 
-- **OAuth**: set the Google/GitHub env vars in `control-plane/.env` (see `.env.example`).
-- **Executor security**: executor is loopback-only by default. If you move it off-host, you must firewall it and set `EXECUTOR_ALLOWED_SOURCE_CIDRS`.
+### Updating
 
-- **Control plane** (`control-plane/`): Laravel 12 — auth, CRUD, encrypted secrets, queue jobs, billing, calls the executor over HTTP with a shared secret.
-- **Execution engine** (`executor/`): Go service — SSH to customer VPS, unified **Source → Prepare → Execute** pipeline, structured JSON logs, retries, concurrency limits.
-
-Customers use sshship.cloud as a **hosted web app** and the **`ship` command**. They connect **their** servers over SSH. This repo is the source for that product, for self-hosting, and for contributors.
-
-## Command line (`ship`)
-
-`ship` is the terminal client. It talks to the control plane API with a token from **Settings → API tokens** (Starter and above on the hosted product).
-
-Install the hosted build:
+Production uses two directories: a **git checkout** that you pull into, and the **live app** at `/var/www/sshship`, which is updated by rsync and keeps its `.env` and `storage/`.
 
 ```bash
-curl -fsSL https://sshship.cloud/install.sh | sh
-ship login
-ship commands
+cd /path/to/your/git-checkout
+sudo bash deploy/update-production.sh
 ```
 
-Windows (PowerShell):
+The script pulls, syncs, installs dependencies, migrates, rebuilds caches, publishes the CLI downloads and restarts services. It never asks for the domain again and never wipes the database. Pass `--no-pull` if you've already pulled.
 
-```powershell
-irm https://sshship.cloud/install.ps1 | iex
+More in [deploy/README.md](deploy/README.md) and [observatory/README.md](observatory/README.md#production).
+
+> [!IMPORTANT]
+> Keep the executor on loopback or a private network. If you move it to another host, firewall it and set `EXECUTOR_ALLOWED_SOURCE_CIDRS`. See [Security model](docs/architecture.md#security-model).
+
+## The `ship` CLI
+
+```bash
+curl -fsSL https://sshship.cloud/install.sh | sh     # macOS / Linux
+irm https://sshship.cloud/install.ps1 | iex          # Windows PowerShell
+
+ship login                       # hosted
+ship login --host https://your-domain.com   # self-hosted
 ```
 
 | Command | What it does |
 | --- | --- |
-| `ship login` / `ship logout` / `ship whoami` | Save a token, forget it, or show the account |
-| `ship commands` | List every command |
-| `ship docs` | Print the docs address |
-| `ship servers` / `ship servers add` / `ship servers test NAME` | List, add, or test a VPS |
-| `ship status` | CPU, memory, and disk |
-| `ship alerts` / `ship alerts ack` | Recent alerts, or mark them read |
-| `ship projects` / `ship projects add` | List projects, or create a git project |
-| `ship deploy [PROJECT]` / `ship logs [PROJECT]` | Start a deploy and follow the log, or print a log |
-| `ship observatory [SERVER]` | Open Observatory in the browser, already signed in |
-| `ship update` | Replace this binary with the latest published build |
-| `ship version` | Print the CLI version |
+| `ship login` · `logout` · `whoami` | Save a token, forget it, or show the account |
+| `ship servers` · `servers add` · `servers test NAME` | List, add or test a server |
+| `ship status` | CPU, memory and disk |
+| `ship alerts` · `alerts ack` | Recent alerts, or mark them read |
+| `ship projects` · `projects add` | List projects, or create a Git project |
+| `ship deploy [PROJECT]` | Start a deploy and follow the log |
+| `ship logs [PROJECT]` | Print a deploy log |
+| `ship observatory [SERVER]` | Open Observatory, already signed in |
+| `ship update` · `version` · `commands` · `docs` | Self-update, version, list commands, docs link |
 
-`ship` with no arguments prints the same list. `SSHSHIP_HOST` and `SSHSHIP_TOKEN` override the saved login, which is what CI should use.
+In CI, set `SSHSHIP_HOST` and `SSHSHIP_TOKEN` instead of running `ship login`. Self-hosted installs serve the installer at `https://<your-domain>/install.sh`.
 
-Self-hosted installs serve the same installer at `https://<your-domain>/install.sh` after `deploy/update-production.sh` runs `cli/release.sh`. Point the client at that control plane with `ship login --host https://<your-domain>`.
+**Build from source:** `cd cli && go build -o ship .`
 
-Build from source:
-
-```bash
-cd cli
-go build -o ship .
-```
-
-**Releasing a CLI build:** set `cli/VERSION` (for example `0.2.0`), commit, and deploy. The deploy writes `https://<domain>/cli/latest.txt` and the archives `ship update` downloads. A git tag `ship-v0.2.0` on that same commit marks the release. Pushing the tag also runs [`.github/workflows/ship.yml`](.github/workflows/ship.yml), which attaches the same archives to a GitHub release.
-
-## High-level architecture
-
-```mermaid
-flowchart LR
-  subgraph cp [Control plane Laravel]
-    API[REST API]
-    Q[Redis queue]
-    J[ExecuteDeploymentJob]
-    API --> Q --> J
-  end
-  subgraph ex [Executor Go]
-    H[HTTP :9090]
-    S[SSH sessions]
-    H --> S
-  end
-  J -->|Bearer shared secret| H
-  H -->|git clone or unzip| VPS[VPS target]
-```
-
-1. User registers, verifies their email, then logs in to obtain a Sanctum personal access token.
-2. User defines **servers** (SSH private key only) and **projects** (Git, `.zip` upload, or **Docker Compose**).
-3. Deploy triggers enqueue `ExecuteDeploymentJob`, which builds a **validated payload** (`App\DataTransferObjects\DeployPayload`) and `POST`s to the executor.
-4. Executor connects with the server key, prepares source (Git via deploy key written remotely, or `.zip` via signed `file_url`), runs **build commands sequentially**, then (for Docker projects) ensures Docker/Compose when possible and runs `docker compose up --build -d`, returns logs.
-5. Laravel persists deployment status and log text.
-
-**Implemented in the control plane (high level):** workspaces/teams, Stripe billing (Cashier), plan-gated features (metrics, web SSH, file browser, cron, DB backups, environments, audit log + Business CSV export, API tokens, GitHub/GitLab webhooks), deployment rollback to a previous Git SHA, zero-downtime symlink deploys (non-Docker), team invitations by email, dashboard onboarding checklist, **admin-only platform health** page (`/admin/system`) for DB/Redis/executor/mail/Stripe checks.
-
-**Not implemented / future:** true blue/green with traffic switching, building container images on the control plane (images build on the VPS via Compose), Prometheus scraping, automatic VPS provisioning (customers bring their own servers).
-
-## Database schema (minimal)
-
-| Table | Purpose |
-| --- | --- |
-| `users` | Accounts |
-| `personal_access_tokens` | Sanctum API tokens |
-| `servers` | VPS connection: `host`, `port`, `ssh_user`, `ssh_private_key` (**encrypted**), optional `ssh_known_hosts` (host key pinning) |
-| `projects` | `deployment_type` (`git` \| `upload` \| `docker`), `repo_url`, `branch`, `upload_path`, `deploy_path`, `build_commands` (JSON), `git_deploy_key` (**encrypted**), `webhook_secret` (**encrypted**, Git projects only) |
-| `deployments` | `status`, `executor_job_id`, `log`, `error_message`, timestamps |
-
-## API surface (control plane)
-
-Base URL: `/api/v1`. Authenticated routes use `Authorization: Bearer <sanctum-token>`.
-
-| Method | Path | Description |
-| --- | --- | --- |
-| POST | `/register` | Create unverified account; verify email before API access (HTTP 202) |
-| POST | `/login` | Issue an API token for a verified account |
-| GET | `/me` | Current user + plan features |
-| POST | `/logout` | Revoke current token |
-| GET | `/monitoring/overview` | All servers + latest metrics (Starter+ `metrics`) |
-| GET | `/servers/{id}/metrics?range=1h\|6h\|24h\|7d\|30d` | Time series for charts |
-| CRUD | `/servers` | VPS management |
-| POST | `/servers/{id}/test-ssh` | SSH handshake via executor |
-| CRUD | `/projects` | Project config |
-| POST | `/projects/{id}/artifact` | `.zip` upload (validated: `mimes:zip`, max size from `UPLOAD_MAX_KB`) |
-| POST | `/projects/{id}/deployments` | Queue deployment |
-| GET | `/projects/{id}/deployments`, `/projects/{id}/deployments/{deployment}` | History + logs |
-| POST | `/webhooks/github/{project}` | GitHub `push` hook (HMAC SHA-256) |
-
-Signed artifact download for the executor: `GET /internal/artifacts/{project}` (Laravel **signed URL**, short TTL), generated when dispatching upload deploys.
-
-### Observatory (standalone metrics UI)
-
-The [`observatory/`](observatory/) package is a separate **React + Vite** app (not embedded in Laravel) for Grafana-style server metrics **and monitoring configuration** (alert rules, systemd watches, log-pattern alerts, setup wizard). It uses the monitoring API above with Sanctum bearer tokens. From a logged-in CLI, `ship observatory` opens it. When `OBSERVATORY_URL` is set, the dashboard server page deep-links into Observatory for monitoring config. See [observatory/README.md](observatory/README.md).
-
-#### Observatory production
-
-Opt-in on one-VPS installs (`--with-observatory`). Builds publish to `/var/www/sshship/observatory/dist`; serve `observatory.sshship.cloud` (or your `--domain` subdomain) via [`deploy/nginx/observatory.conf.example`](deploy/nginx/observatory.conf.example). Set `CORS_ALLOWED_ORIGINS` + `OBSERVATORY_URL` (e.g. `https://observatory.sshship.cloud`) on the control plane. Self-hosted: pass your own `--domain`. Details: [observatory/README.md § Production](observatory/README.md#production) and [deploy/README.md § Observatory](deploy/README.md#observatory-optional).
-
-## Laravel ↔ executor contract
-
-Shared authentication: `Authorization: Bearer <EXECUTOR_SHARED_SECRET>` (or `X-Executor-Secret`).
-
-**Git deploy body (subset):**
-
-Optional field `ssh_known_hosts`: OpenSSH `known_hosts` text (e.g. output of `ssh-keyscan -p PORT HOST`). When present, the executor verifies the server host key; omit for backward-compatible behavior.
-
-```json
-{
-  "deployment_id": "1",
-  "host": "203.0.113.10",
-  "port": 22,
-  "ssh_user": "deploy",
-  "ssh_private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
-  "type": "git",
-  "repo": "git@github.com:org/app.git",
-  "branch": "main",
-  "git_deploy_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
-  "deploy_path": "/var/www/app",
-  "commands": ["composer install --no-dev -o"],
-  "wait": true
-}
-```
-
-**Upload deploy body (subset):**
-
-```json
-{
-  "deployment_id": "2",
-  "type": "upload",
-  "file_url": "https://control.example.com/internal/artifacts/1?expires=...&signature=...",
-  "deploy_path": "/var/www/app",
-  "commands": ["npm ci"],
-  "ssh_user": "deploy",
-  "ssh_private_key": "...",
-  "host": "203.0.113.10",
-  "port": 22,
-  "wait": true
-}
-```
-
-**Executor responses:**
-
-- `POST /deploy` → `{ "job_id", "status": "success"|"failed", "logs", "error" }`
-- `GET /status/{id}` → last known status (in-memory on executor; use deployment record in Laravel as source of truth for audits)
-- `GET /logs/{id}` → plain text logs
-- `POST /ssh-test` → `{ "ok": true }` or `{ "ok": false, "message": "..." }`
-- `GET /health` → `200 ok` (no auth; bind to loopback / private network only)
-
-## Security notes
-
-- **SSH passwords are not supported** — keys only.
-- **At rest:** Laravel `encrypted` casts for SSH keys, Git deploy keys, webhook secrets.
-- **Executor network:** bind to `127.0.0.1:9090` or a private interface; firewall from the public internet. The Go process logs a warning at startup if `EXECUTOR_ADDR` binds all interfaces (`:9090`, `0.0.0.0:9090`, etc.).
-- **Laravel-only API (optional):** set `EXECUTOR_ALLOWED_SOURCE_CIDRS` to a comma-separated list of CIDRs (or single IPs) for the control plane’s outbound address(es), e.g. `127.0.0.1/32` when Laravel and the executor share a host, or `10.0.2.5/32` for a private app server. The executor then returns **403** for `/deploy`, `/exec`, `/ssh-test`, `/status`, and `/logs` from any other client IP. **`GET /health` and `GET /ws/terminal` are not filtered** — the terminal WebSocket is opened from the user’s browser, so its source IP is not Laravel’s; rely on the one-time token + loopback/private bind for that path.
-- **POST /exec:** arbitrary remote shell via JSON `script`. Set `EXECUTOR_EXEC_ENABLED=false` on the executor and `EXECUTOR_EXEC_ENABLED=false` in Laravel to disable it (returns 403 / short-circuits). Deployments still use `POST /deploy`. Disabling exec turns off metrics collection, file browser, and other features that run commands over SSH through this endpoint.
-- **Commands:** transported as JSON string array; executor enforces max length and rejects null bytes. Owners choose arbitrary shell commands on their VPS (trusted-tenant model); avoid piping untrusted input into this field from other services.
-- **Host keys:** optional per-server `ssh_known_hosts` (OpenSSH format, e.g. `ssh-keyscan` output). When set, the executor verifies the remote host key on every SSH connection; when empty, it still accepts any host key (backward compatible).
-
-## Local development (contributors)
-
-### Control plane
-
-```bash
-cd control-plane
-cp .env.example .env   # set APP_KEY, DB, REDIS, EXECUTOR_*, MAIL_*
-php artisan migrate
-php artisan serve
-php artisan queue:work redis
-```
-
-Set `EXECUTOR_URL` and `EXECUTOR_SHARED_SECRET` to match the Go process. Staff accounts can open **Platform health** under the admin area (`/admin/system`) to verify database, Redis, executor `/health`, mail driver, and Stripe. Use a real mail transport (not `log`) when testing team invitation emails locally.
-
-### Executor
-
-```bash
-cd executor
-export EXECUTOR_SHARED_SECRET=same-as-laravel
-export EXECUTOR_ADDR=127.0.0.1:9090
-go run ./cmd/executor
-```
-
-Use `EXECUTOR_ADDR=:9090` only when you intend to listen on every interface (e.g. executor on a separate host); pair with firewall or mTLS.
-
-Build: `go build -o sshship-executor ./cmd/executor`
-
-## Operational expectations
-
-- Queue workers must run for async deploys (`QUEUE_CONNECTION=redis` recommended).
-- Upload deploys require the VPS to reach the **signed** `file_url` (the control plane URL must be routable from the target server).
-- Git deploys require `git`, `curl`, and `unzip` on the VPS image as used by the scripts.
-
-## Engineering layout (Laravel)
-
-- `app/Services/*` — orchestration (no fat controllers).
-- `app/DataTransferObjects/DeployPayload.php` — executor payload shape.
-- `app/Jobs/ExecuteDeploymentJob.php` — queue worker → executor HTTP call.
-- `config/executor.php` — URL, secret, timeouts, upload limits.
-
-## Engineering layout (Go)
-
-- `cmd/executor/main.go` — HTTP server, auth, job store, `/health`.
-- `internal/deploy` — payload validation + pipeline.
-- `internal/sshclient` — SSH dial with retries, `bash -se` script execution.
-- `internal/config` — environment-driven settings.
-
-## Repository layout
-
-| Path | Description |
-| --- | --- |
-| [`control-plane/`](control-plane/) | Laravel 12 app — dashboard, API, billing, queues |
-| [`executor/`](executor/) | Go service — SSH, deploy pipeline, metrics, web terminal |
-| [`cli/`](cli/) | `ship` command — login, servers, deploys, logs, Observatory |
-| [`observatory/`](observatory/) | React metrics UI, opened from the dashboard or `ship observatory` |
-| [`deploy/`](deploy/) | One-VPS installer, systemd units, nginx, Docker helpers |
-| [`openclaw/`](openclaw/) | Optional webhook receiver for external integrations |
-
-## License
-
-sshship is free software licensed under the [GNU Affero General Public License v3.0 or later](LICENSE).
-
-If you modify this software and run it as a network service that users interact with, the AGPL requires you to offer corresponding source to those users. See the license text for full terms.
-
-**Trademark:** “sshship” and “sshship.cloud” are the names of the project and the hosted service. The AGPL does not grant permission to use those names to imply endorsement or affiliation.
+**Release a new version:** bump `cli/VERSION`, commit and deploy; the deploy publishes the archives that `ship update` downloads. Tagging the commit `ship-vX.Y.Z` also runs [`.github/workflows/ship.yml`](.github/workflows/ship.yml), which attaches them to a GitHub release.
 
 ## Contributing
 
-Bug reports, documentation fixes, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately — see [SECURITY.md](SECURITY.md).
+Contributions are welcome: bug reports, docs fixes and pull requests alike.
+
+1. Fork the repo and create a branch from `main`.
+2. Get the stack running with the [Quick start](#quick-start).
+3. Make your change, with tests where it makes sense.
+4. Run the [tests](#running-tests) for what you touched.
+5. Open a pull request describing what changed and why.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for details and [docs/architecture.md](docs/architecture.md) for how the pieces fit together.
+
+## Security
+
+Please **don't** open public issues for vulnerabilities. Report them privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+sshship is free software under the [GNU Affero General Public License v3.0 or later](LICENSE). If you run a modified version as a network service, the AGPL requires you to offer your users the corresponding source code.
+
+“sshship” and “sshship.cloud” are the names of the project and the hosted service. The license doesn't grant permission to use them in a way that implies endorsement or affiliation.
