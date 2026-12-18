@@ -10,6 +10,7 @@ use App\Models\SupportTicket;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\PlanLimits;
+use App\Services\TwoFactorRecovery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -145,6 +146,30 @@ class AdminController extends Controller
         $label = $user->is_admin ? 'granted' : 'revoked';
 
         return back()->with('success', "Admin access {$label} for {$user->name}.");
+    }
+
+    /**
+     * Remove 2FA from a user who lost their authenticator and recovery codes.
+     * Verify the requester's identity out of band before using this.
+     */
+    public function resetTwoFactor(Request $request, User $user, TwoFactorRecovery $recovery)
+    {
+        if ($user->id === (int) Auth::id()) {
+            return back()->with('error', 'You cannot reset your own 2FA here. Use the two-factor settings page, or ask another admin.');
+        }
+
+        $data = $request->validate([
+            'admin_password' => ['required', 'current_password'],
+            'reason'         => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        if (! $user->hasTwoFactorEnabled()) {
+            return back()->with('error', "{$user->email} does not have two-factor authentication enabled.");
+        }
+
+        $recovery->reset($user, $request->user(), $data['reason'], 'admin_panel');
+
+        return back()->with('success', "Two-factor authentication reset for {$user->email}. Their sessions were signed out and they were emailed a notice.");
     }
 
     public function destroyUser(Request $request, User $user)
