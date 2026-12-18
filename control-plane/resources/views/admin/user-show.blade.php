@@ -100,6 +100,58 @@
         </div>
     </div>
 
+    {{-- Two-factor recovery --}}
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-200">Two-factor authentication</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    @if($user->hasTwoFactorEnabled())
+                        Enabled since {{ $user->two_factor_confirmed_at->format('M j, Y') }}.
+                    @else
+                        Not enabled.
+                    @endif
+                </p>
+            </div>
+            <span class="rounded px-2 py-0.5 text-[11px] font-semibold {{ $user->hasTwoFactorEnabled() ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700/40 text-slate-400' }}">
+                {{ $user->hasTwoFactorEnabled() ? 'On' : 'Off' }}
+            </span>
+        </div>
+
+        @if($user->hasTwoFactorEnabled() && $user->id !== auth()->id())
+            <p class="text-[11px] text-amber-300/90 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 leading-relaxed">
+                Only reset 2FA after confirming the request came from the account owner (for example, a reply from their registered email
+                plus details only they would know). The reset signs out all their sessions, emails them a notice, and is written to the audit log.
+            </p>
+            <form method="POST" action="{{ route('admin.users.two-factor-reset', $user) }}"
+                  onsubmit="return confirm('Remove two-factor authentication from {{ addslashes($user->email) }}?');"
+                  class="space-y-3">
+                @csrf
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-400 mb-1">Reason / how identity was verified</label>
+                        <input type="text" name="reason" required minlength="5" maxlength="500" value="{{ old('reason') }}"
+                               placeholder="e.g. Lost phone; verified via support ticket #123 from registered email"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-emerald-500 focus:outline-none">
+                        @error('reason')<p class="mt-1 text-[11px] text-red-400">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Your password</label>
+                        <input type="password" name="admin_password" required autocomplete="current-password"
+                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-emerald-500 focus:outline-none">
+                        @error('admin_password')<p class="mt-1 text-[11px] text-red-400">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+                <button type="submit"
+                        class="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20 transition-colors">
+                    Reset 2FA
+                </button>
+            </form>
+        @elseif($user->hasTwoFactorEnabled())
+            <p class="text-[11px] text-slate-500">To reset your own 2FA, ask another admin or run <code class="text-slate-400">php artisan sshship:2fa-reset {{ $user->email }}</code> on the server.</p>
+        @endif
+    </div>
+
     {{-- Recent deployments --}}
     <div class="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
         <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">

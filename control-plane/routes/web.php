@@ -542,6 +542,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/users/{user}',                 [AdminController::class, 'userShow'])->name('users.show');
     Route::post('/users/{user}/plan',           [AdminController::class, 'updatePlan'])->name('users.plan');
     Route::post('/users/{user}/admin-toggle',   [AdminController::class, 'toggleAdmin'])->name('users.admin-toggle');
+    Route::post('/users/{user}/two-factor-reset', [AdminController::class, 'resetTwoFactor'])->name('users.two-factor-reset')->middleware('throttle:10,1');
     Route::delete('/users/{user}',              [AdminController::class, 'destroyUser'])->name('users.destroy');
 
     Route::get('/support-tickets', [AdminSupportTicketController::class, 'index'])->name('support-tickets.index');
